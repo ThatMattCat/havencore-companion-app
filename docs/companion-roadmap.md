@@ -1,8 +1,9 @@
 # What should Selene take off your plate?
 
 The [shared board](../../havencore/docs/havencore-project.md) records
-HC-01 through HC-38 verified locally. The server, phone and tablet
-remain on HC-37 with the separate server fix for lights and fans.
+the [HC-38 rollout](../../havencore/docs/havencore-project.md#deployment-and-hardware-evidence)
+to the server, phone and tablet. The server includes the lights and fans
+fix and the Permissions page for managing paired devices and roles.
 See [phone coverage](mobile-coverage.md),
 [room displays](kiosk-design.md) and the [device trial](kiosk-design.md#extended-device-trial)
 for remaining checks. The [original proposal](#product-direction) was
@@ -22,6 +23,15 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **HC-38 installed, 2026-12-21 UTC** — After the agent update, installed
+  the signed debug build from `0158bb8` in place on the Android 17 phone
+  and Android 16 tablet. Both installed APKs matched the build by SHA-256.
+  Both devices resolved the launcher and text and JPEG share targets.
+  Restored the previously open tablet app. No fresh kiosk management
+  report arrived during verification. Check reporting with the kiosk
+  open during the [mounted trial](kiosk-design.md#mounted-tablet-checklist).
+  All existing grants, including the 15 phone permissions, were unchanged.
+
 - **HC-38 · One owner PIN unlock, 2026-12-21** — The [owner editor](kiosk-design.md#owner-editor)
   uses the tablet's existing [HTTPS pairing](wire-protocol.md#kiosk-editor-hc-27).
   The six-digit PIN stays local. **Save** keeps settings open for more
@@ -34,8 +44,8 @@ proposal below.
     from 320 to 1120 dp wide, including 150% text on the narrow screen.
     The [picker](mobile-design/hc38-picker.png), [preview](mobile-design/hc38-save.png)
     and [camera choice](mobile-design/hc38-camera.png) show the flow.
-    No deployment, installation or hardware checks. Verify touch, keyboard
-    insets, TalkBack and live device behavior during the mounted trial.
+    These checks used synthetic data. Verify touch, keyboard insets,
+    TalkBack and live device behavior during the mounted trial.
 
 - **HC-37 deployment and permissions, 2026-12-21 UTC** — Verified all
   requested runtime permissions on both devices, including camera and
