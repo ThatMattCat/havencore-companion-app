@@ -62,9 +62,16 @@ People opens the parent directory for individual profiles. Browser shortcuts
 are marked explicitly and do not count toward the native actions below.
 Wall displays retain History. See the [HC-08 renders](mobile-design.md#home-dashboard).
 
+The web dashboard now offers page search, a compact sidebar, a phone menu,
+and shortcuts to the matching History save and device type. Its composer
+opens Chat when empty and sends a typed message on submission. The web
+activity chart uses the same daily counts as the Metrics page.
+These are new ways to reach existing action groups. The phone keeps its
+own navigation and paired Metrics access.
+
 | Native | Web action → phone | Contract | Access | Acceptance check |
 |---|---|---|---|---|
-| Yes | Switch sections → bottom bar or More | Local routing | Local | Find all 18 pages or their parent flows, Back restores the prior scroll and query |
+| Yes | Switch sections → bottom bar or More | Local routing | Local | Find all 18 shared pages or their parent flows, Back restores the prior scroll and query |
 | Yes | Check agent, model, database and connected/failed MCP servers → System health | `GET /status` | LAN | Show a failed server and last good refresh independently of chat |
 | Yes | Open quick chat → Chat | `WS /ws/chat` | LAN | From Today open a fresh turn without sending text |
 | Yes | See total and per-server tools → Tools | `GET /tools` | LAN | Counts match groups, empty differs from failed |
@@ -162,11 +169,13 @@ still needs authorized reads.
 The dashboard uses `GET /ha/entities/summary`, `GET /ha/entities`,
 `GET /ha/automations` and `GET /ha/scenes`. Android keeps the summary
 for everyone and uses one [paired inventory](wire-protocol.md#rooms-and-controls)
-for detail. Counts in the type filter cover the full snapshot.
+for detail. Counts in the type filter cover the full snapshot. The web
+filters include state text and Active only. The phone also supports
+filtering by area and favorites.
 
 | Native | Web action → phone | Contract | Access | Acceptance check |
 |---|---|---|---|---|
-| Yes | Browse domain totals, select a domain → Types | `GET /companion/pairing/home` | Read | Switch filters locally without a previous request overwriting results |
+| Yes | Browse totals, filter by type, name or ID → Types and search | `GET /companion/pairing/home` | Read | Switch filters locally without a previous request overwriting results |
 | Yes | Inspect friendly name, ID, state and last change → device sheet | Same GET | Read | Fall back to ID and distinguish climate, unavailable, unknown and off |
 | Yes | Inspect automation state and last trigger → Automations | Same GET | Read | Show never triggered independently of disabled, separate from agent routines |
 | Yes | List scenes → Scenes | Same GET | Read | Empty differs from 503. Scene activation stays unavailable |
@@ -309,7 +318,7 @@ metadata and bytes. Use server IDs, never display names, for existing people.
 | Yes | Inspect provider, model and change time → System health | `GET /companion/pairing/operations/provider`. Web uses `GET /system/llm-provider` | Read | Use the live provider even if the vLLM probe fails. Only show a change time for matching saved state |
 | Open | Switch vLLM or Anthropic → confirm global provider | `POST /system/llm-provider` · Depends on valid configured provider | Admin | Warn before moving future turns off-host. Keep OpenAI disabled, reload prior selection on failure |
 | Yes | Save local device name → Settings, Connection | Local DataStore, device_name in `WS /ws/chat` | Local | Subsequent sessions use phone label, no effect on pairing or push IDs |
-| Yes | Inspect tools grouped by server and description → Tools | `GET /tools` and `GET /status` | LAN | Search long descriptions and missing servers, flag disconnected groups, inspect input names and required fields without executing anything |
+| Yes | Search and inspect tools by server, name and description → Tools | `GET /tools` and `GET /status` | LAN | Search long descriptions and missing servers, flag disconnected groups, inspect input names and required fields without executing anything |
 | Open | Connect, follow, scroll away, filter by text/logger/level, pause, resume or clear → Logs | `WS /ws/logs` and local display buffer | Admin | Gap in authorized redacted feed. Bound buffer, reconnect visibly, clear local view only and disconnect on exit |
 
 ### `/metrics` · More → Metrics · HC-17
