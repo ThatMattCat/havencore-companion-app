@@ -73,7 +73,8 @@ internal fun RoomDashboard(
                     RequestReport(state)
                     if (alertsOffline) Banner(BannerSeverity.Warning, label(S.alert_offline))
                     if (receiver != null) ReceiverBar(receiver)
-                    if (ask != null) VoiceHint(state, mic, wakeFailed, receiver?.active == true)
+                    if (ask != null) VoiceHint(state, mic, wakeFailed, receiver?.active == true,
+                        cameraAudible = cameras?.cameraAudio?.audible != null)
                 })
         }
         return

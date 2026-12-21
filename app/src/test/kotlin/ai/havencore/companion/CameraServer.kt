@@ -25,8 +25,9 @@ internal val consent = DisplayPreferences(liveCameras = cameraRoom.cameraIds.toS
 internal const val displayPath = "/api/companion/pairing/display"
 internal const val streamPath = "$displayPath/streams"
 
-/** Synthetic muted 160x90 AVC. FFmpeg lavfi smptebars and rgbtestsrc at 4 fps,
- * scroll=horizontal=0.02, 6 seconds, baseline, GOP 8, fMP4 HLS, 2-second segments. */
+/** Synthetic 160x90 AVC. FFmpeg lavfi smptebars and rgbtestsrc at 4 fps,
+ * scroll=horizontal=0.02, 6 seconds, baseline, GOP 8, fMP4 HLS, 2-second segments.
+ * Only smptebars carries AAC-LC (440 Hz sine, mono 16 kHz, 16 kbps). */
 internal class CameraServer : Dispatcher(), AutoCloseable {
     val requests = CopyOnWriteArrayList<RecordedRequest>()
     val opened = ConcurrentHashMap<String, String>()
@@ -86,10 +87,11 @@ internal class CameraServer : Dispatcher(), AutoCloseable {
     private fun media(path: String): MockResponse {
         val session = path.removePrefix("$streamPath/").substringBefore('/')
         val source = if (opened.getValue(session) == yard.entity_id) "smptebars" else "rgbtestsrc"
+        val codecs = if (source == "smptebars") "avc1.42c01f,mp4a.40.2" else "avc1.42c01f"
         val prefix = session.replace("-", "").take(31)
         fun bytes(name: String) = checkNotNull(javaClass.getResourceAsStream("/streams/$source$name")).use { it.readBytes() }
         val data = when (val name = path.substringAfterLast('/')) {
-            "master.m3u8" -> "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=900000,CODECS=\"avc1.42c01f\"\n${prefix}0.m3u8\n".toByteArray()
+            "master.m3u8" -> "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=900000,CODECS=\"$codecs\"\n${prefix}0.m3u8\n".toByteArray()
             "${prefix}0.m3u8" -> bytes(".m3u8").decodeToString().substringBefore("#EXT-X-ENDLIST")
                 .replace("$source.mp4", "${prefix}0.mp4").replace(source, prefix).toByteArray()
             "${prefix}0.mp4" -> bytes(".mp4")

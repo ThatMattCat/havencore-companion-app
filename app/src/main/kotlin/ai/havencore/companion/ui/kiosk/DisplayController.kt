@@ -41,6 +41,7 @@ internal class DisplayController(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     val decoder: (android.content.Context) -> CameraDecoder = ::HlsCameraDecoder,
 ) {
+    val cameraAudio = CameraAudio()
     private var snapshot by mutableStateOf(DisplayState())
     var state: DisplayState
         get() = snapshot

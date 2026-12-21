@@ -23,6 +23,31 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **Camera sound, 2026-12-21 UTC** — The [paired stream](wire-protocol.md#playing-a-visible-tile)
+  supports AVC or HEVC video with optional AAC-LC in the same fragments.
+  [Live tiles](kiosk-design.md#live-camera-tiles) start muted, including
+  after renewal. Anyone at the display can unmute one camera. Hands-free
+  detection pauses during playback with sound.
+  - The agent passed 782 isolated tests, excluding live memory review.
+    FFmpeg decoded all 24 frames and 97,280 audio samples from a synthetic
+    HEVC and AAC stream delivered over paired loopback HTTPS. Both tracks
+    matched the source. Media3 detected AAC with volume at zero and
+    audio selection disabled.
+  - The debug build and lint passed with 47 warnings and no errors.
+    All 360 Android tests passed on a full rerun with four workers after
+    speaker picker timeouts. Tests covered muted starts, one audible
+    camera, focus loss, interruption by touch requests, suspension of
+    wake detection, retries and session renewal.
+  - Reviewed Android 35 Robolectric renders with synthetic scenes at
+    1120 × 700, 420 dp portrait and 320 dp with dynamic color and 150%
+    text. Checked controls, expansion, stall recovery and owner consent.
+  - Deployed the agent and updated the Android 16 tablet in place.
+    The installed APK matched the signed debug build by SHA-256.
+    The tablet's HEVC decoder rejected the 7680 × 2160 feed during
+    initialization. The owner confirmed live playback after selecting
+    the lower-resolution stream. Speaker output, audio focus, muted
+    renewal and TalkBack remain hardware checks.
+
 - **HC-38 installed, 2026-12-21 UTC** — After the agent update, installed
   the signed debug build from `0158bb8` in place on the Android 17 phone
   and Android 16 tablet. Both installed APKs matched the build by SHA-256.

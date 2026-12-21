@@ -7,6 +7,8 @@ import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -66,7 +68,7 @@ internal fun CameraTile(
     }
     val status = blocked ?: playback?.status ?: CameraStatus.Connecting
     val controls: @Composable BoxScope.() -> Unit = {
-        CameraFace(item.title, status, if (showing) playback?.decoder else null,
+        CameraFace(item.title, status, if (showing) playback else null,
             large, blocked == null, expand, pause) { attempt++ }
     }
     Box(Modifier.fillMaxSize().clip(MaterialTheme.shapes.large).onGloballyPositioned {
@@ -84,11 +86,21 @@ internal fun CameraTile(
 
 @Composable
 private fun BoxScope.CameraFace(
-    title: String, status: CameraStatus, decoder: CameraDecoder?, large: Boolean, canRetry: Boolean,
+    title: String, status: CameraStatus, playback: CameraPlayback?, large: Boolean, canRetry: Boolean,
     expand: (Boolean) -> Unit, pause: (Boolean) -> Unit, retry: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val live = status == CameraStatus.Live
+    val decoder = playback?.decoder
+    val sound = live && decoder?.hasAudio == true
+    val audible = sound && playback.audible
+    var busy by remember(decoder, sound) { mutableStateOf(false) }
+    val message = when {
+        audible -> S.camera_sound_on
+        sound && busy -> S.camera_audio_busy
+        sound -> S.camera_muted
+        else -> status.label
+    }
     val active = live || status == CameraStatus.Connecting
     val error = status in listOf(CameraStatus.Stalled, CameraStatus.Denied, CameraStatus.Unavailable)
     val ink = colors.onSurface
@@ -113,12 +125,21 @@ private fun BoxScope.CameraFace(
     }
     val buttons = IconButtonDefaults.filledIconButtonColors(containerColor = colors.surface, contentColor = colors.primary)
     Column(Modifier.fillMaxSize().padding(Space.md), verticalArrangement = Arrangement.SpaceBetween) {
-        Row(Modifier.fillMaxWidth().heightIn(min = TouchTarget), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = TouchTarget), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
             Box(Modifier.weight(1f)) {
-                StatusPill(label(status.label),
+                StatusPill(label(message),
                     when { error -> colors.errorContainer; live -> colors.primaryContainer; else -> colors.secondaryContainer },
                     when { error -> colors.onErrorContainer; live -> colors.onPrimaryContainer; else -> colors.onSecondaryContainer },
                     Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            }
+            if (sound) {
+                val context = LocalContext.current
+                FilledIconButton({ busy = !playback.toggleSound(context, decoder) }, Modifier.size(TouchTarget),
+                    colors = if (audible) IconButtonDefaults.filledIconButtonColors() else buttons) {
+                    Icon(if (audible) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
+                        label(if (audible) S.camera_mute else S.camera_unmute, title))
+                }
             }
             if (large || active || status == CameraStatus.Paused) {
                 FilledIconButton({ expand(!large) }, Modifier.size(TouchTarget), colors = buttons) {

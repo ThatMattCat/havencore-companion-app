@@ -200,6 +200,7 @@ internal fun KioskScreen(
     fun ask() {
         if (panel != Panel.Dashboard || !display.resumed || alert != null || editing || voice == null) return
         wake()
+        controller.cameraAudio.audible?.let(controller.cameraAudio::mute)
         receiver?.stop()
         voice.start()
     }
@@ -207,14 +208,18 @@ internal fun KioskScreen(
     // ON_RESUME can reach the old listener before Compose disposes it.
     // Only a room loaded in this foreground session may open the mic.
     val failed = key(session, room?.pairing_id, room?.assignment, room?.revision, handsFree) {
-        wakeFailed(dashboard && alert == null && !busy && (handsFree || idle && options.wakeWord), {
+        // A camera speaker can play the wake phrase. Also reject a detection
+        // that was already in flight when the user unmuted the view.
+        val canListen = dashboard && alert == null && !busy && controller.cameraAudio.audible == null
+        wakeFailed(canListen && (handsFree || idle && options.wakeWord), {
             if (controller.session !== session || controller.state.room?.assignment != room?.assignment ||
                 controller.state.room?.revision != room?.revision) {
                 throw kotlinx.coroutines.CancellationException("Waiting for room access")
             }
             listen(it)
         }) {
-            if (panel == Panel.Dashboard && receiver?.active != true && !editing && voice?.turn == null) {
+            if (panel == Panel.Dashboard && receiver?.active != true && !editing &&
+                voice?.turn == null && controller.cameraAudio.audible == null) {
                 if (handsFree) ask() else wake()
             }
         }

@@ -3,6 +3,11 @@ package ai.havencore.companion.ui.kiosk
 import ai.havencore.companion.R.string as S
 import ai.havencore.companion.pairing.*
 import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.TextureView
 import android.view.View
@@ -29,19 +34,63 @@ internal enum class CameraStatus(val label: Int) {
 
 internal interface CameraDecoder : AutoCloseable {
     val lastFrame: Long?
+    val hasAudio: Boolean
+    fun setMuted(muted: Boolean)
     fun start(stream: CameraStream, failure: (IOException) -> Unit)
     @Composable fun Output(modifier: Modifier)
 }
 
-/** No audio focus, disk cache, analytics, recording or public HTTP data source. */
+/** One audible camera per dashboard. Focus loss always requires a fresh tap. */
+internal class CameraAudio {
+    private class Output(val video: CameraDecoder, val manager: AudioManager, val request: AudioFocusRequest)
+    private var output by mutableStateOf<Output?>(null)
+    val audible get() = output?.video
+
+    fun unmute(context: Context, video: CameraDecoder): Boolean {
+        if (!video.hasAudio) return false
+        val manager = context.getSystemService(AudioManager::class.java)
+        if (manager.mode != AudioManager.MODE_NORMAL) return false
+        audible?.let(::mute)
+        lateinit var request: AudioFocusRequest
+        request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
+            .setWillPauseWhenDucked(true)
+            .setOnAudioFocusChangeListener({ change ->
+                if (change < 0 && output?.request === request) mute(video)
+            }, Handler(Looper.getMainLooper())).build()
+        if (manager.requestAudioFocus(request) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return false
+        output = Output(video, manager, request)
+        video.setMuted(false)
+        return true
+    }
+
+    fun mute(video: CameraDecoder) {
+        val current = output?.takeIf { it.video === video } ?: return
+        output = null
+        video.setMuted(true)
+        current.manager.abandonAudioFocusRequest(current.request)
+    }
+}
+
+/** No disk cache, analytics, recording or public HTTP data source. */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-internal class HlsCameraDecoder(context: Context) : CameraDecoder {
-    private val player = ExoPlayer.Builder(context).setUsePlatformDiagnostics(false).build()
+internal class HlsCameraDecoder(private val player: ExoPlayer) : CameraDecoder {
+    constructor(context: Context) : this(ExoPlayer.Builder(context).setUsePlatformDiagnostics(false).build())
     private var texture: TextureView? = null
     private var ratio by mutableFloatStateOf(16f / 9)
     @Volatile private var rendered = false
     @Volatile override var lastFrame: Long? = null
         private set
+    override var hasAudio by mutableStateOf(false)
+        private set
+
+    override fun setMuted(muted: Boolean) {
+        // Disable decoding as well as output so silent tiles don't occupy an audio device.
+        player.volume = if (muted) 0f else 1f
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, muted).build()
+    }
 
     override fun start(stream: CameraStream, failure: (IOException) -> Unit) {
         val data = DataSource.Factory {
@@ -58,12 +107,14 @@ internal class HlsCameraDecoder(context: Context) : CameraDecoder {
         val source = HlsMediaSource.Factory(data)
             .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(0))
             .createMediaSource(MediaItem.fromUri(StreamRoot + "master.m3u8"))
-        player.volume = 0f
+        setMuted(true)
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
             .setForceLowestBitrate(true).build()
         player.addListener(object : Player.Listener {
+            override fun onTracksChanged(tracks: Tracks) {
+                hasAudio = tracks.isTypeSupported(C.TRACK_TYPE_AUDIO)
+            }
             override fun onVideoSizeChanged(videoSize: VideoSize) {
                 if (videoSize.width > 0 && videoSize.height > 0) {
                     ratio = videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height
@@ -120,8 +171,17 @@ internal class CameraPlayback(
     var decoder by mutableStateOf<CameraDecoder?>(null)
         private set
     private var stream: CameraStream? = null
+    val audible get() = decoder != null && controller.cameraAudio.audible === decoder
+
+    fun toggleSound(context: Context, video: CameraDecoder): Boolean {
+        if (decoder !== video || status != CameraStatus.Live) return false
+        if (!audible) return controller.cameraAudio.unmute(context, video)
+        controller.cameraAudio.mute(video)
+        return true
+    }
 
     fun clear() {
+        decoder?.let(controller.cameraAudio::mute)
         stream?.close()
         stream = null
         decoder?.close()
@@ -145,6 +205,7 @@ internal class CameraPlayback(
                     val now = SystemClock.elapsedRealtime()
                     val remaining = minOf(end - now, lease.remainingMillis)
                     if (remaining <= 0) break
+                    if (!video.hasAudio) controller.cameraAudio.mute(video)
                     val frame = video.lastFrame
                     if (now - (frame ?: start) >= 12_000) throw IOException()
                     if (frame != null) status = CameraStatus.Live

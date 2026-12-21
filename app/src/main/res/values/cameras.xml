@@ -2,7 +2,7 @@
     <string name="camera_list">Cameras</string>
     <string name="camera_permission">Live camera</string>
     <string name="camera_consent">Live views on this tablet</string>
-    <string name="camera_explain">Everyone nearby can see a live view while its tile is on screen. Views are muted. HavenCore does not record them or share them with Selene.</string>
+    <string name="camera_explain">Anyone at the tablet can watch and unmute a live camera. Each view starts muted. HavenCore does not record it or share it with Selene.</string>
     <string name="camera_after_save">After saving the dashboard, turn on each live view in Owner settings.</string>
     <string name="camera_pick">Choose one camera at a time. Each view starts off on this tablet.</string>
     <string name="camera_reselect">Open Cameras to confirm each new view again, or remove its tile.</string>
@@ -15,7 +15,13 @@
     <string name="camera_snapshot">Snapshot only</string>
     <string name="camera_preview_hidden">Hidden in preview</string>
     <string name="camera_off">Off in Owner settings</string>
-    <string name="camera_live">Live · Muted</string>
+    <string name="camera_live">Live</string>
+    <string name="camera_muted">Live · Muted</string>
+    <string name="camera_sound_on">Live · Unmuted</string>
+    <string name="camera_audio_busy">Live · Audio busy</string>
+    <string name="camera_voice_paused">Hands-free paused while camera sound is on. Tap Ask Selene to mute and ask.</string>
+    <string name="camera_unmute">Unmute %1$s</string>
+    <string name="camera_mute">Mute %1$s</string>
     <string name="camera_connecting">Connecting…</string>
     <string name="camera_stalled">Stream stalled</string>
     <string name="camera_paused">Paused</string>

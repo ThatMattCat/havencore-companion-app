@@ -68,6 +68,8 @@ identifiers, credentials, images of the room or voice transcripts.
       test alert. Check for a single listener and no repeated commands.
 - [ ] **Decoder limits and privacy.** Compare zero, one and two muted
       feeds. Log resolution, bandwidth, stalls and dropped frames.
+      Try unmuting each feed in turn, then interrupt it with room audio.
+      Check that the next session starts silent after a five-minute renewal.
       Check pause, expansion, off-screen tiles, PIN entry, screensaver,
       background, removal, re-addition and revocation for residual frames,
       audio or playback without consent.
@@ -84,14 +86,15 @@ HC-36 · Android · 2026-12-21
 [Choose each camera](../README.md#live-camera-tiles) after unlocking
 Owner settings. Verify its ID before confirming. The separate
 **Cameras** list shows which sources support a stream. The agent checks
-HLS compatibility before adding a tile. A new editor session or a conflicting
+advertised HLS support during selection and validates the actual playlist
+when playback starts. A new editor session or a conflicting
 save requires fresh confirmation of new cameras. You can resize a
 published tile with just the PIN. Keep at least two rows and two columns
 where the screen allows.
 
-| Two muted views | Interrupted view |
+| Sound on for one camera | Interrupted view |
 |---|---|
-| ![Two camera tiles above a temperature reading](mobile-design/hc36-day.png) | ![One stalled camera with a retry button beside a live view](mobile-design/hc36-stalled.png) |
+| ![Courtyard unmuted beside Garden Gate muted](mobile-design/hc36-day.png) | ![One stalled camera with a retry button beside a live view](mobile-design/hc36-stalled.png) |
 
 The [paired player](wire-protocol.md#live-kiosk-cameras-hc-35) runs
 only on the locked dashboard. The local switches are saved with the
@@ -100,23 +103,33 @@ them. Removing a tile clears its local switch. After missed updates,
 the [agent's selection history](wire-protocol.md#camera-consent-across-dashboard-revisions)
 lets the tablet retain only continuously selected views. Choose a low-resolution
 video source on the server because the agent offers a single rendition.
+The live view includes any supported audio in that stream. Anyone at the
+tablet can unmute it. Use a video-only source to keep audio private.
+Expansion keeps the same player and sound setting. Other views stop
+until you return. To keep camera audio from triggering a voice request,
+hands-free listening pauses while a camera is unmuted. **Ask Selene**
+mutes the camera before starting a voice request.
 
 | What you see | What to do |
 |---|---|
 | Off in Owner settings | Unlock the display, enable that camera under **Live views on this tablet** and save. |
 | Connecting | Wait for the first rendered frame. Pause cancels the view. |
-| Live · Muted | Expand for a larger view with the same player. Other views stop until you return. |
+| Live | The view has no playable audio track. |
+| Live · Muted | Tap the speaker to listen. This mutes any other camera. |
+| Live · Unmuted | Tap the speaker again to mute. Losing Android audio focus also mutes the view. |
+| Live · Audio busy | The tablet could not take audio focus. Tap the speaker to try again. |
 | Paused | Tap play to request a new session. Pause clears the image. Use the owner switch for a persistent opt-out. |
-| Stream stalled | The stream failed or no frame arrived for 12 seconds. Check the connection and retry. |
-| Snapshot only or no compatible stream | Check for a video-only HLS source. The tablet never substitutes event or phone snapshots. |
+| Stream stalled | The stream failed or no frame arrived for 12 seconds. Check the connection and retry. If the tablet cannot decode the main feed, select the camera’s lower-resolution stream in Owner settings. |
+| Snapshot only or no compatible stream | Check for HLS video with optional AAC-LC audio. The tablet never substitutes event or phone snapshots. |
 | Unavailable or access lost | Check the source and display grants. Refresh the dashboard after correcting the issue. A revoked pairing needs a new invitation. |
 
 Scrolling a tile out of view, filtering it out, leaving the dashboard,
 opening the owner PIN, backgrounding the app and entering the screensaver
 release playback. A changed assignment or dashboard revision closes old
 sessions. A visible view rechecks its grant and local consent before
-renewing. Cleanup drops the local video surface even when the server
-cannot receive the stop request.
+renewing. Every new session starts muted, including automatic renewals.
+Cleanup releases audio focus and drops the local video surface even when
+the server cannot receive the stop request.
 
 Android 35 Robolectric renders use synthetic landscape stand-ins for
 video. Separate Media3 checks fetch two synthetic fMP4 HLS feeds from

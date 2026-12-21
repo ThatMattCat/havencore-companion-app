@@ -217,9 +217,9 @@ returns an authorized snapshot for a particular event. An always-visible
 camera requires its own permission and delivery path.
 
 1. Require explicit per-display, per-camera permission and local opt-in.
-   Make the owner aware that everyone near the screen can see the view.
-   Exclude cameras from bulk grants. Keep audio, recording, recognition
-   and Selene's access to frames off. Alert permissions stay separate.
+   Tell the owner that anyone at the screen can watch and unmute the view.
+   Exclude cameras from bulk grants. Keep recording, recognition and
+   Selene's access to camera media off. Alert permissions stay separate.
 2. Check the target camera's actual stream capability. For compatible
    sources, start with [Home Assistant Stream](https://www.home-assistant.io/integrations/stream/)
    and the [Media3 HLS module](https://developer.android.com/media/media3/exoplayer/hls)
@@ -227,8 +227,9 @@ camera requires its own permission and delivery path.
    over HTTPS. Authorize every playlist, segment and key request for the
    paired display, dashboard revision and camera. Keep upstream credentials
    and camera URLs on the server. Label snapshot-only sources explicitly.
-3. Start a muted low-resolution stream only for a visible tile. Reuse
-   the player on expansion. Stop and clear frames on pause, removal,
+3. Start a muted low-resolution stream only for a visible tile. Allow a
+   local tap to [unmute one camera](kiosk-design.md#live-camera-tiles).
+   Reuse the player on expansion. Stop and clear frames on pause, removal,
    expiry, revocation, backgrounding, screensaver or owner entry. Mark
    stalls explicitly. Measure latency, bandwidth, decoder limits and
    heat with one and two feeds before setting a simultaneous stream limit.

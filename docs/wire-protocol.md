@@ -1107,8 +1107,21 @@ same camera on the same tablet replaces its previous session.
 Start muted at `GET /display/streams/{stream_id}/master.m3u8`. Resolve
 only relative filenames in the same directory. Apply the same bearer to
 every playlist, initialization file, segment and key. Disable redirects,
-logging and disk caching. The server supports video-only fMP4 HLS with
-whole segments. The player never receives an HA URL or credential.
+logging and disk caching. The server supports single-rendition fMP4 HLS
+with whole segments, AVC or HEVC video and optional AAC-LC (`mp4a.40.2`)
+in the same fragments. The initialization file must match the advertised
+tracks. Audio-only feeds and separate audio renditions are rejected.
+The player never receives an HA URL or credential.
+
+The published stream grant covers both tracks. Muting controls local
+output. Audio bytes still arrive with the video. Each player starts at
+zero volume with audio selection disabled, including on retry and renewal.
+Enable sound for one live view only after a local tap and an Android
+audio focus grant. Release focus on mute or stop. Focus loss mutes
+without automatic resume. Expansion keeps the same player. Never
+persist the unmuted state or route camera audio to Selene or a room
+receiver. Suspend hands-free detection while the camera is audible and
+mute it before a [touch-activated voice request](#kiosk-voice).
 
 Stop playback and clear frames immediately on pause, removal, owner
 entry, screensaver, backgrounding, changed assignment or revision, lost

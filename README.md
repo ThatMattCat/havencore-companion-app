@@ -544,10 +544,11 @@ See [the two tablet layouts and checks](docs/kiosk-design.md#room-dashboard).
 
 #### Live camera tiles
 
-Anyone near the tablet can see a live view. Use a low-resolution,
-video-only [Home Assistant stream](../havencore/docs/companion-pairing.md#live-kiosk-cameras-hc-35)
-that is suitable for the room. Doorbell previews and phone snapshots
-have separate permissions.
+Anyone at the tablet can watch and unmute a live camera. Choose a
+low-resolution [Home Assistant stream](../havencore/docs/companion-pairing.md#live-kiosk-cameras-hc-35)
+with H.264 or H.265 video and optional AAC-LC audio. The tablet receives
+both tracks even when muted. Use a video-only source if audio must stay
+private. Doorbell previews and phone snapshots have separate permissions.
 
 1. Open **Choose devices → Cameras** in the unlocked editor.
    Check the exact camera ID and confirm **Add live view**
@@ -557,8 +558,14 @@ have separate permissions.
    **Save** to return to Owner settings.
 3. Under **Live views on this tablet**,
    enable each view you want and choose **Save and lock**. New views
-   start off. The tablet plays visible views silently. HavenCore does
+   start off. Each playback session starts muted. HavenCore does
    not record them or give Selene access.
+
+Tap the speaker to unmute or mute a camera with audio. Only one camera
+can play sound at a time. Expanding the view keeps the current sound
+setting. Pausing, retrying, leaving the dashboard or renewing the
+five-minute session resets it to muted. Hands-free listening pauses
+while camera sound is on. Tap **Ask Selene** to mute the camera and ask.
 
 Tap the pause button to clear a view or the expand button to enlarge it.
 If a stream stalls, check the source and tap retry. **Snapshot only**

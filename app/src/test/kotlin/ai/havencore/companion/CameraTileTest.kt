@@ -4,16 +4,25 @@ import ai.havencore.companion.pairing.*
 import ai.havencore.companion.ui.kiosk.*
 import ai.havencore.companion.ui.theme.HavenCoreTheme
 import ai.havencore.companion.ui.theme.HavenTokens.Layout.TouchTarget
+import android.media.AudioManager
+import android.media.MediaCodecInfo.CodecProfileLevel
+import android.media.MediaFormat
 import android.os.Looper
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.media3.common.C
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
 import androidx.test.core.app.ApplicationProvider.getApplicationContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -28,6 +37,8 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.MediaCodecInfoBuilder
+import org.robolectric.shadows.ShadowMediaCodecList
 import org.robolectric.shadows.ShadowDialog
 import java.io.IOException
 import java.time.Instant
@@ -57,13 +68,16 @@ class CameraTileTest {
     private class TestVideo(val index: Int) : CameraDecoder {
         var released = false
         var frozen = false
+        var silent = true
+        override var hasAudio by mutableStateOf(true)
+        override fun setMuted(muted: Boolean) { check(!released); silent = muted }
         lateinit var fail: (IOException) -> Unit
         override val lastFrame get() = SystemClock.elapsedRealtime() - if (frozen) 13_000 else 0
         override fun start(stream: CameraStream, failure: (IOException) -> Unit) { fail = failure }
         @Composable override fun Output(modifier: Modifier) {
             Panorama(modifier.testTag("frame-$index"), MaterialTheme.colorScheme.background, index % 2 == 0, false)
         }
-        override fun close() { check(!released); released = true }
+        override fun close() { check(!released && silent); released = true }
     }
 
     @After fun close() = host.close()
@@ -185,6 +199,26 @@ class CameraTileTest {
         }
     }
 
+    @Test fun cameraSoundSuspendsWakeDetectionAndTouchMutesBeforeListening() {
+        shadowOf(app).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
+        open(consent.copy(voice = true, handsFree = true)) {
+            waitFor { playing.size == 2 && speech.detecting }
+            icon("Unmute Courtyard")
+            ui.awaitContent(app.getString(R.string.camera_voice_paused))
+            waitFor { !speech.detecting }
+            assertFalse(speech.wake.trySend(Unit).isSuccess)
+            shot("hands-free-paused")
+            icon("Mute Courtyard")
+            waitFor { speech.detecting }
+            icon("Unmute Courtyard")
+            waitFor { !speech.detecting }
+            ui.onNodeWithText("Ask Selene").performClick()
+            ui.awaitContent("Listening")
+            assertTrue(playing.isEmpty() && videos.all { it.silent })
+            assertNull(controller.cameraAudio.audible)
+        }
+    }
+
     @Test fun twoFeedsSurviveUnrelatedUpdatesExpansionReusesOneAndPauseClearsFrames() {
         val sensor = Reading("sensor.hall", "Hall temperature", "21", unit = "°C")
         val doc = cameraDoc.select(listOf(CatalogEntry(sensor.entity_id, sensor.name, true, emptyList())), true)
@@ -203,15 +237,21 @@ class CameraTileTest {
             icon("Refresh room")
             ui.awaitContent("24°C")
             assertEquals(original, playing)
+            icon("Unmute Courtyard")
+            ui.awaitContent("Live · Unmuted")
+            shot("sound")
             icon("Expand Courtyard")
             waitFor { playing.size == 1 }
             assertTrue(playing.single() in original)
             assertEquals(2, host.opened.size)
             ui.runOnIdle { renderView("expanded", ShadowDialog.getLatestDialog().window!!.decorView, "hc36") }
             val yardVideo = playing.single()
+            assertFalse(yardVideo.silent)
+            ui.onNodeWithContentDescription("Mute Courtyard").assertIsDisplayed()
             icon("Return to dashboard")
             waitFor { playing.size == 2 }
             assertFalse(yardVideo.released)
+            assertFalse(yardVideo.silent)
             icon("Pause Courtyard")
             ui.awaitContent("Paused")
             assertTrue(yardVideo.released)
@@ -223,6 +263,7 @@ class CameraTileTest {
             ui.awaitContent("Paused")
             icon("Play Courtyard")
             waitFor { playing.size == 2 }
+            assertTrue(playing.all { it.silent })
             icon("Start screensaver")
             ui.awaitContent("Touch to return")
             assertTrue(playing.isEmpty())
@@ -243,6 +284,72 @@ class CameraTileTest {
         }
         waitFor { host.requests.count { it.method == "DELETE" } == host.opened.size }
         assertTrue(host.requests.all { it.path == displayPath || it.path!!.startsWith(streamPath) })
+    }
+
+    @Test fun soundIsExclusiveAndFocusLossRetryAndBackgroundAllReturnToMuted() = open { window ->
+        val manager = shadowOf(app.getSystemService(AudioManager::class.java))
+        waitFor { playing.size == 2 }
+        assertTrue(playing.all { it.silent })
+        assertNull(manager.lastAudioFocusRequest)
+        ui.onNodeWithContentDescription("Unmute Courtyard")
+            .assertWidthIsAtLeast(TouchTarget).assertHeightIsAtLeast(TouchTarget)
+        manager.setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_FAILED)
+        icon("Unmute Courtyard")
+        ui.awaitContent("Live · Audio busy")
+        assertTrue(playing.all { it.silent })
+        manager.setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
+        icon("Unmute Courtyard")
+        val first = playing.single { !it.silent }
+        val previous = manager.lastAudioFocusRequest
+        icon("Unmute Garden Gate")
+        assertTrue(first.silent)
+        assertSame(previous.audioFocusRequest, manager.lastAbandonedAudioFocusRequest)
+        assertEquals(1, playing.count { !it.silent })
+        val current = manager.lastAudioFocusRequest
+        assertEquals(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT, current.durationHint)
+        current.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+        current.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+        ui.waitForIdle()
+        assertTrue(playing.all { it.silent })
+        icon("Unmute Garden Gate")
+        current.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS)
+        assertEquals(1, playing.count { !it.silent })
+        icon("Mute Garden Gate")
+        assertTrue(playing.all { it.silent })
+        icon("Unmute Courtyard")
+        first.fail(StreamError(502))
+        ui.awaitContent("Stream stalled")
+        assertTrue(first.released && first.silent)
+        icon("Retry Courtyard")
+        waitFor { playing.size == 2 }
+        assertTrue(playing.all { it.silent })
+        icon("Unmute Courtyard")
+        window.pause()
+        assertNull(controller.cameraAudio.audible)
+        window.resume()
+        waitFor { playing.size == 2 }
+        assertTrue(playing.all { it.silent })
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w320dp-h680dp-port-mdpi", fontScale = 1.5f)
+    fun narrowViewRemovesSoundControlsWhenTrackIsLost() {
+        host.dashboard = cameraRoom.copy(entities = listOf(
+            cameraRoom.entities.first().copy(name = "Courtyard beside the greenhouse"), cameraRoom.entities.last()))
+        open(dynamic = true) {
+            val title = "Courtyard beside the greenhouse"
+            waitFor { ui.onAllNodesWithContentDescription("Unmute $title").fetchSemanticsNodes().isNotEmpty() }
+            icon("Unmute $title")
+            ui.awaitContent("Live · Unmuted")
+            shot("narrow-sound")
+            val video = playing.single { !it.silent }
+            video.hasAudio = false
+            shadowOf(Looper.getMainLooper()).idleFor(400, TimeUnit.MILLISECONDS)
+            ui.awaitContent("Live")
+            assertTrue(video.silent)
+            ui.onNodeWithContentDescription("Mute $title").assertDoesNotExist()
+            ui.onNodeWithContentDescription("Unmute $title").assertDoesNotExist()
+            shot("video-only")
+        }
     }
 
     @Test @Config(qualifiers = "+night")
@@ -377,8 +484,11 @@ class CameraTileTest {
         open(DisplayPreferences(liveCameras = setOf(yard.entity_id))) {
             waitFor { playing.size == 1 }
             val first = playing.single()
+            icon("Unmute Courtyard")
+            assertFalse(first.silent)
             shadowOf(Looper.getMainLooper()).idleFor(3100, TimeUnit.MILLISECONDS)
             waitFor { first.released && playing.size == 1 }
+            assertTrue(playing.single().silent)
             waitFor { host.requests.any { it.method == "DELETE" && it.path == "$streamPath/$short" } }
             playing.single().fail(StreamError(401))
             waitFor { controller.state.connection == Connection.Revoked }
@@ -399,6 +509,43 @@ class CameraTileTest {
             ui.awaitContent("No compatible live stream")
             assertTrue(videos.isEmpty())
             assertTrue(host.requests.all { it.path == displayPath || it.path == streamPath })
+        }
+    }
+
+    @Test @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    fun media3FindsMuxedAacWhileMutedAndOnlyEnablesItOnDemand() {
+        val aac = MediaCodecInfoBuilder.CodecCapabilitiesBuilder.newBuilder()
+            .setMediaFormat(MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, 16000, 1))
+            .setProfileLevels(arrayOf(CodecProfileLevel().apply { profile = CodecProfileLevel.AACObjectLC }))
+            .build()
+        ShadowMediaCodecList.addCodec(MediaCodecInfoBuilder.newBuilder().setName("c2.android.aac.decoder")
+            .setCapabilities(aac).setIsSoftwareOnly(true).build())
+        MediaCodecUtil.clearDecoderInfoCache()
+        try {
+            host.stream().use { stream ->
+                stream.open()
+                val player = ExoPlayer.Builder(app).setUsePlatformDiagnostics(false).build()
+                HlsCameraDecoder(player).use { video ->
+                    video.start(stream) { throw AssertionError(it) }
+                    player.pause()
+                    ui.waitUntil(5_000) {
+                        shadowOf(Looper.getMainLooper()).idle()
+                        video.hasAudio
+                    }
+                    fun checkMuted(muted: Boolean) {
+                        assertEquals(if (muted) 0f else 1f, player.volume)
+                        assertEquals(muted, C.TRACK_TYPE_AUDIO in player.trackSelectionParameters.disabledTrackTypes)
+                    }
+                    checkMuted(true)
+                    video.setMuted(false)
+                    checkMuted(false)
+                    video.setMuted(true)
+                    checkMuted(true)
+                }
+            }
+        } finally {
+            ShadowMediaCodecList.reset()
+            MediaCodecUtil.clearDecoderInfoCache()
         }
     }
 

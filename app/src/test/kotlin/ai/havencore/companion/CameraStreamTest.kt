@@ -117,10 +117,14 @@ class CameraStreamTest {
             assertThrows(IllegalArgumentException::class.java) { host.stream(still.entity_id) }
             val streams = room.cameraIds.map { host.stream(it).apply { open() } }
             val samples = streams.mapIndexed { index, stream ->
-                val media = stream.read(StreamRoot + "master.m3u8").decodeToString().trim().substringAfterLast('\n')
+                val master = stream.read(StreamRoot + "master.m3u8").decodeToString()
+                assertEquals(index == 0, "mp4a.40.2" in master)
+                val media = master.trim().substringAfterLast('\n')
                 val playlist = stream.read(StreamRoot + media).decodeToString()
                 val init = playlist.substringAfter("URI=\"").substringBefore('"')
-                assertTrue(stream.read(StreamRoot + init).decodeToString().contains("vide"))
+                val tracks = stream.read(StreamRoot + init).decodeToString()
+                assertTrue("vide" in tracks)
+                assertEquals(index == 0, "soun" in tracks && "mp4a" in tracks)
                 assertEquals(16, stream.read(StreamRoot + init.replace(".mp4", ".key")).size)
                 val chunks = playlist.lines().filter { it.endsWith(".m4s") }.map { stream.read(StreamRoot + it) }
                 assertEquals(3, chunks.size)

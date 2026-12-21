@@ -45,10 +45,13 @@ internal fun AskSelene(state: DisplayState, wakeFailed: Boolean, receiving: Bool
 }
 
 @Composable
-internal fun VoiceHint(state: DisplayState, mic: Boolean, wakeFailed: Boolean, receiving: Boolean) {
+internal fun VoiceHint(
+    state: DisplayState, mic: Boolean, wakeFailed: Boolean, receiving: Boolean, cameraAudible: Boolean = false,
+) {
     val hint = when {
         !mic -> S.selene_mic_denied
         receiving -> S.selene_interrupt
+        cameraAudible && state.preferences.handsFree -> S.camera_voice_paused
         wakeFailed -> S.display_voice_unavailable
         state.preferences.handsFree && state.pending == null -> S.selene_ready
         else -> null
