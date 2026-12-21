@@ -12,19 +12,27 @@ import ai.havencore.companion.net.ChatWsSession
 import ai.havencore.companion.net.ParsedFrame
 import ai.havencore.companion.net.SttApi
 import ai.havencore.companion.net.TtsApi
+import ai.havencore.companion.net.TtsStreamApi
+import ai.havencore.companion.net.TtsStreamEvent
+import ai.havencore.companion.voice.avatar.VisemeScheduler
+import ai.havencore.companion.voice.avatar.VisemeTimeline
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 
 class ChatViewModel(
@@ -33,8 +41,10 @@ class ChatViewModel(
     private val ws: ChatWsSession,
     private val sttApi: SttApi,
     private val ttsApi: TtsApi,
+    private val ttsStreamApi: TtsStreamApi,
     private val mic: MicRecorder,
     private val ttsPlayer: TtsPlayer,
+    private val visemeScheduler: VisemeScheduler,
     private val deviceActionDispatcher: DeviceActionDispatcher,
     private val sessionToResume: String?,
 ) : ViewModel() {
@@ -47,24 +57,33 @@ class ChatViewModel(
     private var keyCounter: Long = 0L
     private fun nextKey(): Long = ++keyCounter
 
-    private var hasHydrated: Boolean = false
+    private var hasHydrated = false
+    private var ownsMic = false
+    private var playback: Job? = null
 
     init {
         // Mic recorder transitions: Recording flips voice; Stopped triggers
         // transcription; Error surfaces a Snackbar message.
         mic.state.onEach { s ->
+            // The assist overlay shares this recorder. Only consume our own stop.
+            if (!ownsMic) return@onEach
             when (s) {
                 MicRecorder.State.Recording -> setVoice(VoiceUi.Recording)
                 is MicRecorder.State.Stopped -> {
+                    ownsMic = false
                     setVoice(VoiceUi.Transcribing)
                     transcribeAndSend(s)
                 }
                 is MicRecorder.State.Error -> {
+                    ownsMic = false
                     setVoiceError(s.cause.message ?: "mic error")
                     if (_state.value.voice == VoiceUi.Recording) setVoice(VoiceUi.Idle)
                 }
                 MicRecorder.State.Idle -> {
-                    if (_state.value.voice == VoiceUi.Recording) setVoice(VoiceUi.Idle)
+                    if (_state.value.voice == VoiceUi.Recording) {
+                        ownsMic = false
+                        setVoice(VoiceUi.Idle)
+                    }
                 }
             }
         }.launchIn(viewModelScope)
@@ -75,7 +94,7 @@ class ChatViewModel(
         ttsPlayer.state.onEach { s ->
             when (s) {
                 TtsPlayer.State.Loading, TtsPlayer.State.Playing ->
-                    setVoice(VoiceUi.Speaking)
+                    _state.update { it.copy(voice = VoiceUi.Speaking, audioLoading = s is TtsPlayer.State.Loading) }
                 TtsPlayer.State.Idle -> {
                     if (_state.value.voice == VoiceUi.Speaking) setVoice(VoiceUi.Idle)
                 }
@@ -92,6 +111,9 @@ class ChatViewModel(
             if (_state.value.autoSpeak != on) _state.update { it.copy(autoSpeak = on) }
         }.launchIn(viewModelScope)
 
+        ws.status.onEach { status ->
+            _state.update { it.copy(connection = mapStatus(status)) }
+        }.launchIn(viewModelScope)
         runSession()
     }
 
@@ -108,22 +130,12 @@ class ChatViewModel(
     private fun runSession() {
         viewModelScope.launch {
             val cfg = settings.configFlow.first()
+            Log.i(TAG, "runSession start sessionToResume=$sessionToResume baseUrl=${cfg.baseUrl}")
 
-            // 1. Hydrate prior turns once. retry() is a re-connect, not a
-            //    re-hydrate — the existing turn list stays put.
-            if (sessionToResume != null && !hasHydrated) {
-                val resumed = chatApi.resumeConversation(cfg.baseUrl, sessionToResume)
-                resumed.onSuccess { resp ->
-                    hasHydrated = true
-                    val turns = ResumeMapper.toTurns(resp.messages, ::nextKey)
-                    _state.update { it.copy(turns = turns, sessionId = resp.session_id) }
-                }.onFailure { t ->
-                    Log.w(TAG, "resume failed: ${t.message}")
-                }
-            }
-
-            // 2. Open the WS. The supervisor inside ws.connect lives on
-            //    viewModelScope, so it tears down when this VM is cleared.
+            // Open the WS first, in parallel with the (potentially slow)
+            // resume REST call. Otherwise a hung resume keeps the socket
+            // closed and the kiosk wake hand-off, which races to send the
+            // captured utterance, has nothing to send into.
             val frames = ws.connect(
                 scope = viewModelScope,
                 baseUrl = cfg.baseUrl,
@@ -131,14 +143,33 @@ class ChatViewModel(
                 deviceName = cfg.deviceName,
                 idleTimeout = -1,
             )
+            Log.i(TAG, "ws.connect kicked off")
 
-            // 3. Mirror status into the UI state.
-            launch {
-                ws.status.collect { s -> _state.update { it.copy(connection = mapStatus(s)) } }
-            }
+            if (!hasHydrated) loadHistory(cfg.baseUrl)
 
-            // 4. Reduce inbound frames into the turn list.
+            // Reduce inbound frames into the turn list.
             frames.collect { frame -> handleFrame(frame) }
+        }
+    }
+
+    fun retryHistory() {
+        viewModelScope.launch { loadHistory(settings.configFlow.first().baseUrl) }
+    }
+
+    private fun loadHistory(baseUrl: String) {
+        val id = sessionToResume ?: return
+        if (_state.value.loadingHistory || hasHydrated) return
+        _state.update { it.copy(loadingHistory = true, historyUnavailable = false) }
+        viewModelScope.launch {
+            chatApi.resumeConversation(baseUrl, id).onSuccess { response ->
+                hasHydrated = true
+                val prior = ResumeMapper.toTurns(response.messages, ::nextKey)
+                // Wake and typed turns can arrive before the REST response.
+                _state.update { it.copy(turns = prior + it.turns, sessionId = it.sessionId ?: response.session_id,
+                    loadingHistory = false) }
+            }.onFailure {
+                _state.update { it.copy(loadingHistory = false, historyUnavailable = true) }
+            }
         }
     }
 
@@ -169,13 +200,16 @@ class ChatViewModel(
             )
         }
 
-        if (!ws.send(text)) {
+        val sent = ws.send(text)
+        Log.i(TAG, "sendMessage fromVoice=$fromVoice sent=$sent len=${text.length}")
+        if (!sent) {
             // No socket — surface an error chip and re-enable Send.
             _state.update { s ->
                 s.copy(
                     turns = s.turns.updateLastAssistantTurn { at ->
                         at.copy(errorText = "Not connected", thinkingIteration = null)
                     },
+                    draft = if (fromVoice) s.draft else text,
                     sending = false,
                     turnInFlight = false,
                 )
@@ -183,6 +217,18 @@ class ChatViewModel(
         } else {
             _state.update { it.copy(sending = false) }
         }
+    }
+
+    fun cancelRecording() {
+        if (!ownsMic) return
+        ownsMic = false
+        mic.cancel()
+        setVoice(VoiceUi.Idle)
+    }
+
+    fun stopPlayback() {
+        playback?.cancel()
+        ttsPlayer.stop()
     }
 
     fun toggleMic() {
@@ -199,9 +245,12 @@ class ChatViewModel(
                 // they want to retry. Stop is not exposed mid-flight.
             }
             VoiceUi.Speaking, VoiceUi.Idle -> {
-                ttsPlayer.stop()
+                if (ownsMic) return
+                stopPlayback()
+                ownsMic = true
                 viewModelScope.launch {
                     mic.start().exceptionOrNull()?.let {
+                        ownsMic = false
                         setVoiceError(it.message ?: "mic start failed")
                     }
                 }
@@ -224,8 +273,8 @@ class ChatViewModel(
         // mic and ttsPlayer are application-scoped (live in AppContainer).
         // We pause them, but never release — that would crash the next VM
         // that tries to use them. Final release happens on process death.
-        mic.cancel()
-        ttsPlayer.stop()
+        cancelRecording()
+        stopPlayback()
     }
 
     private fun setVoice(v: VoiceUi) {
@@ -242,20 +291,67 @@ class ChatViewModel(
             setVoice(VoiceUi.Idle)
             return
         }
+        runTranscribeAndSend(stopped.file, contentType = "audio/mp4")
+    }
+
+    /**
+     * Public entry point used by the wake-word foreground service hand-off:
+     * the service captures a post-wake utterance to a WAV file and the
+     * kiosk-mode activity routes it here. Mirrors the PTT path so the same
+     * voice-state UI applies. Caller owns the file lifecycle — we transcribe
+     * in place and leave deletion to the cache pruner.
+     */
+    fun ingestWakeCapture(wavFile: java.io.File) {
+        val exists = wavFile.exists()
+        val len = if (exists) wavFile.length() else -1L
+        Log.i(TAG, "ingestWakeCapture file=${wavFile.name} exists=$exists length=$len")
+        if (!exists || len <= 0) {
+            setVoiceError("Capture file missing")
+            return
+        }
+        setVoice(VoiceUi.Transcribing)
+        runTranscribeAndSend(wavFile, contentType = "audio/wav")
+    }
+
+    private fun runTranscribeAndSend(file: java.io.File, contentType: String) {
         viewModelScope.launch {
             val cfg = settings.configFlow.first()
-            val result = sttApi.transcribe(cfg.baseUrl, stopped.file)
+            Log.i(TAG, "transcribe start file=${file.name} ct=$contentType baseUrl=${cfg.baseUrl}")
+            val t0 = System.currentTimeMillis()
+            val result = sttApi.transcribe(cfg.baseUrl, file, contentType = contentType)
+            Log.i(TAG, "transcribe done ms=${System.currentTimeMillis() - t0} ok=${result.isSuccess}")
             result.fold(
                 onSuccess = { text ->
                     if (text.isBlank()) {
                         setVoiceError("No speech detected")
                         setVoice(VoiceUi.Idle)
                     } else {
+                        // Wake-word hand-off can land here while runSession() is
+                        // still mid-handshake on /ws/chat; ws.send would return
+                        // false and the user turn would silently error out as
+                        // "Not connected". Wait for the socket — instant if
+                        // already up, bounded otherwise.
+                        val statusBefore = ws.status.value
+                        Log.i(TAG, "awaitWsReady before=$statusBefore")
+                        val tWs = System.currentTimeMillis()
+                        val ready = withTimeoutOrNull(WS_READY_TIMEOUT_MS) {
+                            ws.status.first { it == ChatWsSession.Status.Connected }
+                        } != null
+                        Log.i(
+                            TAG,
+                            "awaitWsReady ready=$ready waitMs=${System.currentTimeMillis() - tWs} " +
+                                "after=${ws.status.value}",
+                        )
                         setVoice(VoiceUi.Idle)
-                        sendMessage(text, fromVoice = true)
+                        if (!ready) {
+                            setVoiceError("Couldn't connect to server")
+                        } else {
+                            sendMessage(text, fromVoice = true)
+                        }
                     }
                 },
                 onFailure = { t ->
+                    Log.w(TAG, "transcribe failed: ${t.message}", t)
                     setVoiceError(t.message ?: "transcription failed")
                     setVoice(VoiceUi.Idle)
                 },
@@ -346,6 +442,10 @@ class ChatViewModel(
             }
 
             is ChatEvent.DeviceAction -> handleDeviceAction(event)
+
+            // Facial-expression cue for the Live2D overlay (VoiceTurnRunner
+            // is the consumer). The chat screen has no avatar rig — ignored.
+            is ChatEvent.AvatarState -> Unit
         }
     }
 
@@ -376,12 +476,36 @@ class ChatViewModel(
         val lastUser = _state.value.turns.lastOrNull { it is TurnItem.UserTurn } as? TurnItem.UserTurn
         val shouldSpeak = (lastUser?.fromVoice == true) || _state.value.autoSpeak
         if (!shouldSpeak) return
-        viewModelScope.launch {
+        playback?.cancel()
+        playback = viewModelScope.launch {
             val cfg = settings.configFlow.first()
-            ttsApi.speak(cfg.baseUrl, content).fold(
-                onSuccess = { spoken -> ttsPlayer.play(spoken.bytes, spoken.contentType) },
-                onFailure = { t -> setVoiceError(t.message ?: "TTS failed") },
-            )
+            // Streaming TTS: audio plays sentence-by-sentence as the
+            // server synthesizes it; viseme cues are appended per chunk
+            // and shifted by their cumulative offset before reaching the
+            // scheduler. The avatar (when overlaid) lip-syncs in real time.
+            ttsStreamApi.speak(cfg.baseUrl, content)
+                .catch { t ->
+                    ttsPlayer.stop()
+                    setVoiceError(t.message ?: "TTS failed")
+                }
+                .collect { event ->
+                    when (event) {
+                        is TtsStreamEvent.Start -> {
+                            ttsPlayer.startStream(event.streamId)
+                            visemeScheduler.setTimeline(VisemeTimeline())
+                        }
+                        is TtsStreamEvent.Audio ->
+                            ttsPlayer.appendChunk(event.decode(), event.seq, event.offsetMs)
+                        is TtsStreamEvent.Visemes ->
+                            visemeScheduler.appendCues(event.cues, event.offsetMs)
+                        is TtsStreamEvent.Done -> ttsPlayer.finishStream()
+                        is TtsStreamEvent.Err -> {
+                            Log.w(TAG, "tts stream err seq=${event.seq}: ${event.detail}")
+                            setVoiceError(event.detail.ifBlank { "TTS stream error" })
+                            ttsPlayer.stop()
+                        }
+                    }
+                }
         }
     }
 
@@ -395,6 +519,7 @@ class ChatViewModel(
 
     private companion object {
         const val TAG = "ChatVM"
+        const val WS_READY_TIMEOUT_MS = 8_000L
     }
 }
 

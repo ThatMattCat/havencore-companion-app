@@ -1,0 +1,28 @@
+<resources>
+    <string name="camera_list">Cameras</string>
+    <string name="camera_permission">Live camera</string>
+    <string name="camera_consent">Live views on this tablet</string>
+    <string name="camera_explain">Everyone nearby can see a live view while its tile is on screen. Views are muted. HavenCore does not record them or share them with Selene.</string>
+    <string name="camera_after_save">After saving the dashboard, turn on each live view in Owner settings.</string>
+    <string name="camera_pick">Choose one camera at a time. Each view starts off on this tablet.</string>
+    <string name="camera_reselect">Open Cameras to confirm each new view again, or remove its tile.</string>
+    <string name="camera_add">Add live view</string>
+    <string name="camera_confirm">Add %1$s?</string>
+    <string name="camera_checking">Checking the live source…</string>
+    <string name="camera_loading">Looking for cameras…</string>
+    <string name="camera_error">Couldn’t check the camera. Check the connection and try again.</string>
+    <string name="camera_unsupported">No compatible live stream</string>
+    <string name="camera_snapshot">Snapshot only</string>
+    <string name="camera_preview_hidden">Hidden in preview</string>
+    <string name="camera_off">Off in Owner settings</string>
+    <string name="camera_live">Live · Muted</string>
+    <string name="camera_connecting">Connecting…</string>
+    <string name="camera_stalled">Stream stalled</string>
+    <string name="camera_paused">Paused</string>
+    <string name="camera_denied">Access lost</string>
+    <string name="camera_pause">Pause %1$s</string>
+    <string name="camera_play">Play %1$s</string>
+    <string name="camera_retry">Retry %1$s</string>
+    <string name="camera_expand">Expand %1$s</string>
+    <string name="camera_collapse">Return to dashboard</string>
+</resources>

@@ -1,0 +1,21 @@
+<resources>
+    <string name="arrange_edit">Edit tile</string>
+    <string name="arrange_undo">Undo</string>
+    <string name="arrange_select">Select %1$s</string>
+    <string name="arrange_tip">Drag a tile to move it. Pull a corner to resize.</string>
+    <string name="arrange_size">%1$s · %2$d × %3$d</string>
+    <string name="arrange_small_size">%2$d × %3$d · %1$s</string>
+    <string name="arrange_location">Column %1$d, row %2$d, width %3$d, height %4$d</string>
+    <string name="arrange_position">Position and size</string>
+    <string name="arrange_neighbors">Overlapping tiles move to free space. Undo restores the previous layout.</string>
+    <string name="arrange_column">Column</string>
+    <string name="arrange_row">Row</string>
+    <string name="arrange_width">Width</string>
+    <string name="arrange_height">Height</string>
+    <string name="arrange_value">%1$s %2$d</string>
+    <string name="arrange_increase">Increase %1$s</string>
+    <string name="arrange_decrease">Decrease %1$s</string>
+    <string name="arrange_invalid">Some tile positions are invalid. Check the layout before saving.</string>
+    <string name="arrange_full">No room for this move. Try a different position or a smaller tile.</string>
+    <string name="arrange_control">Control</string>
+</resources>

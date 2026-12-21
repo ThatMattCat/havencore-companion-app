@@ -1,0 +1,36 @@
+<resources>
+    <string name="pair_title">Phone pairing</string>
+    <string name="pair_intro">Use a one-time invitation from the server owner. Chat works without pairing.</string>
+    <string name="pair_start">Pair this phone</string>
+    <string name="pair_origin">HTTPS server</string>
+    <string name="pair_hint">Enter an origin such as https://home.example or https://home.example:8443</string>
+    <string name="pair_scope">Requested access</string>
+    <string name="pair_identity">Identity · Check this phone’s pairing details.</string>
+    <string name="pair_reminders">Reminders · Receive, snooze and complete private reminders. Enabling push shares your endpoint with this server.</string>
+    <string name="pair_destination">Pair with %1$s</string>
+    <string name="pair_label">Device label</string>
+    <string name="pair_code">One-time invitation</string>
+    <string name="pair_cancel">Cancel</string>
+    <string name="pair_confirm">Pair</string>
+    <string name="pair_pending">Working on pairing…</string>
+    <string name="pair_saved">Saved pairing · %1$s</string>
+    <string name="pair_id">Pairing ID\n%1$s</string>
+    <string name="pair_check">Check access</string>
+    <string name="pair_forget">Forget</string>
+    <string name="pair_question">Forget this pairing?</string>
+    <string name="pair_local">This removes the credential from this phone. Ask the owner to revoke the pairing on the server.</string>
+    <string name="pair_removed">Pairing removed from this phone.</string>
+    <string name="pair_verified">Access confirmed.</string>
+    <string name="pair_spent">Invitation invalid, expired or used. Ask for a fresh invitation.</string>
+    <string name="pair_endpoint">Check the HTTPS server and device label before trying again.</string>
+    <string name="pair_uncertain">Pairing could not be confirmed. Check your connection and ask the owner to revoke any new entry before trying again.</string>
+    <string name="pair_revoked">Access was revoked or rejected. Ask for a fresh invitation.</string>
+    <string name="pair_storage">Cannot access the saved pairing. Reopen the app or forget it and ask the owner to check the server list.</string>
+    <string name="pair_offline">Cannot confirm access. Your pairing is saved. Check your connection and try again.</string>
+    <string name="reminder_done">Done</string>
+    <string name="reminder_snooze">Snooze 10 min</string>
+    <string name="reminder_ref">#%1$s</string>
+    <string name="reminder_done_pending">Completion pending sync</string>
+    <string name="reminder_snooze_pending">Snooze pending sync</string>
+    <string name="reminder_retry">Could not save. Tap an action to retry.</string>
+</resources>

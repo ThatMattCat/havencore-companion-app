@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Open one new interactive Codex chat for the shared HavenCore plan.
+set -euo pipefail
+
+case "${1:-}" in
+    -h|--help) echo "Usage: haven-next [--show]"; exit 0 ;;
+    ""|--show) ;;
+    *) echo "Usage: haven-next [--show]" >&2; exit 2 ;;
+esac
+if (( $# > 1 )); then
+    echo "Usage: haven-next [--show]" >&2
+    exit 2
+fi
+
+script=$(realpath -- "${BASH_SOURCE[0]}")
+companion=$(dirname -- "$(dirname -- "$script")")
+server=$(dirname -- "$companion")/havencore
+board=$server/docs/havencore-project.md
+
+for file in "$companion/AGENTS.md" "$server/AGENTS.md" "$board"; do
+    if [[ ! -r "$file" ]]; then
+        echo "Missing HavenCore project file: $file" >&2
+        exit 1
+    fi
+done
+
+# The board is the only queue. Never execute text from it as shell input.
+item=$(awk '
+    /^## Next steps$/ { queue = 1; next }
+    /^## / { queue = 0 }
+    queue && /^- \[ \] / { print substr($0, 7); exit }
+' "$board")
+if [[ -z "$item" ]]; then
+    echo "No unchecked items in the Next steps section of $board"
+    exit 0
+fi
+printf 'Next HavenCore step: %s\n' "$item"
+if [[ ${1:-} == --show ]]; then exit 0; fi
+
+# Keep the current project's chat history together when run in either repo.
+case "$(pwd -P)/" in
+    "$companion/"*) primary=$companion; other=$server ;;
+    *) primary=$server; other=$companion ;;
+esac
+exec codex --cd "$primary" --add-dir "$other" \
+    'Perform the next step in the shared HavenCore plan in this chat. Read the Next steps section in the server repository’s docs/havencore-project.md, follow both repositories’ AGENTS.md files, verify the work, and update the board.'

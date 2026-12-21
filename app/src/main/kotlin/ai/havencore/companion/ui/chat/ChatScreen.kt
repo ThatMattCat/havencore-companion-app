@@ -1,86 +1,64 @@
 package ai.havencore.companion.ui.chat
 
-import ai.havencore.companion.ui.chat.components.AssistantTurnCard
-import ai.havencore.companion.ui.chat.components.AutoSpeakToggle
-import ai.havencore.companion.ui.chat.components.MicButton
-import ai.havencore.companion.ui.chat.components.SummaryResetDivider
-import ai.havencore.companion.ui.chat.components.UserBubble
-import ai.havencore.companion.ui.components.Banner
-import ai.havencore.companion.ui.components.BannerSeverity
+import ai.havencore.companion.R
+import ai.havencore.companion.ui.chat.components.*
+import ai.havencore.companion.ui.components.*
 import ai.havencore.companion.ui.theme.HavenTokens
+import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
 import ai.havencore.companion.voice.DefaultAssistantHelper
+import ai.havencore.companion.voice.MicLevelEqualizer
+import ai.havencore.companion.voice.MicLevelHero
 import android.Manifest
 import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource as label
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ChatScreen(
     vm: ChatViewModel,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
+    wall: Boolean = false,
+    voiceRequested: Boolean = false,
+    consumeVoiceRequest: () -> Unit = {},
 ) {
     val state by vm.state.collectAsState()
     val listState = rememberLazyListState()
     val ctx = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 
+    val scope = rememberCoroutineScope()
     val voicePermLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { granted ->
         if (granted[Manifest.permission.RECORD_AUDIO] == true) {
             vm.toggleMic()
         }
-        // RECORD_AUDIO denial: the system already showed the deny prompt;
-        // surfacing a Snackbar here would feel redundant, but flagging it
-        // as a voiceError gives the user a hint to enable in app settings.
-        if (granted[Manifest.permission.RECORD_AUDIO] == false) {
-            // Drive through the VM so the existing voiceError pipeline
-            // renders the Snackbar.
-            vm.dismissVoiceError()
+        if (granted[Manifest.permission.RECORD_AUDIO] != true) {
+            scope.launch { snackbarHostState.showSnackbar(ctx.getString(R.string.home_mic_denied)) }
         }
     }
 
@@ -100,6 +78,13 @@ fun ChatScreen(
         }
     }
 
+    LaunchedEffect(voiceRequested) {
+        if (voiceRequested) {
+            consumeVoiceRequest()
+            onMicTap()
+        }
+    }
+
     LaunchedEffect(state.turns.size) {
         if (state.turns.isNotEmpty()) {
             listState.animateScrollToItem(state.turns.lastIndex)
@@ -112,219 +97,152 @@ fun ChatScreen(
         vm.dismissVoiceError()
     }
 
+    val focus = LocalFocusManager.current
+    LaunchedEffect(state.voice) { if (state.voice == VoiceUi.Recording) focus.clearFocus() }
+
     var showAssistPrompt by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
+        if (wall || voiceRequested) return@LaunchedEffect
         val seen = vm.assistPromptSeenFlow.first()
         if (!seen && !DefaultAssistantHelper.isHeld(ctx)) {
             showAssistPrompt = true
         }
     }
-    if (showAssistPrompt) {
+    if (showAssistPrompt && !wall) {
         AlertDialog(
             onDismissRequest = {
                 vm.markAssistPromptSeen()
                 showAssistPrompt = false
             },
-            title = { Text("Set HavenCore as your default assistant?") },
-            text = {
-                Text(
-                    "Long-press home or power to talk to HavenCore from any " +
-                        "screen, including the lockscreen.",
-                )
-            },
+            icon = { HavenMark() },
+            title = { Text(label(R.string.assist_ask)) },
+            text = { Text(label(R.string.assist_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     vm.markAssistPromptSeen()
                     showAssistPrompt = false
                     ctx.startActivity(DefaultAssistantHelper.pickerIntent())
-                }) { Text("Set up") }
+                }) { Text(label(R.string.assist_setup)) }
             },
             dismissButton = {
                 TextButton(onClick = {
                     vm.markAssistPromptSeen()
                     showAssistPrompt = false
-                }) { Text("Not now") }
+                }) { Text(label(R.string.assist_later)) }
             },
         )
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                title = {
-                    Column {
-                        Text(state.agentLabel, style = MaterialTheme.typography.titleMedium)
-                        state.sessionId?.takeIf { it.isNotBlank() }?.let { sid ->
-                            Text(
-                                text = sid.takeLast(8),
-                                style = MaterialTheme.typography.labelSmall,
-                            )
-                        }
-                    }
-                },
-                actions = {
-                    AutoSpeakToggle(
-                        autoSpeak = state.autoSpeak,
-                        onToggle = vm::toggleAutoSpeak,
-                    )
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Default.Settings, contentDescription = "Settings")
-                    }
-                },
-            )
-        },
-        bottomBar = {
-            ChatInputBar(
-                draft = state.draft,
-                voice = state.voice,
-                connected = state.connection is ConnectionUi.Connected,
-                turnInFlight = state.turnInFlight,
-                amplitudeFlow = vm.micAmplitude,
-                onDraftChange = vm::updateDraft,
-                onSend = vm::send,
-                onMicTap = ::onMicTap,
-            )
-        },
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize(),
-        ) {
-            ChatConnectionBanner(state.connection, onRetry = vm::retry)
+    val recording = state.voice == VoiceUi.Recording
+    BackHandler(enabled = recording, onBack = vm::cancelRecording)
+    CompanionScreen(label(if (wall) R.string.history_wall else R.string.app_name),
+        onBack = if (recording) vm::cancelRecording else onBack,
+        subtitle = state.sessionId?.takeLast(8)?.takeUnless { wall || it.isBlank() },
+        actions = {
+            AutoSpeakToggle(state.autoSpeak, vm::toggleAutoSpeak)
+            IconButton(onClick = onOpenSettings, enabled = !recording) {
+                Icon(Icons.Rounded.Settings, label(R.string.today_settings))
+            }
+        }) {
+        val connected = state.connection is ConnectionUi.Connected
+        val inset = Modifier.padding(horizontal = Space.lg, vertical = Space.sm)
+        when (val connection = state.connection) {
+            ConnectionUi.Connected -> Unit
+            ConnectionUi.Connecting -> Banner(BannerSeverity.Progress, label(R.string.chat_connecting), inset)
+            is ConnectionUi.Reconnecting -> Banner(BannerSeverity.Progress,
+                label(R.string.chat_reconnect, connection.nextMs / 1000, connection.attempt), inset)
+            is ConnectionUi.Failed -> Banner(BannerSeverity.Error, label(R.string.chat_failed, connection.message),
+                inset, actionLabel = label(R.string.home_retry), onAction = vm::retry)
+        }
+        if (state.loadingHistory) Banner(BannerSeverity.Progress, label(R.string.chat_resume), inset)
+        if (state.historyUnavailable) Banner(BannerSeverity.Warning, label(R.string.chat_resume_error), inset,
+            actionLabel = label(R.string.home_retry), onAction = vm::retryHistory)
+
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (state.turns.isEmpty() && recording) {
+                Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(Space.lg)) {
+                    MicLevelHero(vm.micAmplitude)
+                    MicLevelEqualizer(vm.micAmplitude)
+                }
+            }
+            if (state.turns.isEmpty() && connected && !WindowInsets.isImeVisible && !state.loadingHistory && !state.historyUnavailable &&
+                state.voice == VoiceUi.Idle) {
+                EmptyState(Icons.Rounded.ChatBubbleOutline, label(R.string.chat_empty),
+                    label(if (state.draft.isBlank()) R.string.chat_hint else R.string.chat_draft_hint))
+            }
             LazyColumn(
                 state = listState,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentPadding = PaddingValues(
-                    horizontal = HavenTokens.Spacing.lg,
-                    vertical = HavenTokens.Spacing.md,
-                ),
-                verticalArrangement = Arrangement.spacedBy(HavenTokens.Spacing.md),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(Space.lg),
+                verticalArrangement = Arrangement.spacedBy(Space.xl),
             ) {
-                items(state.turns, key = { it.key }) { turn ->
+                itemsIndexed(state.turns, key = { _, turn -> turn.key }) { index, turn ->
                     when (turn) {
-                        is TurnItem.UserTurn -> UserBubble(turn.text)
-                        is TurnItem.AssistantTurn -> AssistantTurnCard(turn)
-                        is TurnItem.SummaryResetMarker -> SummaryResetDivider(
-                            reason = turn.reason,
-                            summary = turn.summary,
-                        )
+                        is TurnItem.UserTurn -> UserBubble(turn.text, wall = wall)
+                        is TurnItem.AssistantTurn -> AssistantTurnCard(turn, wall = wall,
+                            pending = state.turnInFlight && index == state.turns.lastIndex)
+                        is TurnItem.SummaryResetMarker -> SummaryResetDivider(turn.reason, turn.summary)
+                    }
+                }
+            }
+            SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter))
+        }
+        ChatInputBar(state, vm, ::onMicTap)
+    }
+}
+
+@Composable
+private fun ChatInputBar(state: ChatUiState, vm: ChatViewModel, onMicTap: () -> Unit) {
+    val voice = state.voice
+    val ready = state.connection is ConnectionUi.Connected && !state.turnInFlight
+    val largeText = LocalDensity.current.fontScale > 1.15f
+    val space = Modifier.fillMaxWidth().padding(horizontal = if (largeText) Space.sm else Space.lg,
+        vertical = Space.sm)
+    val speaking = voice == VoiceUi.Speaking
+    if (speaking) {
+        Row(space, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
+            Icon(Icons.Rounded.GraphicEq, null, tint = MaterialTheme.colorScheme.primary)
+            Text(label(if (state.audioLoading) R.string.chat_loading_audio else R.string.assist_speaking),
+                Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            FilledTonalIconButton(onClick = vm::stopPlayback, modifier = Modifier.size(HavenTokens.Layout.TouchTarget)) {
+                Icon(Icons.Rounded.Stop, label(R.string.chat_playback_stop))
+            }
+        }
+    }
+    Row(space, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (largeText) Space.xs else Space.sm)) {
+        when (voice) {
+            VoiceUi.Recording -> {
+                IconButton(onClick = vm::cancelRecording) {
+                    Icon(Icons.Rounded.Close, label(R.string.chat_cancel))
+                }
+                Column(Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }) {
+                    Text(label(R.string.assist_listening), style = MaterialTheme.typography.titleMedium)
+                    Text(label(R.string.chat_recording_hint), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            VoiceUi.Transcribing -> {
+                Banner(BannerSeverity.Progress, label(R.string.assist_transcribing))
+                return@Row
+            }
+            else -> {
+                OutlinedTextField(
+                    value = state.draft,
+                    onValueChange = vm::updateDraft,
+                    modifier = Modifier.weight(1f),
+                    placeholder = { Text(label(R.string.chat_message)) },
+                    maxLines = 4,
+                    shape = MaterialTheme.shapes.extraLarge,
+                )
+                if (state.draft.isNotBlank()) {
+                    FilledIconButton(onClick = vm::send, enabled = ready && !speaking,
+                        modifier = Modifier.size(HavenTokens.Layout.TouchTarget)) {
+                        Icon(Icons.AutoMirrored.Rounded.Send, label(R.string.chat_send))
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun ChatConnectionBanner(state: ConnectionUi, onRetry: () -> Unit) {
-    androidx.compose.animation.AnimatedVisibility(
-        visible = state !is ConnectionUi.Connected,
-    ) {
-        when (state) {
-            ConnectionUi.Connected -> Unit
-            ConnectionUi.Connecting -> Banner(
-                severity = BannerSeverity.Progress,
-                text = "Connecting…",
-                modifier = Modifier.padding(
-                    horizontal = HavenTokens.Spacing.lg,
-                    vertical = HavenTokens.Spacing.sm,
-                ),
-            )
-            is ConnectionUi.Reconnecting -> Banner(
-                severity = BannerSeverity.Progress,
-                text = "Reconnecting (attempt ${state.attempt}, ${state.nextMs / 1000}s)…",
-                modifier = Modifier.padding(
-                    horizontal = HavenTokens.Spacing.lg,
-                    vertical = HavenTokens.Spacing.sm,
-                ),
-            )
-            is ConnectionUi.Failed -> Banner(
-                severity = BannerSeverity.Error,
-                text = "Connection failed: ${state.message}",
-                actionLabel = "Retry",
-                onAction = onRetry,
-                modifier = Modifier.padding(
-                    horizontal = HavenTokens.Spacing.lg,
-                    vertical = HavenTokens.Spacing.sm,
-                ),
-            )
-        }
-    }
-}
-
-@Composable
-private fun ChatInputBar(
-    draft: String,
-    voice: VoiceUi,
-    connected: Boolean,
-    turnInFlight: Boolean,
-    amplitudeFlow: kotlinx.coroutines.flow.StateFlow<Int>,
-    onDraftChange: (String) -> Unit,
-    onSend: () -> Unit,
-    onMicTap: () -> Unit,
-) {
-    Surface(
-        tonalElevation = HavenTokens.Elevation.Level2,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .imePadding()
-                .padding(
-                    horizontal = HavenTokens.Spacing.lg,
-                    vertical = HavenTokens.Spacing.sm,
-                ),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(HavenTokens.Spacing.sm),
-        ) {
-            MicButton(
-                voice = voice,
-                // Mic is interactive whenever connected and no typed turn is
-                // in flight. Stopping a recording / playback never needs the
-                // socket to be live; starting one does.
-                enabled = connected && !turnInFlight,
-                amplitudeFlow = amplitudeFlow,
-                onTap = onMicTap,
-            )
-            OutlinedTextField(
-                value = draft,
-                onValueChange = onDraftChange,
-                modifier = Modifier.weight(1f),
-                placeholder = { Text("Message…") },
-                maxLines = 4,
-                shape = MaterialTheme.shapes.large,
-            )
-            IconButton(
-                onClick = onSend,
-                // Don't let the user fire a typed message while voice is
-                // mid-flight; otherwise the reducer would race the
-                // transcribed turn into the same WS.
-                enabled = connected && !turnInFlight && voice == VoiceUi.Idle &&
-                    draft.isNotBlank(),
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.Send,
-                    contentDescription = "Send",
-                    tint = if (connected && !turnInFlight && voice == VoiceUi.Idle &&
-                        draft.isNotBlank()
-                    ) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
-            }
-        }
+        MicButton(voice, enabled = voice == VoiceUi.Recording || ready,
+            amplitudeFlow = vm.micAmplitude, onTap = onMicTap, secondary = state.draft.isNotBlank())
     }
 }

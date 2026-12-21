@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no" />
+<title>HavenCore avatar</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; }
+  body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  /* WebView + TYPE_APPLICATION_OVERLAY + transparent canvas: if the
+     canvas element has no CSS background, the WebGL layer composites at
+     alpha=0 against the overlay window — Mao and any PIXI Graphics
+     become invisible despite rendering correctly. A near-zero alpha CSS
+     bg keeps the WebGL surface in the visible compositor layer without
+     visually tinting HA underneath. */
+  #stage { display: block; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 0; background: rgba(0, 0, 0, 0.01); }
+  #caption {
+    position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%);
+    max-width: 80vw; padding: 6px 12px; border-radius: 14px;
+    background: rgba(0, 0, 0, 0.55); color: #fff;
+    font: 14px/1.3 -apple-system, system-ui, sans-serif;
+    text-align: center; pointer-events: none;
+    opacity: 0; transition: opacity 220ms ease;
+  }
+  #caption.visible { opacity: 1; }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="caption" aria-hidden="true"></div>
+
+<script src="runtime/live2dcubismcore.min.js"></script>
+<script src="runtime/pixi.min.js"></script>
+<script src="runtime/cubism4.min.js"></script>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- Android bridge helpers ----------
+  const ANDROID = (typeof AndroidAvatar !== "undefined") ? AndroidAvatar : null;
+  function bridge(method) {
+    const args = Array.prototype.slice.call(arguments, 1);
+    if (ANDROID && typeof ANDROID[method] === "function") {
+      try { ANDROID[method].apply(ANDROID, args); } catch (e) { console.error("bridge " + method, e); }
+    } else {
+      console.log("[bridge stub]", method, args);
+    }
+  }
+
+  // ---------- Expression mapping ----------
+  // The agent emits a fixed 7-value affect enum (see the orchestrator's
+  // <<EXPRESSION:...>> sentinel). Mao ships 8 .exp3.json files named
+  // exp_01..exp_08; this table maps each enum value to the closest one.
+  //   exp_01 neutral   exp_02 happy/eye-smile   exp_03 eyes-closed
+  //   exp_04 sparkly    exp_05 sad               exp_06 worried+blush
+  //   exp_07 surprised  exp_08 angry
+  // "thinking" has no dedicated Mao face yet -> falls back to neutral;
+  // exp_03 and exp_08 are intentionally unused. Tune by editing this map.
+  const EXPRESSION_MAP = {
+    neutral:   "exp_01",
+    happy:     "exp_02",
+    sad:       "exp_05",
+    surprised: "exp_07",
+    thinking:  "exp_01",
+    concerned: "exp_06",
+    playful:   "exp_04",
+  };
+
+  function clamp01(v) {
+    const n = Number(v);
+    return isFinite(n) ? Math.max(0, Math.min(1, n)) : 0;
+  }
+
+  // ---------- State ----------
+  let app = null;
+  let model = null;
+  let currentPhase = "idle";          // idle | listening | thinking | speaking | error
+  let currentExpression = "neutral";  // enum key; drives model.expression() via EXPRESSION_MAP
+  // Mao uses a 5-vowel mouth rig (ParamA/I/U/E/O), each 0..1. The viseme
+  // scheduler emits one weight per vowel; ParamMouthUp/Down (smile/frown)
+  // are NOT touched here — those belong to the expression layer.
+  let mouthA = 0.0, mouthI = 0.0, mouthU = 0.0, mouthE = 0.0, mouthO = 0.0;
+  let hasReportedReady = false;
+  let overrideTickCount = 0;          // for diagnostics — bumped each time we apply mouth override
+  // Backup of the model's Idle motion definitions, stashed when we enter
+  // speaking so the motion manager can't auto-restart Idle (whose own
+  // mouth keyframes fight our viseme-driven overrides). Restored on exit.
+  // Per-tick stopAllMotions was tried first and visibly glitched the body
+  // animation — clearing the definitions only at phase entry is surgical
+  // and lets one-shot motions still play.
+  let stashedIdleDefs = null;
+
+  // ---------- Caption ----------
+  const captionEl = document.getElementById("caption");
+  function setCaption(text) {
+    if (!text) { captionEl.classList.remove("visible"); captionEl.textContent = ""; return; }
+    captionEl.textContent = text;
+    captionEl.classList.add("visible");
+  }
+
+  // ---------- PIXI bootstrap ----------
+  function bootPixi() {
+    app = new PIXI.Application({
+      view: document.getElementById("stage"),
+      resizeTo: window,
+      backgroundAlpha: 0,
+      antialias: true,
+      autoDensity: true,
+      resolution: window.devicePixelRatio || 1,
+      // Live2D textures are stored without premultiplied alpha. Letting
+      // PIXI's WebGL context premultiply (the default) causes everything
+      // to render at a reduced apparent alpha when blended onto the
+      // transparent overlay — the model looks "faded" over HA. Setting
+      // this false makes the WebGL context treat texture alpha as-is.
+      premultipliedAlpha: false,
+    });
+    console.log("[avatar] PIXI booted | renderer:", app.renderer.type,
+      "| screen:", app.screen.width + "x" + app.screen.height,
+      "| canvas:", app.view.width + "x" + app.view.height,
+      "| window:", window.innerWidth + "x" + window.innerHeight,
+      "| DPR:", window.devicePixelRatio);
+  }
+
+  // ---------- Model load ----------
+  async function loadModel() {
+    try {
+      model = await PIXI.live2d.Live2DModel.from("models/mao/Mao.model3.json", { autoInteract: false });
+    } catch (e) {
+      bridge("onError", "model load failed: " + (e && e.message ? e.message : String(e)));
+      throw e;
+    }
+
+    app.stage.addChild(model);
+
+    // Bottom-anchored, scaled to ~95% of viewport height.
+    layoutModel();
+    window.addEventListener("resize", layoutModel);
+
+    // Idle motion (random from the Idle group). The model auto-loops idle
+    // when not driven by a manual motion. Mao's Idle group is two calm
+    // loops (mtn_01, sample_01); its gesture/spell motions live under
+    // TapBody and are never auto-played.
+    if (model.internalModel.motionManager.definitions.Idle) {
+      model.motion("Idle");
+    }
+
+    // Tap interaction routes back to Kotlin (v1: optional; consumer wired
+    // in MainActivity if desired).
+    model.eventMode = "static";
+    model.cursor = "pointer";
+    model.on("pointertap", () => {
+      bridge("onTap");
+      // Small visual feedback: play TapBody motion if present.
+      if (model.internalModel.motionManager.definitions.TapBody) {
+        model.motion("TapBody");
+      }
+    });
+
+    // Override mouth parameters AFTER the motion has applied its keyframe
+    // values. We register on BOTH the model's afterMotionUpdate event AND
+    // a low-priority ticker callback so the override fires every frame even
+    // if no motion is currently playing (the event only fires inside the
+    // motion-manager update path).
+    model.on("afterMotionUpdate", applyParamOverrides);
+    app.ticker.add(applyParamOverrides, null, PIXI.UPDATE_PRIORITY.LOW);
+
+    if (!hasReportedReady) {
+      hasReportedReady = true;
+      bridge("onReady");
+    }
+  }
+
+  function layoutModel() {
+    if (!model || !app) return;
+    // Reset scale so model.height reflects intrinsic, then rescale.
+    model.scale.set(1);
+    const intrinsicH = model.height;
+    const screenH = app.screen.height;
+    const screenW = app.screen.width;
+    const targetH = screenH * 0.95;
+    const scale = intrinsicH > 0 ? targetH / intrinsicH : 0.5;
+    model.scale.set(scale);
+    model.anchor.set(0.5, 1.0);
+    model.x = screenW / 2;
+    model.y = screenH;
+    console.log("[avatar] layout | intrinsicH:", intrinsicH,
+      "| scale:", scale.toFixed(3),
+      "| pos:", model.x.toFixed(0) + "," + model.y.toFixed(0),
+      "| dims:", model.width.toFixed(0) + "x" + model.height.toFixed(0),
+      "| screen:", screenW + "x" + screenH);
+  }
+
+  function applyParamOverrides() {
+    if (!model) return;
+    const core = model.internalModel.coreModel;
+    try {
+      if (currentPhase === "speaking") {
+        // Drive the five vowel params from the viseme scheduler. The
+        // expression layer adds 0 to these (every .exp3.json lists
+        // ParamA..O at Value 0, Blend Add), so an overwrite here never
+        // fights the active expression.
+        core.setParameterValueById("ParamA", mouthA);
+        core.setParameterValueById("ParamI", mouthI);
+        core.setParameterValueById("ParamU", mouthU);
+        core.setParameterValueById("ParamE", mouthE);
+        core.setParameterValueById("ParamO", mouthO);
+      } else {
+        // Mouth held closed (all vowels zero) when not speaking.
+        core.setParameterValueById("ParamA", 0);
+        core.setParameterValueById("ParamI", 0);
+        core.setParameterValueById("ParamU", 0);
+        core.setParameterValueById("ParamE", 0);
+        core.setParameterValueById("ParamO", 0);
+      }
+    } catch (e) { /* ignore — vowel param absent on an unexpected rig */ }
+    overrideTickCount++;
+  }
+
+  // ---------- Expression ----------
+  // Apply a Cubism expression by enum key. Kept separate from the AvatarApi
+  // setter so setPhase() can re-assert it: pixi-live2d-display calls
+  // expressionManager.resetExpression() whenever a motion starts, and Mao's
+  // idle motions auto-loop — so an expression set during Listening/Thinking
+  // is wiped before Speaking. setPhase re-applies it once motions stop.
+  // model.expression() resolves to a boolean; logged so a silent failure
+  // (bad name, no expressionManager) is visible in logcat.
+  function applyExpression(key) {
+    if (!model) return;
+    const expId = EXPRESSION_MAP[key] || EXPRESSION_MAP.neutral;
+    try {
+      const r = model.expression(expId);
+      if (r && typeof r.then === "function") {
+        r.then(function (ok) {
+          console.log("[avatar] expression " + key + " -> " + expId + " applied=" + ok);
+        }).catch(function (e) {
+          console.warn("[avatar] expression " + expId + " rejected:", e);
+        });
+      }
+    } catch (e) {
+      console.warn("[avatar] expression " + expId + " threw:", e);
+    }
+  }
+
+  // ---------- Public API (window.AvatarApi) ----------
+  window.AvatarApi = {
+    setPhase(phase) {
+      if (!model) { currentPhase = phase; return; }
+      const prev = currentPhase;
+      currentPhase = phase;
+      if (phase !== "speaking") {
+        // Snap mouth back to closed when leaving speaking.
+        mouthA = 0; mouthI = 0; mouthU = 0; mouthE = 0; mouthO = 0;
+      }
+      const defs = model.internalModel.motionManager.definitions;
+      if (phase === "speaking" && prev !== "speaking") {
+        // Stash + clear the Idle definitions so the motion manager's
+        // auto-restart on motion-finish has nothing to play. Body parts
+        // driven by physics3.json (hair, etc.) keep moving; mouth is
+        // ours to drive without competing keyframes.
+        if (defs && defs.Idle) {
+          stashedIdleDefs = defs.Idle;
+          defs.Idle = undefined;
+        }
+        try { model.internalModel.motionManager.stopAllMotions(); } catch (e) { /* ignore */ }
+        // A starting motion resets the active expression to default; now
+        // that motions are stopped for Speaking, re-assert the affect cue
+        // so it actually shows while she talks.
+        applyExpression(currentExpression);
+      } else if (phase !== "speaking" && prev === "speaking") {
+        if (stashedIdleDefs && defs) {
+          defs.Idle = stashedIdleDefs;
+          stashedIdleDefs = null;
+        }
+        if (defs && defs.Idle) {
+          model.motion("Idle");
+        }
+      }
+      // Phase-tied motion hints — kept soft (idle motions look natural across phases).
+      if (phase === "listening" && prev !== "listening") {
+        if (defs && defs.TapBody) {
+          model.motion("TapBody", 0, 2 /* NORMAL */);
+        }
+      }
+    },
+    // Five vowel weights (0..1) for Mao's ParamA/I/U/E/O mouth rig. Driven
+    // per-tick by the viseme scheduler; ignored unless phase is speaking.
+    setMouthShape(a, i, u, e, o) {
+      mouthA = clamp01(a);
+      mouthI = clamp01(i);
+      mouthU = clamp01(u);
+      mouthE = clamp01(e);
+      mouthO = clamp01(o);
+    },
+    setExpression(name) {
+      // Activates a Cubism .exp3.json registered in Mao.model3.json. The
+      // ExpressionManager fades it in over the file's FadeInTime. Guarded
+      // against re-firing on every state tick — applyState() pushes ~60x/s
+      // while speaking. Note a motion start can still wipe it; setPhase()
+      // re-asserts on entering Speaking (see applyExpression).
+      const key = String(name || "neutral").toLowerCase();
+      if (key === currentExpression) return;
+      currentExpression = key;
+      applyExpression(key);
+    },
+    setCaption(text) {
+      setCaption(text);
+    },
+    // Idle suppression — used during speaking phase to prevent idle motions
+    // from competing with viseme-driven mouth shapes; also handy for debug.
+    stopIdle() {
+      if (model) model.internalModel.motionManager.stopAllMotions();
+    },
+    resumeIdle() {
+      if (model && model.internalModel.motionManager.definitions.Idle) {
+        model.motion("Idle");
+      }
+    },
+    /**
+     * One-shot apply called from Kotlin's pushStateToJs. Single JS call
+     * per state update so we don't have to per-field-escape the caption
+     * through evaluateJavascript() — JSON is valid JS literal syntax so
+     * the Kotlin side can drop the result of kotlinx.serialization
+     * straight into the script body.
+     */
+    applyState(s) {
+      if (!s || typeof s !== "object") return;
+      if (typeof s.phase === "string") this.setPhase(s.phase);
+      if (typeof s.expression === "string") this.setExpression(s.expression);
+      if (typeof s.mouthA === "number") {
+        this.setMouthShape(s.mouthA, s.mouthI, s.mouthU, s.mouthE, s.mouthO);
+      }
+      if ("caption" in s) this.setCaption(s.caption);
+    },
+    // Debug introspection only — not part of the Kotlin contract.
+    _debug: {
+      get model() { return model; },
+      get app() { return app; },
+      get phase() { return currentPhase; },
+      get expression() { return currentExpression; },
+      get mouth() { return { a: mouthA, i: mouthI, u: mouthU, e: mouthE, o: mouthO }; },
+      get overrideTicks() { return overrideTickCount; },
+      getParam(id) {
+        return model ? model.internalModel.coreModel.getParameterValueById(id) : null;
+      },
+      // Sample ParamA for ~1.5s at 50Hz so you can see whether our
+      // override is winning vs. being clobbered by the motion.
+      probe(durationMs) {
+        const samples = [];
+        const id = "ParamA";
+        const start = performance.now();
+        return new Promise((resolve) => {
+          const t = setInterval(() => {
+            samples.push(this.getParam(id));
+            if (performance.now() - start >= (durationMs || 1500)) {
+              clearInterval(t);
+              resolve(samples);
+            }
+          }, 30);
+        });
+      },
+    },
+  };
+
+  // ---------- Bootstrap ----------
+  try {
+    bootPixi();
+    loadModel().catch((e) => {
+      console.error("loadModel failed", e);
+    });
+  } catch (e) {
+    console.error("bootstrap failed", e);
+    bridge("onError", "bootstrap failed: " + (e && e.message ? e.message : String(e)));
+  }
+})();
+</script>
+</body>
+</html>

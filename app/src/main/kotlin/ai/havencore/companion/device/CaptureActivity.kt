@@ -51,6 +51,11 @@ class CaptureActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val tcid = intent.getStringExtra(EXTRA_TOOL_CALL_ID)
+        if ((application as? ai.havencore.companion.HavenCoreApp)?.container?.display?.active?.value == true) {
+            if (tcid != null) deliver(tcid, CaptureResult.Cancelled)
+            finish()
+            return
+        }
         if (tcid.isNullOrBlank()) {
             Log.w(TAG, "CaptureActivity launched without $EXTRA_TOOL_CALL_ID")
             finish()

@@ -2,9 +2,15 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Use the status bar's full 20 dp live area with a heavier stroke. -->
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M64,30 A24,24 0 1,0 64,78 A18,18 0 1,1 64,30 Z" />
+        android:pathData="M8,3.6 L5.6,5.4 Q3.6,6.9 3.6,9.4 V12 A8.4,8.4 0 0,0 20.4,12 V9.4 Q20.4,6.9 18.4,5.4 L16,3.6"
+        android:strokeColor="@android:color/white"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.2" />
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M8.5,12 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0 Z" />
 </vector>

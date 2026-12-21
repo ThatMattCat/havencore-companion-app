@@ -14,19 +14,30 @@ import org.unifiedpush.android.connector.data.PushMessage
 class PushReceiver : MessagingReceiver() {
 
     override fun onMessage(context: Context, message: PushMessage, instance: String) {
-        val preview = message.content.toString(Charsets.UTF_8).take(120)
-        Log.i("Push:Recv", "received ${message.content.size}B for instance=$instance: $preview")
         val app = (context.applicationContext as HavenCoreApp).container
+        if (app.display.active.value) return
         val parsed = parsePushPayload(message.content).getOrElse { e ->
             Log.w("Push:Recv", "malformed push payload: ${e.message}")
             return
         }
-        app.pushNotifier.notify(parsed)
+        if (parsed.type == "reminder_hint") {
+            val pending = goAsync()
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    app.reminders.sync()
+                } finally {
+                    pending.finish()
+                }
+            }
+        } else {
+            app.pushNotifier.notify(parsed)
+        }
     }
 
     override fun onNewEndpoint(context: Context, endpoint: PushEndpoint, instance: String) {
-        Log.i("Push:Reg", "new endpoint for instance=$instance: ${endpoint.url}")
+        Log.i("Push:Reg", "new endpoint for instance=$instance")
         val app = (context.applicationContext as HavenCoreApp).container
+        if (app.display.active.value) return
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
@@ -40,6 +51,7 @@ class PushReceiver : MessagingReceiver() {
     override fun onRegistrationFailed(context: Context, reason: FailedReason, instance: String) {
         Log.w("Push:Reg", "registration failed for instance=$instance: $reason")
         val app = (context.applicationContext as HavenCoreApp).container
+        if (app.display.active.value) return
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
@@ -53,6 +65,7 @@ class PushReceiver : MessagingReceiver() {
     override fun onUnregistered(context: Context, instance: String) {
         Log.i("Push:Reg", "unregistered instance=$instance")
         val app = (context.applicationContext as HavenCoreApp).container
+        if (app.display.active.value) return
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {

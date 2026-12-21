@@ -1,0 +1,26 @@
+<resources>
+    <string name="alert_title">Household alerts</string>
+    <string name="alert_enable">Show alerts for this room</string>
+    <string name="alert_hint">Silent alerts can wake the clock. Doorbells and security alerts interrupt room audio and listening. Reminders wait for a break.</string>
+    <string name="alert_quiet">Pause alerts at night</string>
+    <string name="alert_quiet_hint">Uses the display schedule from %1$s to %2$s. Pauses all alerts, including security.</string>
+    <string name="alert_allow_camera">Allow camera previews</string>
+    <string name="alert_allow_hint">Anyone here can tap to view the camera assigned to a doorbell or security alert. Images close with the alert.</string>
+    <string name="alert_offline">Household alerts unavailable. Checking again automatically.</string>
+    <string name="alert_door">Doorbell</string>
+    <string name="alert_security">Security alert</string>
+    <string name="alert_reminder">Household reminder</string>
+    <plurals name="alert_waiting">
+        <item quantity="one">%1$d alert waiting</item>
+        <item quantity="other">%1$d alerts waiting</item>
+    </plurals>
+    <string name="alert_view">View camera</string>
+    <string name="alert_hide">Hide camera</string>
+    <string name="alert_dismiss">Dismiss</string>
+    <string name="alert_loading">Getting camera view…</string>
+    <string name="alert_updates">Refreshing snapshots · Capture time unknown</string>
+    <string name="alert_image">Camera view for %1$s</string>
+    <string name="alert_failed">Camera unavailable. Check access or try again.</string>
+    <string name="alert_reply">Selene · %1$s</string>
+    <string name="alert_stop">Stop reply</string>
+</resources>

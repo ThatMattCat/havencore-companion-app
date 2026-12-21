@@ -1,12 +1,372 @@
 # Wire protocol — the gotchas
 
-The HavenCore agent's WebSocket and REST surfaces are defined in agent
-source under
-`/home/matt/code/havencore/services/agent/selene_agent/api/`. This file
-captures the small set of facts that are not obvious from skimming the
-agent's docstrings — the ones that bit (or would have bitten) the
-initial implementation. Keep this short; the agent source is the source
-of truth.
+Check the [agent route index](../../havencore/docs/api-reference.md#paired-companion-api)
+and `../havencore/services/agent/selene_agent/api/` alongside the Android
+`net/` and `pairing/` clients. Use separate credentials for personal
+phones, shared displays and individual image jobs.
+
+## Optional phone pairing
+
+See the [server contract](../../havencore/docs/companion-pairing.md).
+A separate HTTPS client sends the invitation once to
+`POST /api/companion/pairing/enroll` and the returned bearer credential
+only to the same origin under `/api/companion/pairing/` for identity
+(`GET me`), reminders, memory, automations, rooms, speakers, Android receivers, display management, cameras, people and operations. All use
+Authorization headers. No redirects, automatic enrollment retries or
+logging interceptors. New phone enrollments include `"reminders":true` for the
+`identity` and `reminders` scopes. The server owner can separately grant
+memory, automations, rooms, speakers, Android receivers, display management, cameras, people and operations.
+
+The [dashboard Permissions page](../../havencore/docs/companion-pairing.md#dashboard-permissions)
+can change grants individually or through a linked role. Existing
+pairings start with individual grants. The app continues using paired
+HTTPS endpoints. It never sends credentials to the dashboard management
+API. Recheck access on each operation. The server can withdraw reminders,
+remove a target, end an editor session or revoke the entire pairing.
+Roles do not change Android permissions, the kiosk PIN or local opt-ins.
+
+An opaque `{"type":"reminder_hint"}` triggers the same check as resuming
+the phone app. With push enabled outside wall mode, `POST reminders?snapshot=true`
+sends the UnifiedPush URL or null in `endpoint`. The response includes
+current deliveries, including those with `posted: true`. Preserve their
+existing notifications without alerting again. Withdraw absent deliveries
+only after a successful read. Post new notifications locally with secret
+visibility, tagged by delivery `id`. Send `DELETE reminders/{id}` after
+posting. This receipt leaves the occurrence open.
+
+An immutable action on a notification with a `task_id` queues a persisted
+Android job. Only the pairing, task and delivery IDs and action are stored.
+The job rechecks pairing, push and wall mode, then sends
+`POST reminders/{task_id}` with `{"action":"snooze","delivery_id":"…"}`
+or the same body with `"done"`. Network failures retry with system backoff.
+401, 403 and 404 stop retries. A 200 reports current state. Done is final
+for that task. Snooze consumes one delivery, so a late retry cannot postpone
+or dismiss the replacement notification. See the server guide for expiry
+and the separate dashboard access rules.
+
+An Android Keystore AES key protects the origin, identity and credential
+together with GCM in app-private storage excluded from backup. A 401
+on an identity check removes the local pairing. Other check failures
+keep it for manual retry. Never attach either secret to chat or push.
+
+## Shared room display
+
+[Display enrollment and owner grants](../../havencore/docs/companion-pairing.md#shared-display-access-hc-19)
+use the same HTTPS origin checks and one-shot invitation transport as
+phone pairing. Send `{"label":"Tablet","reminders":false,"display":true}`.
+Require exactly `["identity","display"]`. A separate Keystore key protects
+the local PIN verifier, failed attempts, display credential and ordered
+favorites in a file excluded from backup. No personal credential is sent.
+
+- `GET /api/companion/pairing/display` returns `pairing_id`, `assignment`,
+  `area_id`, `room` and `entities`. A new assignment UUID invalidates the
+  saved layout and outstanding commands. Only the first weather favorite
+  moves into the clock. An empty selection stays empty. See
+  [publication](#kiosk-publication-hc-28) for revision and layout fields.
+- A one-shot `POST` to the same path carries `assignment`, `entity_id`,
+  `expected_updated`, the published `revision` and one [device action](#display-controls-hc-33). The result contains
+  `outcome` and a reported `entity`. Confirm only a matching ID, value,
+  newer timestamp and `confirmed` outcome. Stale or missing measurements
+  and read-only rows have no controls. Never replay a POST.
+- Refresh on resume and every 15 seconds while foregrounded. Clear the
+  room on pause, transport errors, 403 or 409. A 401 also removes the
+  credential and layout. Keep the role locked. Polling can take up to one
+  interval plus the request timeout to notice a change in access.
+
+The [in-app screensaver](kiosk-design.md#display-and-screensaver) uses the
+same authorized snapshots. No wake command, push payload or extra grant
+is needed. Store optional wake choices with the encrypted layout. They
+can be independent of the visible favorites. Reassignment resets both.
+
+- For the selected `binary_sensor` with `kind=motion`, require an off to
+  on change and a new `triggered` timestamp (HA `last_changed`). For the
+  selected doorbell `automation`, require an enabled automation with a
+  new `triggered` timestamp (HA `last_triggered`). A first run can use
+  the previous `updated` as its baseline.
+- Compare consecutive available readings for the same pairing, assignment
+  revision and ID. Ignore missing, stale, future or malformed times and events
+  30 seconds old or older. Keep the agent, HA and tablet clocks in sync.
+  The first snapshot after a gap only establishes a baseline. An offline
+  clock hides the weather and stops listening. No event unlocks settings
+  or starts a conversation.
+
+### Remote display management
+
+All paths below are relative to `/api/companion/pairing/`. An
+[owner grant](../../havencore/docs/companion-pairing.md#remote-display-management-hc-25)
+adds an opaque UUID in `management` on `GET display`. Missing or null
+means no management. The local switch stores that UUID with the encrypted
+layout. A new grant always starts off.
+
+- After a foreground dashboard read with a grant, the display bearer
+  sends `POST display/report` with `assignment`, `grant_id`, optional
+  `battery` (0–100), `charging` (charging or plugged in at full charge)
+  and `reported`. Unknown power values are null. With the switch off,
+  all three report values are null, clearing health and any pending
+  change. Responses must match the display’s `pairing_id`, assignment
+  and grant. Persist a non-null `pending` appearance only while opted
+  in and the original local preferences still match.
+- A personal bearer reads `GET displays`. Only its grants appear. Along
+  with IDs, label and HA area ID, each row has a server-stamped
+  `last_contact`, `online` (report less than 60 seconds old), power,
+  `reported`, `pending` and opaque `revision`. This measures recent
+  foreground sync. Android sleep, loss of network or a failed dashboard
+  read can all interrupt it. Refresh every 15 seconds while viewing.
+- Send one `POST displays/{pairing_id}` with `assignment`, `grant_id`,
+  `revision` and `settings`. The agent checks the exact phone, target,
+  assignment, grant, revision, recent contact and absence of an active
+  request in one update. HTTP 202 queues the change for up to two minutes.
+  A 409 requires a new read. Never retry a phone write automatically.
+- The only allowed settings are `idle_minutes` (0, 1, 5, 15 or 30),
+  `hills` (boolean), `day_level` and `night_level` (10–100). Zero means
+  manual idle. The display can pick up an unexpired request again
+  against the same baseline. A changed report clears the request and
+  advances the revision. Compare the reported values with the request
+  before confirming. Local edits can supersede it. A 401 clears the
+  tablet pairing, while 403 or 409 sends it back to assignment checks.
+
+### Household alerts
+
+[Owner rules](../../havencore/docs/companion-pairing.md#household-alerts-hc-24)
+belong to one display assignment. The display snapshot adds `alerts`
+and `alert_camera` flags, both false by default. An automation already
+in the read list can have `alert_source: true`. While alerts are enabled,
+skip the slower doorbell wake check for that source, including at night.
+
+- Use `/api/companion/pairing/display/{assignment}/alerts` with the
+  display bearer. Poll by GET two seconds after the previous read
+  while the room is online, resumed and opted in. Skip owner settings,
+  the room request editor and quiet hours. Require matching `pairing_id`
+  and `assignment`. Each of up to eight `events` contains a UUID `id`,
+  `kind` (`security`, `doorbell`, `reminder`), public `message`, boolean
+  `camera`, `triggered_at` and `expires_at`. The event carries no camera
+  address, automation ID, personal record or credential.
+- Check both trigger and current time against the local night schedule.
+  Drop future, expired or malformed events. Schedule expiry independently
+  of network traffic. The maximum lifetime is 45 seconds from trigger.
+  Sort by security, doorbell, reminder, then newest first. The next
+  read replaces the entire list. Failure hides it and retries after
+  five seconds. A 401, 403 or 409 also requests a dashboard refresh.
+- A separate PIN setting and a tap enable `GET {id}/frame` relative
+  to the feed. Refresh two seconds after a successful image. Each
+  request has a four-second timeout. Use the bounded JPEG decoder
+  (8 MiB, sampled to 2048 pixels on the long side). Keep frames only
+  in memory. Drop the preview on failure, interruption, lost access,
+  pause or expiry. A new event or return requires a fresh tap.
+- Dismiss locally first, then `POST {id}/dismiss`. Repeated requests
+  cannot dismiss a newer occurrence. The server records the trigger
+  time per rule. A lost receipt suppresses the event in this process
+  until expiry, so it could return after process death. No personal
+  inbox action, push delivery or speech request is involved.
+
+### Kiosk voice
+
+HC-22 reuses the existing speech routes on the display’s exact HTTPS
+origin. These are ordinary agent services, so keep the gateway private.
+Send no display bearer or personal settings to either endpoint. Disable
+redirects and connection retries. The authenticated display feed supplies
+all room data and remains the sole route for device changes.
+
+- After an opted-in activation, capture at most ten seconds of mono 16 kHz
+  WAV. POST speech to `/api/stt/transcribe` with multipart `file`,
+  `language=en` and `response_format=json`. Drop silence locally. Remove
+  the temporary WAV after the attempt, including cancellation. A later
+  capture clears leftovers from a process crash.
+- Parse the response’s `text` with the same room resolver as the local
+  menu. Never forward it to chat or read arbitrary text back. Show only
+  standard captions, readings and matching devices. Legacy displays use
+  local favorites. Published displays use the [full selection](#published-kiosk-requests-hc-34).
+  Changes always require a tap.
+- POST a plain, locally composed reply to `/api/tts/speak/stream`.
+  Check WAV sequence, byte limit and final sentence count. With the
+  optional avatar, associate each sentence with its matching cues before
+  queuing it and shift cues by `offset_ms` for the playback clock.
+  Missing cues leave the mouth closed. Stop on error without rerouting.
+- Losing the display, changing assignment or leaving the foreground
+  cancels the turn. The display poll interval above still applies.
+  The screensaver’s local wake-only choice never authorizes a recording.
+
+## Paired cameras and people
+
+Use only the [paired HTTPS endpoints](../../havencore/docs/companion-pairing.md#camera-and-people-access-hc-16)
+under `/api/companion/pairing`. The ordinary dashboard and phone camera
+upload paths have separate access rules. No LAN fallback or image URLs.
+
+- `camera_read` lists granted HA entities via `GET cameras`. A tap calls
+  `GET cameras/{entity}/snapshot`. Show time since receipt. The source
+  does not guarantee capture time. Refresh discards the old photo first.
+- `people_read` grants household-wide history. Use `GET detections` with
+  camera, state and limit or `unknowns=true&limit=100`. Load
+  `GET detections/{id}/snapshot` only in detail. `GET people` returns
+  counts and last detections. `GET people/{id}` adds notes and photo
+  metadata. Fetch a reference via `GET people/{id}/images/{image_id}`.
+- `people_review` enables the returned `can_review` flag. Send one
+  `POST detections/{id}/review` after explicit confirmation. Use
+  `action=reject` alone, or `action=confirm` with exactly one existing
+  `person_id` or new `name`. Verify event, state and identity. A false
+  `embedding_contributed` can accompany a confirmed identity. Read
+  again after conflicts, lost responses and interrupted submissions.
+
+`VisitorSession` belongs to one resumed screen. Check the keyguard,
+active pairing, wall setting and origin before requests. Request
+`FLAG_SECURE`, cancel reads and clear the session on pause, and close the
+view two minutes after a list loads. Decode JPEGs up to 8 MiB in memory,
+sampling large frames down to a 2048-pixel long edge. No file export,
+persistent cache, saved identity selection or automatic review retry.
+
+## Paired routines
+
+[Owner grants and request contract](../../havencore/docs/companion-pairing.md#automation-access-hc-15)
+apply under `/api/companion/pairing`. On a matching paired phone, Home
+uses `GET automations` for all routine summaries and `GET memory/count`
+for suggestions. Never retry a failed grant on the LAN routes. The
+Routines screens and sheets hide on pause and request screen protection.
+Wall displays skip Home.
+
+- `automation_read` allows the agenda, pending list, engine status,
+  event counts, filtered `GET automations/runs` and detail. Activity
+  refreshes every 15 seconds while visible. `GET reminders` uses the
+  original recipient scope and leaves push registration untouched.
+- `automation_manage` enables the returned item actions and a new
+  private reminder for this recipient. Preview with `POST automations/forecast`.
+  Send the reviewed UTC time, original revision and action once via
+  `POST automations/change`. Pause and resume require `automation_admin`
+  and the current engine revision.
+- `POST automations/runs/{id}/review` returns a fresh trace. A pending
+  run can include a single-use proof for an `automation_decide` phone.
+  Measure remaining lifetime against server time, capped at 90 seconds.
+  Drop proof on pause. Recheck on return. Only after explicit confirmation
+  send `approved` and `proof` to `POST automations/runs/{id}/decide`.
+  A decline-only review includes a blocking reason. Never send a browser
+  Origin or extract tokens from notification links.
+
+No automatic retries or redirects. Validate action, target and outcome.
+When the reply is missing or mismatched, refresh state. Never restore a
+confirmation from saved instance state. A 409 also requires fresh review.
+
+## Paired memory
+
+See [owner grants and the request contract](../../havencore/docs/companion-pairing.md#memory-access-hc-14).
+The server must match the pairing’s HTTPS origin. `GET memory/count`
+returns only a count for Home. The app fetches entries inside Memory
+with `POST memory`, supplies a specific entry and revision to
+`POST memory/sources` and sends a single confirmed change to
+`POST memory/change`. Query text stays in the body. The client
+rejects redirects, unexpected layers and mismatched receipts. Reads
+are cancelable. A refresh after a lost write always reads.
+
+Only unpaired HTTP clients use the legacy suggestion feed. Denied or
+revoked access on the paired route never retries through the dashboard.
+Wall mode skips both. Memory hides on pause and reloads on resume.
+A review survives rotation only when the entry revision and grant still
+match. Leave Memory to discard private drafts. Search terms, source
+text and confirmations stay out of saved instance state.
+
+## Rooms and controls
+
+[Owner grants and agent contract](../../havencore/docs/companion-pairing.md#room-access-hc-12)
+apply only to the private phone flow. The configured server must match the
+stored HTTPS origin. Both `GET` and `POST /api/companion/pairing/home` use
+the dedicated pairing client. The legacy summary never receives a credential.
+
+GET requires `home_read`. Group the single snapshot by `area_id` and filter
+locally by type, name, room or entity ID. A missing registry sets
+`areas_available` false. Keep this separate from unassigned entities.
+Favorites use pairing and entity IDs. No room inventory is stored on disk.
+
+POST needs an explicit grant for the exact entity. Echo `updated` in
+`expected_updated`. Check `controllable`, `power_control`, `dimmable`
+and `speed_control` before enabling actions. Only set an explicit on or off
+state. Optional `brightness_pct` (light) or `percentage` (fan) requires on.
+The agent checks the live device before dispatch, then reads it back.
+Android requires `confirmed`, matching ID, state and requested level, and
+a newer update time. A mismatch shows the actual report. A failed request
+pauses writes until a new snapshot arrives. A 401 or 403 clears the
+inventory from view. Never follow a redirect or automatically retry a write.
+
+## Android receivers
+
+Use the [receiver grants](../../havencore/docs/companion-pairing.md#android-receivers-and-room-requests-hc-21)
+and the existing origin-bound pairing client. All paths below are relative
+to `/api/companion/pairing/receivers`. Sender and receiver use their own
+bearer credentials. Nothing here consumes a push, chat or reminder ID.
+
+- **Discovery.** GET the base path for the sender’s allowed destinations.
+  Match UUIDs. Show offline, busy and quiet separately. Only available
+  rows have a revision and volume ceiling. No automatic selection.
+- **Send.** Re-read and compare every selection before the single POST
+  to `/{play_id}` with a fresh UUID, matching repeated `target` and
+  `revision` parameters, `volume` and explicit `household=true`. Send the
+  reviewed binary clip with its audio MIME type, subject to the HC-13
+  formats and 24 MiB limit. One to eight distinct receivers must all
+  qualify. Display every recipient and limit. The lowest ceiling wins.
+- **Receive.** While opted in and resumed, POST `/receive` with a fresh
+  foreground session UUID, display assignment if applicable, local limit,
+  quiet state, current play ID, phase and actual clip level. Poll every
+  two seconds when idle and every 750 ms during playback. A six-second
+  lapse invalidates availability. The server checks both grants and the
+  exact live session. It never reroutes to a new session or another player.
+- **Start.** A fetch instruction permits one POST to
+  `/{play_id}/fetch?session=…` on the selected device. Prepare the bytes
+  in memory. Report ready and require a fresh play instruction before
+  starting. Never replay a download. Unclaimed audio expires after 12
+  seconds. A session lasts at most ten minutes per clip. Agent restart
+  discards pending work. Local quiet hours, loss of focus or authorization,
+  network failure and leaving the foreground stop playback.
+- **Check and stop.** GET `/{play_id}` for per-device reports. POST
+  `/{play_id}/stop` once to cancel pending fetches and request stop for
+  each active receiver. A receiver acknowledges stop on its next poll.
+  A missing report leaves playback unconfirmed. Reopen controls to check
+  status without resending. A playing report measures the app’s gain,
+  independent of Android media volume or audibility.
+
+**Room requests** use the paired phone inventory’s optional `source_area`
+or a display’s assigned area. An explicit area name or ID takes priority.
+Show matches and require one exact tap for a change. No match in the
+requested area leaves all devices alone. Phone light requests add
+`expected_area` and, for implicit local requests, `local_room=true` to the
+existing home command. The agent checks current HA membership and any
+inferred source room before dispatch. Legacy displays use assignment-bound
+HC-19 commands. See [published requests](#published-kiosk-requests-hc-34)
+for cross-room kiosk behavior. Keep personal chat outside this flow.
+
+## Speaker output
+
+See [owner setup and playback semantics](../../havencore/docs/companion-pairing.md#speaker-playback-hc-13).
+The dedicated pairing client uses `/api/companion/pairing/speakers` on the
+configured HTTPS origin with a separate `speakers` grant. A room snapshot,
+chat name or push ID cannot authorize playback. The phone never sends
+a player URL, an HA token, the original filename or a free-form player
+name. Legacy `/tts/announce` does not provide these checks.
+
+- GET lists `entity_id`, `name`, integer `volume` and opaque UUID
+  `revision`. Missing volume or revision blocks playback. An optional
+  `wake_revision` with a null play revision offers a separate standby
+  action on supported Google Cast speakers. Older clients keep these
+  rows disabled. Loading, refreshing and selecting a row are read-only.
+- **Wake speaker** sends an empty POST `/wake` with `entity_id` and
+  `revision` set to the wake UUID. The receiver may chime. The agent
+  waits for a fresh idle or on report with verified volume and mute
+  state. Android requires the same entity and name, a valid volume and
+  a new play revision before showing the volume slider. A failed wake
+  offers a read-only refresh. The clip stays local throughout wake.
+- After **Send and play**, Android rereads the list and matches the
+  entire entry before uploading. A server or pairing change or wall
+  mode blocks access.
+- POST `/{play_id}` sends one raw audio body up to 24 MiB with query
+  parameters `entity_id`, `revision` and `volume` (1–100). This uploads
+  the completed file, including for streamed speech. The owner-selected
+  HA speaker downloads from a separate short-lived, address-bound URL.
+- GET `/{play_id}` checks status. POST `/{play_id}/stop` has an empty body.
+  Compare the response’s `entity_id` and `play_id` with the selected target
+  and phone-generated UUID. Require matching volume for `queued` and
+  `playing`. Only `cancelled` or `stopped` confirms stop. A lost response,
+  wrong ID, mismatched level or unknown outcome cannot confirm playback.
+- No write follows redirects or retries. The saved receipt can
+  resume status checks after recreation. The clip, picker and send action
+  are never restored for automatic delivery. Status checks pause when
+  leaving the audio screens and Create. The local preview, chat, assist,
+  reminders and wall display never inherit a room destination.
 
 ## WS `/ws/chat`
 
@@ -24,9 +384,9 @@ serialize `"type":"session"`.
 
 The orchestrator emits `"thinking"`, `"tool_call"`, `"tool_result"`,
 `"reasoning"`, `"metric"`, `"done"`, `"error"`, `"summary_reset"`,
-`"session"`. Not the upper-snake-case constants (`THINKING`, etc.) used
-inside the orchestrator code. Match the lowercase wire form on
-`@SerialName`.
+`"session"`, `"device_action"`, `"avatar_state"`. Not the
+upper-snake-case constants (`THINKING`, etc.) used inside the
+orchestrator code. Match the lowercase wire form on `@SerialName`.
 
 ### No `RESPONSE_CHUNK`
 
@@ -83,9 +443,10 @@ breadcrumb, the new event is what the device acts on.
   to correlate the eventual `/api/companion/upload` POST back to the
   in-flight tool-call future. May be null only for fire-and-forget
   intents like `set_alarm`.
-- `device_id` is informational; the agent already routes the event to
-  the session's device via the per-session pubsub, so no client-side
-  filtering is needed.
+- `device_id` carries the session's editable device name. The agent
+  sends the event on the socket running the turn. This field gives
+  neither proof of identity nor a way to reach a different device.
+  Push registration uses a separate UUID.
 
 Wired actions and their `args` shapes:
 
@@ -129,15 +490,15 @@ permission, granted at install) to fire the intent silently with
 
 ### Camera-capture flow
 
-The camera variants (`take_photo`, `identify_object_in_photo`,
-`read_text_from_image`, `who_is_in_view`) are a three-leg dance, not a
-fire-and-forget intent. The agent emits the `device_action` event
-**while the originating tool call is still in flight** — the MCP shim
-returns a `Future` that the upload resolves.
+For `set_alarm`, the MCP result precedes the `device_action` event.
+Android reports intent dispatch locally. The server receives no
+acknowledgement from the Clock app. The four camera tools use a
+different sequence.
 
-1. The LLM calls a camera tool. The agent's MCP shim retains a future
-   keyed by `tool_call_id` and emits the `device_action` event with
-   that id in the `id` field.
+1. The LLM calls a camera tool. The agent orchestrator emits
+   `device_action` with the tool call ID, then waits for a matching
+   upload in the agent process. The standalone MCP server cannot
+   complete this flow.
 2. The companion's `DeviceActionDispatcher` matches the variant via
    `DeviceAction.fromEvent`, checks the master camera toggle plus the
    per-tool toggle in Settings, then launches `CaptureActivity` (a
@@ -164,6 +525,35 @@ failure), `Uploaded` (server acknowledged, future resolved). The
 intermediate `InProgress` / `Uploading` states exist for UI animation
 hooks.
 
+### `avatar_state` event
+
+The agent drives the Live2D avatar's facial expression with an
+`avatar_state` event. The orchestrator emits it at most once per turn,
+immediately before `done`, when the assistant's final reply carried an
+inline `<<EXPRESSION:...>>` sentinel (the agent parses the sentinel out
+and strips it from the reply text server-side — it is never spoken).
+
+```json
+{
+  "type": "avatar_state",
+  "expression": "happy"
+}
+```
+
+`expression` is one of a fixed enum — `neutral`, `happy`, `sad`,
+`surprised`, `thinking`, `concerned`, `playful`. The agent already
+collapses an unrecognized value to `neutral`, and `ChatEvent.AvatarState`
+defaults the field to `neutral` if it is absent.
+
+`VoiceTurnRunner` is the consumer: it routes the event to
+`AvatarController.setExpression`, which latches the value and overrides
+the phase-derived expression for the rest of the overlay session, so the
+face the model picked carries through the Speaking phase. The chat screen
+and the slim assist overlay have no Live2D rig, so they accept the event
+(it is a known type, not `ParsedFrame.Unknown`) and ignore it. The frame
+is independent of the viseme mouth channel — visemes drive Mao's vowel
+params, `avatar_state` drives the `.exp3.json` expression.
+
 ### `summary_reset` is out-of-band
 
 The agent's session pool delivers `summary_reset` events between or even
@@ -173,6 +563,74 @@ correlate with the active turn — append a `SummaryResetMarker` to the
 turn list and keep going.
 
 ## REST
+
+### Home and Today on phones
+
+`TodayApi` queues up to five concurrent Today reads first. The remaining five
+sources refresh independently so a slow Home Assistant or model probe
+does not block the agenda. The table covers LAN requests. Paired phones use the [protected routes](#paired-routines) above.
+
+| GET path | Response fields used |
+|---|---|
+| `/api/autonomy/status` | Engine state, time zone, hourly and deferred runs, MQTT connection |
+| `/api/autonomy/items` | `items` with `enabled` and a non-null `next_fire_at` for the upcoming list |
+| `/api/autonomy/runs/awaiting` | `runs` awaiting confirmation, including decisions older than the recent window |
+| `/api/autonomy/runs?limit=20` | `runs` with status, timestamps, summary and optional `action_audit` |
+| `/api/memory/l4/proposals` | Unpaired HTTP only. `proposals` with text, proposed time and rationale |
+| `/api/conversations?limit=5&offset=0` | Latest saved rows, deduplicated by session ID for resume |
+| `/api/status` | Agent session counts, database, vLLM probe and MCP states. Display only known failure categories |
+| `/api/tools` | Search names and descriptions in `tools_by_server`. Show top-level parameter names and required flags only |
+| `/api/ha/entities/summary` | `domains` with `active` and `total` entity counts |
+| `/api/autonomy/events/summary` | Only `runs_last_24h_by_source`. Ignore webhook and topic details |
+
+An unavailable endpoint maps to a missing section. Only a successful
+response can establish an empty list. Match runs by ID. When concurrent
+reads disagree, a settled run takes precedence over a pending copy.
+Use `decision_deadline` when provided. For older runs with a matching
+`agenda_item_id`, estimate the deadline from
+`triggered_at` and `config.confirmation_timeout_sec` (default 300 seconds),
+as in the agent's timeout sweep. The run status comes from the agent.
+Suppress the estimate on stale data.
+
+If all five Today reads fail, only reuse the last Today snapshot in memory
+for the same server and mark it stale. Other sources retain their own last
+good timestamp. Wall displays skip Home and continue to read History.
+Legacy approvals stay in the dashboard. No memory statistics, consolidation
+history, metrics, device controls or private media are fetched by Home.
+See [Auth and transport](#auth-and-transport).
+
+### Operations reports
+
+System health reads the configured, connected, disconnected, reconnecting
+and failed MCP lists and per-server counts from `GET /api/status`. A live
+connection takes precedence over an old failure. The vLLM probe can report
+`reason` of `timeout`, `connection`, `rejected` or `probe_failed`. Unknown
+or missing codes use a generic label. Never display `error` or failure map
+values. The four studio health requests run independently on this page.
+An image service can be online without HTTPS job support.
+
+The following GETs under `/api/companion/pairing/operations` require the
+[owner grant](../../havencore/docs/companion-pairing.md#operations-access-hc-17)
+`operations_read`. Do not request them in the Home refresh or fall back
+to `/api/metrics`, `/api/system/llm-provider` or `/ws/logs`.
+
+- `provider` returns the running provider, model and nullable `since`.
+  The saved provider can differ from the live one after a fallback.
+- `metrics` returns `summary`, `tools` and `turns`. A null section means
+  its query failed. An empty list is a successful read. Summary covers
+  seven rolling days. `per_day` contains 14 consecutive database dates
+  ending today. Preserve dates as written. Only turn timestamps convert
+  to local time. A null cache rate means no read or write tokens. A zero
+  rate means that there were writes but no reads.
+- Tools rank the ten most called over seven days. Group the latest 50
+  turns by device label locally. Unnamed turns share a separate group.
+  A label can repeat across devices. It confers no authority. Never
+  request session IDs, messages, arguments, results or logs for this view.
+
+A 401 rejects the pairing, 403 denies the grant, 404 can indicate an
+older agent or proxy and 503 indicates an unavailable report. Discard
+private results on refresh, pause, exit or expiry after two minutes.
+Keep the window secure and data out of saved state and disk caches.
 
 ### `POST /api/conversations/{session_id}/resume`
 
@@ -200,12 +658,34 @@ renderer organically or by spoofing a frame.
 
 ## STT / TTS
 
+### Create and speech capabilities
+
+The owner phone checks `GET /api/stt/health` and `GET /api/tts/health`
+independently. The HC-10 agent adds `fallback` and `capabilities` to
+`GET /api/tts/voices`. A fallback catalogue is synthetic and cannot
+enable generation. Use `voices[].id` and the effective `default`.
+The capability object contains `provider`, `speed`, `streaming`,
+`cloning` and `preview_formats`. The studio intersects those formats
+with `formats` and its playable set (WAV, FLAC and Ogg Opus). Missing
+capabilities give buffered WAV without optional controls. Cloning,
+voice deletion and household defaults remain administrative operations.
+
+Only studio requests set `force_voice: true` with a selected voice.
+Chatterbox streams omit format and speed. Require ordered PCM16 WAV
+chunks and a matching final sentence count before exposing the joined
+file. Save and share use the actual response MIME type. The studio
+does not redirect or automatically retry uploads and generation.
+
 ### `POST /api/stt/transcribe`
 
 Multipart upload, field name `file`, optional `language` and
 `response_format` form fields. Proxies the bytes to the upstream
 Whisper service; accepts WAV, MP3, M4A (AAC-in-MP4), FLAC, OGG, and
-WebM/Opus. Returns `{"text": "...", "language": "..."}`.
+WebM/Opus. Read `text` from JSON. Language is optional in the response.
+The studio sends `language=auto` when blank. Omitting the field uses
+the server's configured language. Only an explicit Transcribe tap
+uploads the reviewed clip. The chat and assist flows retain their
+existing automatic submission behavior.
 
 **Whisper hallucinates on silent / very short clips.** A recording with
 no real speech does not produce empty `text` — it produces a confident
@@ -219,14 +699,75 @@ call it before invoking `SttApi.transcribe`. Re-calibrate
 `MIN_PEAK_AMPLITUDE` against ambient noise if quiet speech is being
 false-gated.
 
+### `POST /api/tts/speak/stream`
+
+Chat, assist and the avatar use this path. `TtsStreamApi` decodes
+newline-delimited JSON events. Handle `start`, base64 WAV `audio`,
+optional `visemes`, and `done` or `error`. Viseme timestamps are
+chunk-local. Apply `offset_ms` for playback. The agent can return a
+single chunk with Kokoro or multiple chunks with Chatterbox.
+
 ### `POST /api/tts/speak`
 
-JSON body `{ text, voice?, format?, speed?, model? }`; defaults
-`voice="af_heart"`, `format="mp3"`, `speed=1.0`, `model="tts-1"`.
+JSON body `{ text, voice?, format?, speed?, model? }`. The buffered
+`TtsApi` client defaults to `voice="Olivia"`, `format="mp3"` and
+`speed=1.0`. Both endpoints honor the agent's runtime voice override.
 Returns the audio blob with the **upstream's** Content-Type — libsndfile
 may silently downgrade an unsupported requested format (e.g. mp3) to
 WAV, so the response header is the source of truth, not the requested
 `format`. Empty/whitespace text rejected with 400.
+
+### Image jobs
+
+Use an HTTPS origin trusted by Android. Forward `/api/comfy/health`
+and `/api/comfy/jobs` including subpaths through a proxy that overwrites
+`X-Forwarded-Proto` with the incoming scheme. Configure Uvicorn to trust
+only that proxy, as for [phone pairing](../../havencore/docs/companion-pairing.md#https-prerequisite).
+The default HTTP setup cannot enable this flow. Disable body and bearer
+logging. Keep the agent, dashboard and direct ComfyUI port on a trusted
+network. Job creation still trusts that network. ComfyUI keeps its own
+history and outputs. The agent’s access expiry does not purge those.
+
+1. Require `GET /api/comfy/health` to report healthy and
+   `job_grants: true`. An older agent or HTTP endpoint leaves the editor
+   available with generation disabled.
+2. `POST /api/comfy/jobs` takes a required `prompt` and optional
+   `negative_prompt`, `seed` and `steps`. The agent uses the dashboard’s
+   default workflow. A 202 returns `job_id`, `status` pending and a
+   single-job `access_token`. The phone encrypts the token with an
+   Android Keystore key and binds it to origin and job ID. This grant
+   is independent of device pairing. Never replay a submission.
+3. Send that token only as a bearer on the same HTTPS origin.
+   `GET /api/comfy/jobs/{job_id}` reports pending, done or error and
+   `elapsed_ms`. Resume checks by ID. A 401, 403 or 404 ends tracking.
+   The agent holds at most 32 jobs in one process for up to one hour.
+   Restart and eviction invalidate grants. Authorized
+   `DELETE /api/comfy/jobs/{job_id}` revokes access to the agent copy.
+   Stop checking on the phone just forgets the job. Neither operation
+   interrupts the worker.
+4. For done jobs require each returned URL to match
+   `GET /api/comfy/jobs/{job_id}/outputs/{index}` in array order.
+   The agent keeps these files outside its public static mount.
+   Android accepts up to 12 PNGs, each up to 24 MiB, 8 MP and 4096 px
+   per edge. It re-encodes decoded pixels for local save and share.
+   No redirects, static /outputs fallback, or arbitrary URL fetches.
+
+### `POST /api/vision/ask`
+
+An Android share starts in `ShareActivity`. After preview and explicit
+confirmation, `VisionApi` sends multipart `file` (a resized JPEG) and
+`prompt` to the configured server. Read the JSON `response` field as
+editable text. No tool ID or chat session is required. A one-use ID
+lets the main activity retrieve a reviewed draft in memory. Opening a
+draft does not send the chat message.
+
+Create checks `GET /api/vision/health` independently. The camera and
+document picker reuse the share target’s still decoder. Only the bounded,
+metadata-free JPEG preview goes into the request. For MP4 or WebM, play
+and upload the same local copy, up to 24 MiB, including all tracks and
+metadata. Disable Analyze until preview preparation succeeds. Each upload
+and retry requires its own tap. Model, latency and usage counts are
+optional. Cancel stops waiting and cannot recall an upload already sent.
 
 ### `POST /api/companion/upload`
 
@@ -321,10 +862,10 @@ don't collapse.
 
 `MainActivity` reads the extra in both `onCreate` (cold-launch) and
 `onNewIntent` (warm), feeding it into a `MutableStateFlow<String?>`.
-`HavenNav`'s `LaunchedEffect` keyed on the value navigates to
-`chat?sessionId=<sid>` with `popUpTo("history") { inclusive = false }`
-+ `launchSingleTop = true` so a back-press from the deep-linked chat
-lands on the home destination, then clears the flow.
+`HavenNav` opens History below `chat?sessionId=<sid>` and clears the
+flow. Back returns to History. Wall displays and fullscreen wake windows
+consume the link without opening the thread. Switching between personal
+and wall navigation drops the old back stack.
 
 A push without `session_id` foregrounds the app to whatever route was
 last shown (no nav change).
@@ -348,7 +889,244 @@ use `goAsync()` + `Dispatchers.IO` to stay inside the broadcast's
 
 ## Auth and transport
 
-CORS is `*` and there is no auth middleware on `/api/*` or the WS. App
-is LAN-only and `network_security_config.xml` permits cleartext to any
-host. Reverse-proxy auth is a follow-up for when remote access becomes
-real.
+The agent uses an HTTP origin allowlist and a WebSocket origin guard
+(`selene_agent/utils/origins.py`). Native clients can connect without an
+Origin header. The app assumes a trusted network and
+`network_security_config.xml` permits cleartext to any host. There is
+no general per-device authentication for legacy chat and dashboard
+calls. Use trusted HTTPS for [phone pairing](#optional-phone-pairing),
+[display pairing](#shared-room-display) and [image jobs](#image-jobs).
+Never attach a pairing credential to a legacy or image job request.
+
+Individual endpoints can require additional proof. For example,
+`POST /api/autonomy/runs/{run_id}/confirm` requires a confirmation token
+from native clients. Neither the awaiting list nor run details return
+the token. Treat the notification link as sensitive.
+
+## Kiosk editor (HC-27)
+
+HC-38 uses the paired display HTTPS bearer under `/api/companion/pairing`.
+After local PIN unlock, **Choose devices** sends `POST /display/editor`
+with an empty body. Never transmit the PIN or a PIN-derived value.
+The agent trusts the paired display to enforce local unlock. A new session
+replaces any existing one and clears staged cameras. Keep the returned
+`editor` and ISO `expires_at` in memory. Send `X-Display-Editor` with
+`/display/catalog` and JSON `{}` or `{"search":"lamp"}` (120 characters
+maximum). Search ignores case. The response includes an `areas` ID-to-name
+map and an `entities` array. Key by entity_id, group by nullable device_id,
+and display name, device_name, area_name, device_class and unit when present.
+A null area_id means unassigned. Check available and [actions](#display-controls-hc-33)
+(empty for read-only). These describe capabilities only.
+
+Clear the session, catalog and staged cameras on lock, expiry or denial.
+Never log the credentials. The grant is bound to the pairing ID and
+origin. On exit or pause, discard late replies and send a best-effort
+`DELETE /display/editor` with the display bearer and `X-Display-Editor`.
+A 204 closes only the matching session. After submission release the
+session when the write and readback finish. If cleanup is interrupted,
+the agent expires the session after 15 minutes. Reopening the list
+while unlocked needs no prompt. Older clients can still supply their
+one-use `X-Setup-Code` header. A failed legacy exchange never opens a session.
+
+The [Android picker](kiosk-design.md#owner-editor) fetches the complete
+catalog once per session. Search, room and type filters run locally.
+Bulk selection adds exact, currently eligible IDs with empty actions.
+The client rejects the entire addition if it would exceed 64 tiles.
+Each supported action has its own control choice. The catalog contains
+no live values.
+
+## Kiosk publication (HC-28)
+
+Use the paired display bearer over HTTPS under /api/companion/pairing.
+POST /display/dashboard takes assignment (UUID or null before assignment),
+area_id (existing routing area or the initial HA area), revision (zero
+before publication) and dashboard in the [version 1 format](../../havencore/docs/companion-pairing.md#dashboard-storage-hc-26).
+Send X-Display-Editor for first publication and any entity or action
+change. Presentation edits with identical access need only the tablet
+bearer. Success returns pairing_id, assignment, revision and dashboard.
+On 409 reload and check editor authority. Never replay a stale draft.
+
+GET /display retains the room envelope and adds revision and dashboard.
+Zero and null mean legacy. A published empty tiles list stays empty.
+Entities follow tile order across rooms. Live rows can include area_id,
+area_name, device_name and device_class. Missing or excluded targets
+show unavailable. Keep labels and precision separate from raw values.
+POST /display requires the current revision alongside assignment and
+expected_updated after publication. Omission means legacy revision zero.
+
+### Android migration (HC-29)
+
+The paired client accepts older feeds without either new field. It
+checks the pairing and assignment, validates tile order against the live
+rows and rejects controls outside the document. The encrypted store
+remembers the latest revision per active assignment. A lower revision
+cannot restore legacy access, even after process death.
+
+Unlocking prepares an in-memory draft. Only a deliberate publication
+sends it. A layout-only edit can omit the editor grant when the entity
+and action map stays identical. After a write, including a lost reply,
+read the feed again. Confirm only a matching assignment (or initial
+assignment), area, next revision and document. Discard a conflicted draft
+and never resend the POST. See [recovery and wake choices](kiosk-design.md#dashboard-migration).
+
+HC-31 keeps the attempted document in the unlocked editor while checking
+the outcome. It drops the editor grant and catalog on submission. After
+a failed read, retry only the GET. If the pairing, origin, assignment
+and revision are unchanged, the owner can review a failed draft and
+authorize a new save. A conflict or changed assignment loads a fresh
+draft. Closing the editor clears the attempted document. After verified
+success, **Save** returns to unlocked Owner settings with a new draft.
+**Save and lock** returns to the shared dashboard.
+
+## Display controls (HC-33)
+
+For a published tile, save any subset of its catalog `actions` without
+duplicates. Adding or removing grants needs a fresh editor session.
+The locked feed and adjustment response include only actions currently
+usable on the exact ID. They may be a subset of the saved list.
+`controllable` means the live list is nonempty. Older responses with
+only the boolean can authorize just light power or thermostat target.
+Reject a live action outside the document, including on readback.
+
+For kiosk lights and fans the agent uses the state Home Assistant
+reports even when HA sets `assumed_state`. Treat these tiles like any
+other light or fan. A matching readback confirms HA's state. Physical
+feedback may be unavailable. Unknown and unavailable entries still
+cannot be added.
+
+| Action field on `POST /display` | Domain | Value |
+|---|---|---|
+| `power` | light, fan, switch | Explicit boolean. Fan support depends on direction. |
+| `brightness` | light | Integer percent from 1 to 100 for dimmable lights |
+| `speed` | fan | Integer percent for one supported step |
+| `target` | climate | One reported step within the single target range |
+
+Send exactly one field alongside `assignment`, `revision`, `entity_id`
+and `expected_updated`. Legacy assignments keep just light power and
+thermostat target. A level change requires an already-on device with
+a known level. Read `brightness` or `speed` as a percentage. For
+`speed_count` from 2 through 100, use integer division of step number
+times 100 by count, starting at step one. A three-speed fan accepts
+33, 66 and 100. Never send zero to turn a device off.
+
+An unsupported combination or step returns 422. Missing grants and
+groups return 403. Changed capabilities or timestamps return `changed`
+without dispatch. On a 409 reload the revision. After dispatch the
+agent reads the exact device again. Android checks the reported value,
+newer timestamp and `confirmed` outcome, including an on state for levels.
+Discard the picker on changed rows, backgrounding or loss of access.
+Recover an uncertain write with GET only. See the
+[agent checks](../../havencore/docs/companion-pairing.md#display-controls-hc-33).
+
+## Published kiosk requests (HC-34)
+
+Resolve typed input and transcripts locally against the current paired
+`GET /display` document and readings. Exclude cameras, owner inventory,
+personal sessions, memory and tool access. The server receives no query
+or name list on the control path. Speech uses the [existing endpoints](#kiosk-voice)
+with a plain reply built from fixed phrases and known quantities.
+
+Each confirmed change uses the [same action contract](#display-controls-hc-33)
+with an extra `expected_area` string. Send the reviewed HA area ID,
+or the empty string for unassigned. The server checks membership before
+dispatch and after readback. A mismatch returns 409. Omitting the field
+retains ordinary touch behavior. Update the agent first. An older strict
+parser may reject the new field. Never retry without the guard.
+
+An explicit bulk power request expands on Android to a fixed list of
+eligible IDs. Send one POST at a time against the reviewed assignment,
+revision and individual timestamps. Stop at the first changed, denied,
+failed or unconfirmed result. Earlier changes may stand. Discard
+choices and follow-ups on a new revision, assignment or lost access.
+After conflict, reload with GET only. See the [agent contract](../../havencore/docs/companion-pairing.md#published-kiosk-requests-hc-34).
+
+## Live kiosk cameras (HC-35)
+
+This is the [agent contract](../../havencore/docs/companion-pairing.md#live-kiosk-cameras-hc-35)
+for the [HC-36 Android player](kiosk-design.md#live-camera-tiles). All paths here are relative to
+`/api/companion/pairing`. Require the paired HTTPS origin and display
+bearer on every request. Phone snapshots, event frames, the appearance
+manager and ordinary dashboard access grant no live view.
+
+### Selecting one camera
+
+1. With the [editor header](#kiosk-editor-hc-27), send
+   `POST /display/catalog` with `{"cameras_only":true}` and optional
+   `search`. Keep this list out of bulk selection. Require an exact
+   `camera.*` ID, `available`, `camera_mode` of `stream` and
+   `actions:["stream"]`. A reported stream still needs an HLS check.
+   Label `snapshot_only` and `unavailable` explicitly. Never poll snapshots.
+2. After individual owner confirmation, send `POST /display/cameras/select`
+   with the same editor header and `{"entity_id":"camera.gate","revision":0}`.
+   Use the current revision, zero before first publication. Success echoes
+   the selection after a capability check. This opens no player. Repeat
+   only for each new camera the owner chose.
+3. Save through [dashboard publication](#kiosk-publication-hc-28). Each
+   camera tile needs `actions:["stream"]`, at least two rows and at least
+   two columns where possible. Omit a tile to revoke it. An editor is
+   required for additions and removals. Closing or replacing the session
+   or publishing successfully clears staging. On conflict, reload and
+   confirm new choices again. Retained cameras can be resized without
+   reselecting them.
+
+The locked feed carries `camera_mode` on each camera row. The live
+control list stays empty and `controllable` stays false. The saved
+`stream` permission is used only by the player. Keep cameras out of
+`POST /display`, typed and spoken requests, model inputs and recording.
+
+### Camera consent across dashboard revisions
+
+HC-37 adds an optional integer `stream_since_revision` to each camera
+row in `GET /display`. It is the earliest revision from which the agent
+can verify continuous selection on this assignment. The agent updates
+it atomically with publication. It is absent from editor input, catalog
+entries and playback requests. It grants no access by itself.
+
+Keep an existing local opt-in only for the same pairing, assignment and
+published camera ID. Compare the field to the last revision saved **on
+the tablet** before updating that revision. For example, a tablet that
+last saw revision 3 and reconnects at 5 can keep a view selected since
+1. A camera selected since 5 needs a new local opt-in. A missing source
+can still carry this field but cannot play while unavailable.
+
+If the field is present, require a value from 1 through the previous
+local revision to retain consent. If an older agent omits it, retain
+only on an unchanged revision or a single advance. A larger gap could
+hide a removal and reselection. Persist the resulting switches before
+starting playback. Continue rejecting older dashboards.
+
+### Playing a visible tile
+
+After local opt-in on the locked display, send `POST /display/streams`
+with the exact `assignment` UUID, integer `revision`, `entity_id` and
+`local_opt_in:true`. The tablet owns the consent check. Validate the
+returned `stream_id` UUID and UTC `expires_at`. Discard replies for a
+changed or hidden tile. Sessions last at most five minutes. Opening the
+same camera on the same tablet replaces its previous session.
+
+Start muted at `GET /display/streams/{stream_id}/master.m3u8`. Resolve
+only relative filenames in the same directory. Apply the same bearer to
+every playlist, initialization file, segment and key. Disable redirects,
+logging and disk caching. The server supports video-only fMP4 HLS with
+whole segments. The player never receives an HA URL or credential.
+
+Stop playback and clear frames immediately on pause, removal, owner
+entry, screensaver, backgrounding, changed assignment or revision, lost
+consent, expiry or access failure. Send `DELETE /display/streams/{stream_id}`
+to release the session (204). Local cleanup must work offline. Before
+reopening, verify the tile is still visible, authorized and opted in.
+
+On 401 or 403 clear access. On 409 reload the dashboard. A missing
+resource (404) or ended session (410) invalidates the player. A 422 with
+`detail` of `snapshot_only` or `unsupported` means no compatible live view.
+Show a stalled or unavailable state on upstream failure (502 or 503).
+Never retry through the event, phone or unpaired routes.
+
+Android stores consent per camera in the encrypted display settings.
+The player sends no local settings to the phone. Media3 sees a virtual
+directory with an in-memory data source. Only the master filename and
+the agent’s 32-character lowercase hexadecimal resource names with
+`.m3u8`, `.mp4`, `.m4s` or `.key` extensions can reach the paired
+transport. A fresh visible session checks the assignment, revision
+and consent again, including after expiry. A late successful opening
+receives a stop request even if the tile has already closed.

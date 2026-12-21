@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Selene at home · HavenCore Companion concept</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --canvas: #0f1622; --card: #1a2332; --text: #e2e2e6; --soft: #bcc7dc;
+    --primary: #adcbf8; --on-primary: #002f5f; --tint: #194878; --ink: #d5e3ff;
+    --accent: #ffb870; --line: #3c4858;
+    font: 16px/1.5 system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      color-scheme: light;
+      --canvas: #fbfcfe; --card: white; --text: #1a1c1e; --soft: #545f71;
+      --primary: #2d5ba1; --on-primary: white; --tint: #d5e3ff; --ink: #001b3d;
+      --accent: #8a6420; --line: #d8e3f8;
+    }
+  }
+  * { box-sizing: border-box }
+  [hidden] { display: none !important }
+  body { margin: 0; color: var(--text); background: var(--canvas) }
+  main { margin: auto; min-height: 100svh; max-width: 976px; padding: 32px;
+    display: grid; grid-template-columns: 1fr minmax(360px, 408px); gap: 8%; align-items: center }
+  header, .row { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+  h1, h2, h3, p { margin: 0 }
+  h1 { font-size: clamp(36px,4.5vw,56px); line-height: 1.06; letter-spacing: -.05em; margin: 16px 0 32px }
+  h2 { font-size: 24px; letter-spacing: -.03em; line-height: 1.22 }
+  p { color: var(--soft) }
+  small, .eyebrow { font-size: 13px; color: var(--soft) }
+  .eyebrow { color: var(--primary); font-weight: 650; letter-spacing: .12em; text-transform: uppercase }
+  button, input { font: inherit; cursor: pointer; color: inherit }
+  button { border: 0; background: transparent; min-height: 48px; padding: 8px 16px;
+    font-weight: 600; border-radius: 28px; color: var(--primary) }
+  button:hover { background: var(--line) }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px }
+  nav { display: grid; gap: 8px; margin: 0 0 24px }
+  nav button { display: grid; grid-template-columns: auto 1fr; gap: 2px 16px;
+    text-align: left; color: var(--text); border-radius: 20px; padding: 16px }
+  nav b { font-size: 14px; align-self: center; grid-row: span 2; color: var(--primary); font-variant-numeric: tabular-nums }
+  nav small { font-weight: 400; font-size: 14px }
+  nav [aria-pressed=true] { background: var(--tint); color: var(--ink) }
+  nav [aria-pressed=true] > * { color: inherit }
+  article { border-radius: 36px; border: 1px solid var(--line); padding: 20px;
+    background: var(--card); min-height: 600px; display: flex; flex-direction: column; gap: 16px }
+  header { padding-left: 4px }
+  header strong { font-size: 18px; display: flex; align-items: center; gap: 10px }
+  header strong::before { content: ""; height: 22px; width: 22px; border-radius: 50%;
+    background: radial-gradient(circle at 70% 28%,var(--card) 49%,var(--primary) 51%) }
+  header button { font-size: 14px; margin-right: -8px }
+  section:not([hidden]) { display: flex; flex: 1; flex-direction: column; gap: 16px }
+  .actions { display: flex; gap: 8px; margin-top: auto; flex-wrap: wrap }
+  .primary { background: var(--primary); color: var(--on-primary); flex: 1 }
+  .primary:hover { background: var(--ink); color: var(--tint) }
+  .tag { align-self: start; border-radius: 24px; padding: 4px 12px; font-size: 13px;
+    color: var(--ink); background: var(--tint); font-weight: 600 }
+  .check { display: flex; align-items: center; gap: 12px; cursor: pointer; min-height: 48px; font-size: 15px }
+  input { accent-color: var(--primary); margin: 0 }
+  input[type=checkbox] { width: 20px; height: 20px; flex-shrink: 0 }
+  input[type=range] { width: 100%; height: 48px }
+  .note { padding-top: 16px; border-top: 1px solid var(--line); font-size: 14px }
+  svg { width: 100%; display: block; border-radius: 20px }
+  #shed[data-off] .lit { fill: #344b69 }
+  .label { border-radius: 16px; background: repeating-linear-gradient(100deg,#8e99ab,#e2e2e6 4px,#bcc7dc 7px);
+    padding: 24px; text-align: center; color: #1a2332 }
+  .label div { background: #fbfcfe; padding: 12px; border: 2px solid; font: bold 14px monospace; letter-spacing: .06em }
+  .label strong { display: block; font: bold 28px system-ui }
+  .bubble { align-self: end; padding: 12px 16px; border-radius: 20px 20px 4px 20px; max-width: 90%;
+    background: var(--tint); color: var(--ink) }
+  .chart { display: flex; gap: 8px; align-items: end; text-align: center; font-size: 12px; color: var(--soft) }
+  .chart span { flex: 1 }
+  .chart i { display: block; background: var(--line); margin: 5px 0; border-radius: 6px }
+  .chart .notify { color: var(--accent); font-weight: 700 }
+  .notify i { background: currentColor }
+  output { color: var(--primary); font-weight: 650 }
+  @media (max-width: 760px) {
+    main { display: block; max-width: 480px; padding: 16px }
+    h1 { font-size: 26px; margin: 8px 0 16px }
+    nav { display: flex; gap: 4px; margin-bottom: 8px }
+    nav button { padding: 8px; display: block; font-size: 14px; text-align: center; flex: 1 }
+    nav small, nav b { display: none }
+    aside > small { display: block; margin: 12px 0 }
+    article { padding: 16px; border-radius: 24px; min-height: 0 }
+  }
+</style>
+<main>
+  <aside>
+    <div class="eyebrow">HavenCore &nbsp; / &nbsp; Companion concept</div>
+    <h1>Selene, take it<br>from here.</h1>
+    <nav aria-label="Try a scenario">
+      <button aria-pressed="true"><b>01</b>Today<small>Review a decision, then change the facts.</small></button>
+      <button aria-pressed="false"><b>02</b>Capture<small>Turn a photo into an errand.</small></button>
+      <button aria-pressed="false"><b>03</b>Rehearse<small>See how often a rule would interrupt you.</small></button>
+    </nav>
+    <small>Interactive preview with sample data. Nothing leaves this page or controls your home.</small>
+  </aside>
+  <article>
+    <header><strong>Selene</strong><button id="reset">Reset demo</button></header>
+    <section id="shed" aria-label="Today">
+      <svg viewBox="0 0 360 144" aria-hidden="true">
+        <defs>
+          <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#122c50"/><stop offset="1" stop-color="#658dbe"/></linearGradient>
+          <path id="fir" d="M0 0l-10 23h4l-10 17h7l-13 20h44L9 40h7L6 23h4Z"/>
+        </defs>
+        <rect width="360" height="144" fill="url(#sky)"/>
+        <circle cx="66" cy="42" r="17" fill="#d5e3ff"/>
+        <path stroke="#d5e3ff" stroke-linecap="round" stroke-width="2" d="M28 23h.2M99 16h.2M129 47h.2M301 31h.2M256 18h.2M318 58h.2"/>
+        <path d="M0 97L48 70l30 15 57-22 77 26 84-30 64 17v68H0Z" fill="#27486f"/>
+        <g fill="#142c49"><use href="#fir" x="36" y="54"/><use href="#fir" x="94" y="63"/><use href="#fir" x="290" y="55"/></g>
+        <path fill="#0f2037" d="M0 104Q93 94 173 110T360 98V144H0Z"/>
+        <path fill="#3a5679" d="M155 67l42-27 42 27v47h-84Z"/>
+        <path fill="#263e5b" d="M239 67l39-6v47l-39 6Z"/>
+        <path fill="#101f32" d="M143 69l53-36 51-4 41 33-48 9-44-29-47 32Z"/>
+        <path fill="#162c47" d="M168 77h24v37h-24Z"/>
+        <g class="lit" fill="#ffb870" stroke="#1a2332" stroke-width="3">
+          <rect x="201" y="77" width="26" height="20"/><rect x="250" y="76" width="15" height="18"/>
+          <path d="M214 77v20M201 87h26"/>
+        </g>
+        <g fill="#0f2037"><use href="#fir" transform="translate(2 22) scale(1.6)"/><use href="#fir" transform="translate(337 7) scale(1.9)"/></g>
+      </svg>
+      <div class="tag">Today · 8:40 pm</div>
+      <div aria-live="polite">
+        <h2 id="decision">Turn off the shed lights?</h2>
+        <p id="reason">No motion for 30 minutes. Both lights are still on.</p>
+      </div>
+      <div class="note">One request from the evening check<br>Workbench and ceiling lights only</div>
+      <label class="check"><input type="checkbox" id="motion"> Simulate someone walking back in</label>
+      <div class="actions">
+        <button id="leave">Leave on</button><button class="primary" id="approve">Approve once</button>
+      </div>
+    </section>
+    <section hidden id="capture" aria-label="Capture">
+      <div class="label"><div>PLEATED AIR FILTER<strong>20 × 25 × 1</strong>INCHES &nbsp; / &nbsp; MERV 11</div></div>
+      <div class="bubble">Remind me to grab two of these next time I’m at the hardware store.</div>
+      <div aria-live="polite">
+        <h2 id="item">Two 20 × 25 × 1 inch filters</h2>
+        <p id="context">MERV 11. I read the label from the one photo you shared. Check the size before saving.</p>
+      </div>
+      <label class="check"><input type="checkbox" id="place"> Use my saved hardware store once</label>
+      <p class="note" id="privacy">List only. You can open it offline. No location needed.</p>
+      <div class="actions"><button class="primary" id="save">Add to hardware list</button></div>
+    </section>
+    <section hidden id="trial" aria-label="Rehearse">
+      <div class="tag">Routine preview · 7 sample loads</div>
+      <h2>Did I forget the laundry?</h2>
+      <p>After the dryer finishes, wait for me to open the door. Remind me once if it stays closed.</p>
+      <div>
+        <div class="row"><label for="wait">Wait before nudging</label><output for="wait" id="delay"></output></div>
+        <input type="range" id="wait" min="0" max="30" step="5" value="15">
+        <div class="chart" id="loads" aria-label="Minutes until the door opened"></div>
+        <small>Minutes until the door opened · amber means a nudge</small>
+      </div>
+      <div aria-live="polite"><h2 id="count"></h2><p id="outcome"></p></div>
+      <div class="actions"><button class="primary" id="test">Try silently for a week</button></div>
+    </section>
+  </article>
+</main>
+<script>
+  const byId = id => document.getElementById(id);
+  const tabs = document.querySelectorAll('nav button');
+  const scenes = document.querySelectorAll('section');
+  tabs.forEach((button, index) => button.onclick = () => {
+    tabs.forEach(tab => tab.setAttribute('aria-pressed', tab === button));
+    scenes.forEach((scene, i) => scene.hidden = i !== index);
+  });
+
+  function resolveShed(title, reason, off = false) {
+    byId('decision').textContent = title;
+    byId('reason').textContent = reason;
+    byId('shed').toggleAttribute('data-off', off);
+    byId('shed').querySelector('.check').hidden = true;
+    byId('shed').querySelector('.actions').hidden = true;
+  }
+  byId('motion').onchange = () => resolveShed('Lights left on.', 'Motion just returned. I withdrew the request before it could run.');
+  byId('leave').onclick = () => resolveShed('Lights left on.', 'I’ll skip this check for the rest of the evening.');
+  byId('approve').onclick = () => resolveShed('Both lights are off.', 'I checked for motion again, then switched off both lights. Home Assistant confirmed both states.', true);
+
+  const place = byId('place');
+  const save = byId('save');
+  place.onchange = () => {
+    byId('privacy').textContent = place.checked
+      ? 'Your phone checks arrival locally. No travel history is shared. The reminder expires after 14 days.'
+      : 'List only. You can open it offline. No location needed.';
+    save.textContent = place.checked ? 'Save with reminder' : 'Add to hardware list';
+  };
+  function finishErrand() {
+    byId('item').textContent = 'Picked up both filters.';
+    byId('context').textContent = 'Hardware list cleared. No more reminders for this item.';
+    save.hidden = true;
+  }
+  save.onclick = () => {
+    place.closest('label').hidden = true;
+    byId('context').textContent = place.checked ? 'Saved. I’ll show this list when you arrive.' : 'Saved to your hardware list. MERV 11.';
+    save.textContent = place.checked ? 'Simulate arrival' : 'Mark as picked up';
+    save.onclick = place.checked ? () => {
+      byId('context').textContent = 'At the hardware store? Grab two MERV 11 filters. Here’s the size from the label.';
+      byId('privacy').textContent = 'One-time reminder used. Arrival checks stopped.';
+      save.textContent = 'Mark as picked up';
+      save.onclick = finishErrand;
+    } : finishErrand;
+  };
+
+  const loads = [4, 18, 7, 12, 37, 3, 26];
+  const wait = byId('wait');
+  const test = byId('test');
+  function replay() {
+    const minutes = Number(wait.value);
+    const nudges = loads.filter(time => time > minutes).length;
+    byId('delay').textContent = minutes + ' min';
+    byId('loads').innerHTML = loads.map((time, i) =>
+      `<span class="${time > minutes ? 'notify' : ''}">${time}<i style="height:${time * 2}px"></i>#${i+1}</span>`
+    ).join('');
+    byId('count').textContent = `${nudges} of 7 would alert you`;
+    byId('outcome').textContent = wait.disabled
+      ? 'Silent trial active. I’ll record what would have happened for seven days. Alerts stay off until you choose to enable them.'
+      : 'In a silent trial you can review real events before enabling alerts.';
+  }
+  wait.oninput = replay;
+  test.onclick = () => {
+    wait.disabled = !wait.disabled;
+    test.textContent = wait.disabled ? 'Stop trial' : 'Try silently for a week';
+    replay();
+  };
+  replay();
+  byId('reset').onclick = () => {
+    document.querySelectorAll('input').forEach(input => {
+      input.checked = input.defaultChecked;
+      input.value = input.defaultValue;
+    });
+    location.reload();
+  };
+</script>
+</html>

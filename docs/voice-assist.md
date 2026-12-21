@@ -9,6 +9,11 @@ the reply audio ends. Multi-turn assist is a future surface.
 This doc covers the overlay UI, the orchestration, and the OEM gotchas
 that the implementation has to compensate for.
 
+The assistant overlay belongs to personal mode. `HavenAssistSession`
+checks the display role on entry and stops when Kiosk becomes active.
+[Room voice](kiosk-design.md#room-voice) uses its own foreground flow
+with optional follow-up and no personal chat session.
+
 ## Files
 
 - `voice/HavenAssistService.kt` — the `VoiceInteractionService`. Logs
@@ -38,68 +43,34 @@ that the implementation has to compensate for.
 
 ## Overlay layout
 
-```
-┌──────────────────────────────────────────┐  ← Surface, top-rounded
-│            ━━━ drag handle               │
-│   HavenCore                  [Listening] │  ← header + status pill
-│                                          │
-│            ╭──────────╮                  │
-│            │   HERO   │                  │  ← 120.dp phase visualizer
-│            ╰──────────╯                  │
-│                                          │
-│   "what time is it"          ← user      │  ← transcript bubble
-│   ╭──────────────────────╮               │     (when present)
-│   │  It's 3:47 pm.       │               │  ← reply bubble
-│   ╰──────────────────────╯               │     (when present)
-│                                          │
-│            ⊙  Stop                       │  ← phase-specific action
-└──────────────────────────────────────────┘
-```
+The header keeps HavenCore and Close in reach above the phase pill.
+The body scrolls independently. A 600 dp maximum width matches Chat
+on a tablet and the sheet can grow to 80 percent of the screen height.
+The surrounding scrim uses the theme scrim at 32 percent opacity.
+The session window fills the screen so tapping outside dismisses it.
+Taps inside the sheet stay inside.
 
-Sheet height is `heightIn(min = 240.dp, max = 0.72 * screenHeight)` with
-`animateContentSize`, so terse phases (Connecting, NoSpeech) wrap their
-content while a long reply pushes the sheet out toward the cap.
+| Phase | Visual and action |
+|---|---|
+| Connecting and Transcribing | Progress ring and phase name |
+| Listening | Microphone inside the open halo, recent levels and Stop listening |
+| Thinking | Pulsing dots, the transcript and counts of tools and actions |
+| Replying | Playback bars, the transcript and the full-width reply |
+| NoSpeech | Muted microphone, feedback and Dismiss |
+| PermissionMissing | Microphone permission explanation and Open HavenCore |
+| Error | Error disc, message and Dismiss |
 
-The outer Box paints a 40 % black scrim across the whole window
-(the session Window is forced to MATCH_PARENT in
-`HavenAssistSession.onCreate()` — without that, the Window defaults to
-WRAP_CONTENT and the scrim region above the sheet is not hit-testable
-so tap-to-dismiss breaks). The inner Surface eats taps so sheet content
-does not bubble up to the scrim.
+The listening ring brightens above `MicRecorder.MIN_PEAK_AMPLITUDE`.
+Five bars sample the same input every 150 ms. The reply bars use a
+synthetic pattern only while the player reports Playing. The status pill
+distinguishes preparing audio, speaking and a reply with no active audio.
+With Android animators off, the halo stays steady, the level strip is
+omitted and the thinking and playback indicators are static.
 
-## Phase → visualizer mapping
-
-| Phase              | Hero                              | Body extras                           |
-|--------------------|-----------------------------------|---------------------------------------|
-| Connecting         | `ConnectingRing` (indeterminate)  | —                                     |
-| Listening          | `MicLevelHero` + `MicLevelEqualizer` | 64.dp circular Stop button         |
-| Transcribing       | `ConnectingRing`                  | "Hearing you…" caption                |
-| Thinking           | `ThinkingDots`                    | transcript bubble + tool-count chip   |
-| Replying           | `SpeakingBars` (gated by TTS)     | transcript bubble + reply bubble      |
-| NoSpeech           | `MicOff` static disc              | "Didn't catch that" + Dismiss         |
-| PermissionMissing  | `Mic` static disc, error tinted   | "Microphone permission required" + Open HavenCore |
-| Error              | `ErrorOutline` static disc        | error message + Dismiss               |
-
-`MicLevelHero` and `MicLevelEqualizer` read `MicRecorder.currentAmplitude:
-StateFlow<Int>` directly. Normalization clamps `(amp − MIN_PEAK_AMPLITUDE)
-/ 6800f` to `[0, 1]` — `MIN_PEAK_AMPLITUDE = 1200` is the same threshold
-the silence watcher uses to detect speech, so the hero's halo only grows
-above the room-tone floor and the equalizer bars below it stay flat
-during ambient noise.
-
-`SpeakingBars` is a programmatic 5-bar animation. The bars only animate
-while `TtsPlayer.state` is `Loading` or `Playing`; they rest flat
-otherwise. We don't have output PCM amplitude, so the visualization is
-synthetic — but it's gated on a real signal (whether audio is actually
-playing).
-
-## Phase transitions
-
-`AssistOverlay` wraps the body in an `AnimatedContent` keyed on
-`state.phase::class` with `fadeIn(200) + slideInVertically(it/6)
-togetherWith fadeOut(150) using SizeTransform(clip = false)`. The sheet
-itself uses `animateContentSize(tween(220))` so its height animates
-alongside the phase content rather than snapping.
+`AnimatedSwap` applies the standard phase transition. The sheet animates
+size changes over 220 ms. Streaming playback awaits player initialization
+and each queued WAV in order, including when start, audio and done arrive
+in one network read. See the [HC-09 review](mobile-design.md#existing-android-screens).
 
 ## Auto-endpointing
 
@@ -112,7 +83,7 @@ alongside the phase content rather than snapping.
   samples since `lastSpeechAt`, stop the recorder.
 - `HARD_CAP_MS = 15_000` is a safety net for "never spoke" /
   "spoke continuously" — bounds the worst case.
-- The overlay's Stop button still works as a manual override; it just
+- The overlay's Stop listening button still works as a manual override; it just
   calls `app.mic.stop()` and the watcher bails on the recorder's
   state transition.
 

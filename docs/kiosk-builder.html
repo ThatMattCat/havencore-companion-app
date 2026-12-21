@@ -1,0 +1,1236 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>HavenCore · Kiosk design study</title>
+<style>
+:root {
+  color-scheme:dark; --bg:#0f1622; --card:#1a2332; --fg:#f1f5ff; --soft:#bcc7dc;
+  --blue:#adcbf8; --onBlue:#002f5f; --amber:#ffbf79; --line:#3c4858;
+  --wash:#293649; --gutter:clamp(20px,4vw,72px); --gap:clamp(12px,1.5vw,24px);
+  font:16px/1.35 Inter,Roboto,Lato,system-ui,sans-serif
+}
+.day {
+  color-scheme:light; --bg:#f1f5fc; --card:white; --fg:#152741; --soft:#485d76;
+  --blue:#2d5ba1; --onBlue:white; --amber:#8a5313; --line:#bdcce1; --wash:#d8e3f8
+}
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body,h1,h2,h3,p {margin:0}
+body {background:var(--bg);color:var(--fg)}
+button,select,input {font:inherit;color:inherit;min-height:48px;border:0;border-radius:14px;padding:0 16px;background:var(--wash)}
+button,select,label {cursor:pointer}
+button,.row {display:flex;align-items:center;gap:10px}
+button {justify-content:center;font-weight:600;transition:background-color .2s, transform .15s}
+button:active:not(:disabled) {transform:scale(.98)}
+button:hover:enabled {filter:brightness(1.09)}
+button:disabled {opacity:.45;cursor:default}
+input::placeholder {color:var(--soft);opacity:1}
+button:focus-visible,select:focus-visible,input:focus-visible {outline:3px solid var(--blue);outline-offset:2px}
+svg {flex:none;display:block}
+.grow {flex:1;min-width:0;overflow-wrap:anywhere}
+.circle {border-radius:50%;width:48px;flex:none;padding:0}
+.primary {background:var(--blue);color:var(--onBlue)}
+.quiet {background:none;color:var(--blue)}
+.wrap {width:min(100%,1700px);margin:auto;padding-inline:var(--gutter)}
+header {position:relative;isolation:isolate;height:clamp(108px,17svh,156px);color:#f3f7ff}
+#sky {position:absolute;inset:0;z-index:-1;overflow:hidden}
+#sky svg {width:100%;height:100%}
+header .wrap {height:100%;gap:12px;padding-bottom:8px}
+header button {border-radius:40px;background:#101b32bf;border:1px solid #e0eeff38;backdrop-filter:blur(16px)}
+.day header {color:#0f2745}
+.day header button {background:#f2f7ffed;border-color:#ffffff60}
+#moment {padding:0;justify-content:start;gap:18px;background:none;border:none;backdrop-filter:none;border-radius:12px}
+#moment svg {width:34px;height:34px;color:var(--blue)}
+.clock {font-size:clamp(46px,5.2vw,74px);letter-spacing:-.055em;font-weight:500;line-height:1.05;white-space:nowrap}
+.clock small {font-size:.35em;letter-spacing:.01em;margin-left:.36em;font-weight:600}
+.date {font-size:clamp(1rem,1.45vw,1.36rem);text-align:left;font-weight:500;line-height:1.3}
+.ask {padding-inline:18px;font-size:1.05rem}
+.ask svg {color:var(--blue)}
+header.scenic {height:clamp(248px,39svh,520px)}
+.scenic #moment {flex-direction:column;align-items:flex-start;gap:10px}
+.scenic #moment svg {display:none}
+.scenic .date br {display:none}
+.scenic .clock {font-size:clamp(80px,min(10vw,15vh),176px)}
+header.thin {height:72px}
+.thin .clock {font-size:2rem}
+.thin .date br {display:none}
+.wrap {--gutter:clamp(18px,3vw,60px)}
+#board {padding-bottom:20px}
+.bar {min-height:clamp(62px,9svh,84px);flex-wrap:wrap}
+h2 {letter-spacing:-.025em;font-size:clamp(1.4rem,2.2vw,2.1rem)}
+.filters {gap:4px;flex-wrap:wrap}
+.filters button {background:none;border-radius:32px;color:var(--soft)}
+.filters [aria-pressed=true] {background:var(--wash);color:var(--fg)}
+.grid {
+  --gap:clamp(12px,1.28vw,22px);--unit:clamp(86px,calc(14.8svh - var(--gap) - 4px),132px);
+  display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-auto-rows:var(--unit);
+  gap:var(--gap);position:relative
+}
+.widget {position:relative;min-width:0;min-height:0;border-radius:24px;container-type:size}
+.widget>*:first-child {height:100%;width:100%;border-radius:inherit}
+.widget :is(.status,.caption,strong,.value) {overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;-webkit-line-clamp:2}
+.metric {gap:clamp(8px,5cqw,20px);padding:0 clamp(10px,7cqw,32px);background:var(--card)}
+.metric svg {color:var(--blue);width:clamp(32px,17cqw,66px);height:auto}
+.caption {color:var(--soft);font-size:clamp(.96rem,6.5cqw,1.4rem);line-height:1.18}
+.value {font-size:clamp(1.7rem,13cqw,3.4rem);font-weight:600;line-height:1.15;letter-spacing:-.035em}
+.value small {font-size:.62em;font-weight:500;margin-left:.12em;letter-spacing:0}
+.metric .word {font-size:clamp(1rem,7.5cqw,1.7rem);line-height:1.4;letter-spacing:0}
+.tile {
+  --ink:var(--soft); --glow:transparent;
+  display:flex;align-items:stretch;justify-content:space-between;flex-direction:column;gap:4px;
+  padding:clamp(14px,min(8cqw,11cqh),32px);text-align:left;font-weight:400;
+  background:radial-gradient(ellipse at 18% 12%,var(--glow),transparent 92%),var(--card);
+  border:1px solid color-mix(in srgb,var(--glow) 65%,transparent)
+}
+.tile.on {--ink:var(--blue);--glow:#508de84d}
+.tile.on.light {--ink:var(--amber);--glow:#f49c454a}
+.tile svg {color:var(--ink);width:clamp(42px,min(27cqw,36cqh),112px);height:auto}
+.tile.on svg {filter:drop-shadow(0 0 14px color-mix(in srgb,var(--ink) 35%,transparent))}
+.tile .row {justify-content:space-between;align-items:flex-start}
+.tile strong {font-size:clamp(1.05rem,min(8cqw,12cqh),1.7rem);font-weight:600;letter-spacing:-.015em;line-height:1.2}
+.tile .status {color:var(--ink);font-size:clamp(1rem,min(7cqw,11cqh),1.35rem);margin-top:4px}
+.toggle {display:block;width:48px;border-radius:24px;background:var(--line);padding:4px;margin-top:4px}
+.toggle::after {display:block;content:"";height:21px;width:21px;border-radius:50%;background:var(--fg)}
+.on .toggle {background:var(--ink)}
+.on .toggle::after {margin-left:auto;background:var(--bg)}
+.camera {position:relative;overflow:hidden;background:#142138;color:white}
+.camera :is(video,canvas) {width:100%;height:100%;object-fit:cover;display:block}
+.camera .overlay {position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;
+  background:linear-gradient(#06142355,transparent 35%,transparent 57%,#051327d9);padding:clamp(10px,4cqw,24px)}
+.camera .flag {display:flex;gap:8px;align-items:center;background:#091327bb;border-radius:24px;padding:6px 12px;
+  font-size:.94rem;font-weight:600}
+.flag::before {content:"";width:8px;height:8px;border-radius:50%;background:#9ff2d1}
+.camera .flag.idle::before {background:#ccdcf4}
+.camera .row {justify-content:space-between}
+.camera button {background:#0b1b35c4;color:white}
+.camera strong {font-size:clamp(1.1rem,5cqw,1.6rem)}
+.camera .time {font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.camera .off {position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px}
+#viewer {width:min(94vw,145vh);max-width:none}
+#viewer .widget {width:100%;aspect-ratio:16/9}
+@container (height < 150px) {
+  .tile {flex-direction:row;align-items:center;justify-content:start;gap:10px;padding:10px}
+  .tile svg {width:clamp(32px,16cqw,55px)}
+  .tile .note {display:none}
+  .tile .status {font-size:.96rem;margin:0}
+  .tile strong {font-size:1rem}
+  .metric .caption {-webkit-line-clamp:1}
+}
+@container (height >= 150px) {
+  .metric {flex-direction:column;justify-content:center;align-items:flex-start}
+  .metric .grow {flex:none;max-width:100%}
+  .metric svg {width:min(28cqw,35cqh)}
+  .metric .value {font-size:clamp(2rem,min(18cqw,29cqh),4rem)}
+}
+@container (width < 210px) {
+  .metric {gap:5px;padding:10px}
+  .metric .caption {font-size:.92rem}
+  .metric .value {font-size:1.42rem}
+  .tile .note {font-size:.82rem}
+  .tile strong {font-size:1rem}
+  .camera .time {display:none}
+}
+@container (width < 175px) and (height < 150px) {
+  .metric svg,.tile svg {display:none}
+}
+.empty {padding:40px 12px;color:var(--soft);text-align:center}
+.empty button {margin:16px auto}
+dialog {border:none;border-radius:28px;width:min(740px,96vw);max-height:94dvh;padding:0;background:var(--card);color:var(--fg)}
+dialog[open] {display:flex;flex-direction:column}
+dialog::backdrop {background:#081320ae;backdrop-filter:blur(8px)}
+.top,.foot {padding:16px 24px;flex-wrap:wrap;flex:none}
+.top {padding-bottom:8px}
+.top h2 {font-size:1.55rem}
+.note {color:var(--soft);font-size:.94rem}
+.foot {border-top:1px solid var(--line)}
+#tabs {padding:4px 24px 12px}
+#tabs button {flex:1;padding:0 8px;background:transparent;color:var(--soft)}
+#tabs .current {background:var(--wash);color:var(--fg)}
+.scroll {overflow:auto;overscroll-behavior:contain;padding:0 24px 16px}
+.form {display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:12px 0}
+.form input {flex:2;min-width:120px}
+.form select {flex:1;max-width:100%}
+.item {padding:10px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.item svg,summary {color:var(--blue)}
+.item strong {font-size:1.125rem}
+.item input[type=checkbox] {width:24px;height:24px;margin:0 12px;accent-color:var(--blue)}
+.item button {flex:none}
+#reply {width:min(550px,94vw)}
+#reply .item {width:100%;text-align:left;background:none;border-radius:0;font-weight:400}
+#reply .primary {width:100%;margin-top:16px}
+#reply p {margin:8px 0 12px;font-size:1.2rem}
+#notice {position:fixed;bottom:24px;left:50%;transform:translateX(-50%);border-radius:28px;width:max-content;max-width:90%;
+  background:var(--fg);color:var(--bg);padding:12px 22px;pointer-events:none;text-align:center}
+#notice:empty {display:none}
+#editor.arranging {width:100%;max-width:100%;height:100dvh;max-height:none;border-radius:0;background:var(--bg)}
+#editor.arranging .top {display:none}
+.arranging #tabs {background:var(--card);padding:12px var(--gutter);gap:12px;flex-wrap:wrap}
+#tabs .layout-option {display:none}
+.arranging #tabs .layout-option {display:flex}
+.arranging #tabs button {flex:none;padding-inline:18px}
+.arranging .foot {background:var(--card);padding:12px var(--gutter)}
+.arranging .scroll {padding:0 var(--gutter) 36px;flex:1;scrollbar-gutter:stable}
+#arrangement {width:min(100%,1580px);margin:auto}
+#layout {padding-bottom:14px}
+@media (min-width:971px) {
+  #layout {--unit:clamp(82px,calc(20svh - 48px - var(--gap)),130px)}
+}
+#layout .widget {touch-action:none;user-select:none;cursor:grab;-webkit-user-select:none;-webkit-touch-callout:none}
+#layout .widget>*:first-child {pointer-events:none}
+#layout .widget:focus-visible,.selected {outline:3px solid var(--blue);outline-offset:2px;z-index:1}
+#layout .widget.dragging {z-index:3;cursor:grabbing;opacity:.88;outline-offset:3px}
+#landing {border-radius:24px;background:color-mix(in srgb,var(--blue) 26%,transparent);outline:2px dashed var(--blue);pointer-events:none}
+#layout .grip {position:absolute;width:48px;height:48px;display:grid;place-content:center;touch-action:none;z-index:2}
+.grip::before {content:"";width:16px;height:16px;border-radius:50%;background:var(--blue);border:3px solid var(--onBlue)}
+[data-corner^=n] {top:-23px}
+[data-corner^=s] {bottom:-23px}
+[data-corner$=w] {left:-23px}
+[data-corner$=e] {right:-23px}
+[data-corner=nw],[data-corner=se] {cursor:nwse-resize}
+[data-corner=ne],[data-corner=sw] {cursor:nesw-resize}
+.slot {border:1px dashed var(--line);border-radius:20px;display:flex;align-items:center;justify-content:center;color:var(--line);pointer-events:none}
+.hint {padding:8px 0 14px;flex-wrap:wrap}
+.hint #undo {background:var(--card)}
+#tileEdit {width:min(540px,94vw);padding:20px}
+#tileEdit select {min-width:70px}
+#tileEdit label {display:flex;gap:8px;align-items:center}
+#tileEdit .field {flex-basis:100%;flex-wrap:wrap}
+#tileEdit .field input {min-width:120px}
+#tileEdit .field:has(input[type=checkbox]) {min-height:48px}
+#tileEdit .field input[type=checkbox] {flex:none;min-width:24px;min-height:24px;height:24px;accent-color:var(--blue)}
+#tileEdit h2 {overflow-wrap:anywhere}
+#tileEdit .bounds {display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#tileEdit .bounds label {justify-content:space-between;flex-wrap:wrap}
+#tileEdit .field input[type=text] {width:100%;flex:1}
+#tileEdit .foot {padding:14px 0 0}
+@media(max-width:970px) {
+  .owner,.ask {width:48px;padding:0}
+  .owner span,.ask span {display:none}
+  .grid {--unit:100px}
+  .widget {border-radius:20px}
+  .bar {padding-block:10px}
+}
+@media(max-width:730px) {
+  #moment svg,.date {display:none}
+  .scenic .wrap {align-items:flex-end;padding-bottom:24px}
+  .scenic #moment {text-align:left}
+  header .wrap {gap:6px}
+  .clock {font-size:clamp(32px,7vw,46px)}
+  .scenic .date {display:block;font-size:1rem}
+  .scenic .clock {font-size:clamp(46px,10vw,74px)}
+  .bar h2 {display:none}
+  .filters {gap:4px;width:100%;overflow:auto}
+  .filters button {padding:0 12px}
+  .bar {min-height:18px}
+  .grid {--unit:96px}
+  #total {display:none}
+  .arranging #tabs {gap:6px;padding-block:6px}
+  .arranging #tabs .layout-option {display:none}
+  .arranging #tabs button {padding:0 6px;flex:1}
+  .hint {font-size:.92rem}
+  .hint #selection {flex-basis:100%}
+  .hint .tip {flex-basis:100%;font-size:.88rem}
+  .arranging .foot {gap:6px;justify-content:space-between;padding-block:8px}
+  .arranging .foot button {flex:1;padding:0 5px}
+}
+@media (max-width:600px) {
+  .wrap {--gutter:14px}
+  #editor {--gutter:20px}
+  .filters button {padding-inline:9px;font-size:.94rem}
+  .filters {flex-wrap:wrap}
+  #tileEdit {width:100%;max-width:none;max-height:100dvh;padding:16px}
+  #tileEdit .foot {position:sticky;background:var(--card);bottom:-16px;padding:10px 0}
+  #tileEdit .bounds label {flex-direction:column;align-items:stretch;gap:4px}
+  .top,.foot,#tabs,.scroll {padding-inline:14px}
+  .item,.form {gap:6px}
+  #editor {width:100%;max-width:100%;height:100dvh;max-height:none;border-radius:0}
+  #editor .top {align-items:flex-start;padding-block:10px 2px;gap:0}
+  #editor .top .grow {flex-basis:100%;display:flex;align-items:center;justify-content:space-between}
+  #editor h2 {font-size:1.2rem}
+  #editor .top .note {font-size:.8rem;max-width:46%}
+  #editor #start {padding:0}
+  #editor .foot {gap:4px;justify-content:space-between;padding-block:8px}
+  #editor .foot button,#editor #start,#editor #tabs button {font-size:.85rem;padding:0 6px}
+  #tabs {gap:4px}
+  #moment .clock small {font-size:.42em}
+  .grid {--gap:12px}
+}
+@media (max-width:400px) {
+  header .wrap {--gutter:10px}
+  .scenic #theme {display:none}
+  .clock {font-size:1.7rem}
+  .thin .clock {font-size:1.55rem}
+  .scenic .date {display:none}
+}
+@media(prefers-reduced-motion:reduce) {button {transition:none}}
+</style>
+<header id="panorama">
+  <div id="sky" aria-hidden="true"></div>
+  <div class="wrap row">
+    <button id="moment" title="Expand or shrink the scenery">
+      <svg viewBox="22 21 64 66" aria-hidden="true">
+        <path d="M44 31L36 37Q31 40.75 31 47V54A23 23 0 0 0 77 54V47Q77 40.75 72 37L64 31" stroke="currentColor" stroke-width="8" stroke-linecap="round" fill="none"/>
+        <circle cx="54" cy="54" r="9.5" fill="currentColor"/>
+      </svg>
+      <span class="clock" id="clock"></span><span class="date">Sunday<br> December 20</span>
+    </button>
+    <span class="grow"></span>
+    <button class="ask" id="ask"></button>
+    <button class="circle" id="theme"></button>
+    <button class="owner" id="owner"></button>
+  </div>
+</header>
+<main class="wrap" id="board"></main>
+<dialog id="editor" aria-labelledby="title">
+  <div class="row top">
+    <div class="grow"><h2 id="title">Owner mode</h2><p class="note">Sample home · Unlocked preview</p></div>
+    <button class="quiet" id="reset">Load sample</button>
+    <button class="quiet" id="start">Start empty</button>
+  </div>
+  <div id="tabs" class="row">
+    <button id="choose">Choose devices</button>
+    <button id="arrange">Arrange tiles</button>
+    <div class="grow layout-option"></div>
+    <label class="row">Header<select id="headerMode"><option value="compact">Compact</option><option value="thin">Thin</option><option value="scenic">Scenic</option></select></label>
+  </div>
+  <div class="scroll" id="content"></div>
+  <div class="row foot">
+    <span class="grow note" id="total" aria-live="polite"></span>
+    <button class="quiet" id="cancel">Cancel</button>
+    <button id="preview">Preview</button>
+    <button class="primary" id="save">Save and lock</button>
+  </div>
+</dialog>
+<dialog id="tileEdit" aria-label="Tile settings"></dialog>
+<dialog id="viewer" aria-label="Camera preview"></dialog>
+<dialog id="reply" aria-labelledby="seleneTitle">
+  <div class="row top"><div class="grow"><h2 id="seleneTitle">Ask Selene</h2><div class="note">Sample requests · Microphone off</div></div>
+    <button class="circle" id="close" aria-label="Close"></button></div>
+  <div class="scroll" id="choices"></div>
+</dialog>
+<div id="notice" role="status"></div>
+<script>
+'use strict'
+const $ = id => document.getElementById(id)
+const escapeText = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+
+// Draw the panorama once per size. Keep a round moon even on narrow displays.
+function landscape(day) {
+  const ratio = $('sky').clientWidth / $('sky').clientHeight
+  const scenic=$('panorama').classList.contains('scenic')
+  const w = Math.round(400 * ratio), x = Math.round(w * (ratio < 2 ? .72 : scenic ? .66 : .52)), y = ratio < 2 ? 155 : 140
+  const r = Math.min(ratio>5?63:54, w * .064)
+  let seed = 47
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
+  const stops = colors => colors.map((c,i) => `<stop offset="${i/(colors.length-1)}" stop-color="${c}"/>`).join('')
+  const gradient = (id,colors) => `<linearGradient id="${id}" x2="0" y2="1">${stops(colors)}</linearGradient>`
+  const hills = day ? ['#a5c0dd','#799fc5','#547fa8','#30567c','#203f61'] :
+    ['#7e85bd','#576899','#354877','#1d3258','#0f1d36']
+  const sky = day ? ['#9ac9fa','#c8e6ff','#ffedca','#f6e1c3'] :
+    ['#0e1a39','#293d79','#827fc3','#ffc5b4']
+  const water = day ? ['#bad8f3','#87afd8','#7197bf'] : ['#9b9adb','#5368a1','#182b52']
+  const bg = day ? '#f1f5fc' : '#0f1622'
+  let svg = `<svg viewBox="0 0 ${w} 400" preserveAspectRatio="none">
+    <defs>${gradient('skyTone',sky)}${gradient('water',water)}
+    <linearGradient id="shade"><stop stop-color="${day?'#e1f1ff':'#0b162d'}" stop-opacity=".98"/><stop offset="23%" stop-color="${day?'#e1f1ff':'#0b162d'}" stop-opacity=".66"/>
+      <stop offset="50%" stop-color="${day?'#e1f1ff':'#0b162d'}" stop-opacity="0"/></linearGradient>
+    <linearGradient id="shore" x2="0" y2="1"><stop stop-color="${bg}" stop-opacity="0"/><stop offset="1" stop-color="${bg}"/></linearGradient>
+    <radialGradient id="haze"><stop stop-color="${day?'#fff9cb':'#edf5ff'}" stop-opacity=".9"/>
+      <stop offset=".26" stop-color="${day?'#ffefb7':'#abc9ff'}" stop-opacity=".42"/>
+      <stop offset="1" stop-color="${day?'#ffedb0':'#91aafe'}" stop-opacity="0"/></radialGradient>
+    <radialGradient id="pearl" cx=".34" cy=".31" r=".73">${stops(day?['#fff','#fffbe1','#fff1a3']:['#fff','#eef7ff','#c8dcff'])}</radialGradient>
+    </defs><path fill="url(#skyTone)" d="M0 0H${w}V292H0Z"/>`
+  if (!day) for (let i=0;i<w/6;i++) {
+    const sx = random()*w, sy = random()*235
+    svg += `<circle cx="${sx}" cy="${sy}" r="${random()*1.4+.3}" opacity="${random()*.8+.2}" fill="#fff"/>`
+    if (i%18===1) svg += `<path transform="translate(${sx} ${sy})" fill="#fff" d="M0-6Q.6 0 4 0Q.6 0 0 6Q-.6 0-4 0Q-.6 0 0-6"/>`
+  }
+  svg += `<circle cx="${x}" cy="${y}" r="${r*5.4}" fill="url(#haze)"/>
+    <circle cx="${x}" cy="${y}" r="${r}" fill="url(#pearl)" stroke="#fff" stroke-width="2"/>`
+  if (!day) for (const [a,b,c] of [[-.58,-.34,.13],[-.36,-.62,.065],[.51,.49,.18],[.23,.74,.068],[.73,.16,.07]]) {
+    svg += `<circle cx="${x+a*r}" cy="${y+b*r}" r="${r*c}" fill="#7596d7" opacity=".17"/>`
+  }
+  for (let i=0;i<24;i++) {
+    svg += `<ellipse cx="${random()*w}" cy="${177+random()*94}" rx="${random()*w*.18}" ry="${random()*2}" fill="#fff" opacity=".15"/>`
+  }
+  // Build perspective with distant ridges, a reflected path of light, then wooded headlands.
+  function ridge(points,level,trees=0) {
+    const outline = [], forest = []
+    for (let i=1;i<points.length;i++) {
+      const [a,b] = points[i-1], [c,d] = points[i]
+      for (let j=a*w;j<c*w;j+=3) {
+        const t = (j-a*w)/((c-a)*w)
+        const top = Math.round(b+(d-b)*t + Math.sin(j*.14)*2 + random()*4)
+        const left = Math.round(j)
+        outline.push(`${left},${top}`)
+        if (trees && top<420 && random()>.3) {
+          const h = Math.round(trees*(.13+random()**2)*Math.min(1,Math.abs(j-x)/w*2.3))
+          let pine = `M${left} ${top-h}`
+          for(const k of [.4,.66,1]) pine += `L${left+h*k*.18} ${top-h*(1-k)}l${-h*k*.12} ${-h*.04}`
+          pine += `v10h${-h*.12}v-10`
+          for(const k of [1,.66,.4]) pine += `L${left-h*k*.18} ${top-h*(1-k)}l${h*k*.16} ${-h*.12}`
+          forest.push(pine+'Z')
+        }
+      }
+    }
+    svg += `<path fill="${hills[level]}" d="M0 401L${outline.join(' ')}L${w} ${points.at(-1)[1]}V401Z${forest.join('')}"/>`
+  }
+  ridge([[0,220],[.18,164],[.29,222],[.34,195],[.41,243],[.51,209],[.54,212],[.64,260],[.73,221],[.76,226],[.84,164],[.92,218],[1,178]],0)
+  ridge([[0,232],[.15,208],[.28,243],[.35,221],[.45,257],[.49,241],[.59,272],[.74,254],[.86,196],[.95,229],[1,223]],1)
+  ridge([[0,188],[.15,234],[.28,248],[.36,230],[.52,274],[.68,287],[.8,260],[1,180]],2,12)
+  svg += `<path fill="url(#water)" d="M0 288H${w}V400H0Z"/>`
+  for (let i=0;i<240;i++) {
+    const t=random(), length=5+random()*(35+t*86)
+    const mid = i%3===0 ? random()*w : x + (random()-.5)*(100+260*t)
+    svg += `<ellipse cx="${mid}" cy="${288+112*t}" rx="${length/2}" ry="${.2+t*.9}" fill="#fefaff" opacity="${Math.max(.1,.84-Math.abs(mid-x)/80)*random()}"/>`
+  }
+  ridge([[0,172],[.18,220],[.36,261],[.54,311],[.59,316],[.63,419],[.71,419],[.76,322],[.89,271],[1,210]],3,32)
+  ridge([[0,226],[.28,280],[.49,336],[.61,364],[.63,410],[.76,410],[.8,359],[.91,310],[1,260]],4,76)
+  $('sky').innerHTML=svg+`<path fill="url(#shade)" d="M0 0H${w}V400H0Z"/><path fill="url(#shore)" d="M0 315H${w}V400H0Z"/></svg>`
+}
+
+const shapes = {
+  camera:'<rect x="4" y="11" width="28" height="26" rx="5"/><path d="M32 20 44 13v22l-12-7Z"/>',
+  expand:'<path d="M7 19V7h12m10 0h12v12M7 29v12h12m10 0h12V29"/>',
+  play:'<path d="M14 7v34l25-17Z" fill="currentColor"/>',
+  pause:'<path d="M17 12v24m14-24v24" stroke-width="6"/>',
+  sun:'<circle cx="24" cy="24" r="9"/><path d="M24 3v6m0 30v6M3 24h6m30 0h6M9 9l4 4m22 22 4 4M9 39l4-4m22-22 4-4"/>',
+  moon:'<path d="M39 31A17 17 0 0 1 17 8a17 17 0 1 0 22 23Z"/>',
+  lock:'<path d="M15 21v-6a9 9 0 0 1 18 0v6M24 29v5"/><rect x="10" y="21" width="28" height="20" rx="5"/>',
+  voice:'<path d="M5 21v6m9-13v20M24 6v36m10-26v16m9-12v8" stroke-width="4.5"/>',
+  up:'<path d="M9 30l15-14 15 14"/>', down:'<path d="M9 18l15 14 15-14"/>',
+  close:'<path d="M11 11l26 26m0-26L11 37"/>',
+  temp:'<path d="M18 26V10a6 6 0 0 1 12 0v16a10 10 0 1 1-12 0ZM24 17v17m12-22h4m-4 7h2"/><circle cx="24" cy="34" r="3" fill="currentColor"/>',
+  humidity:'<path d="M24 4C21 11 10 21 10 29a14 14 0 0 0 28 0C38 21 27 11 24 4Z" fill="currentColor" fill-opacity=".1"/><path d="M17 29q0 7 7 7"/>',
+  power:'<path d="M27 4 9 28h13l-2 16 19-25H25Z" fill="currentColor" fill-opacity=".14"/>',
+  energy:'<circle cx="24" cy="24" r="19"/><path d="M27 11 16 26h7l-1 11 11-15h-8Z"/>',
+  door:'<path d="M5 43h38M10 43V9a4 4 0 0 1 4-4h20a4 4 0 0 1 4 4v34M16 43V11h16v32M26 27h1.5"/>',
+  light:'<path d="M18 32c0-5-6-6-6-13a12 12 0 0 1 24 0c0 7-6 8-6 13Z" fill="currentColor" fill-opacity=".25"/><path d="M18 37h12m-10 5h8m-4-10V22m-4-3 4 3 4-3"/>',
+  pendant:'<path d="M24 3v10m-5 3v-3h10v3M6 32a18 16 0 0 1 36 0Zm13 4a5 5 0 0 0 10 0" fill="currentColor" fill-opacity=".25"/>',
+  switch:'<rect x="8" y="4" width="32" height="40" rx="8"/><rect x="15" y="11" width="18" height="26" rx="4"/><path d="M15 22h18v11q0 4-4 4H19q-4 0-4-4Z" fill="currentColor" fill-opacity=".24"/><path d="M22 30h4"/>',
+  fan:[0,120,240].map(a=>`<path transform="rotate(${a} 24 24)" d="M20 22C14 17 13 7 24 4c6-2 13 3 10 8-2 3-7 2-9 8" fill="currentColor" fill-opacity=".25"/>`).join('')+'<circle cx="24" cy="24" r="4"/>',
+  air:'<path d="M5 17h22a6 6 0 1 0-6-6M3 25h35a5 5 0 1 0-5-5M7 33h17a5 5 0 1 1-5 5"/>'
+}
+function icon(kind,size=24,on=false) {
+  const rays = on && kind==='light' ? '<path d="M24 1v2M7 6l2 2m30 0 2-2M3 19h3m36 0h3M7 31l3-2m28 0 3 2"/>' : ''
+  return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 48 48" stroke="currentColor" stroke-width="${size<32?3.2:2.4}" stroke-linecap="round" stroke-linejoin="round" fill="none">${shapes[kind]}${rays}</svg>`
+}
+
+
+// Synthetic catalog. The prototype has no account, network, microphone or device access.
+const catalog = {
+  hall:     {name:'Hall Temperature', room:'Hall', type:'temp', value:71.8234000002, unit:'°F', digits:0},
+  office:   {name:'Office Humidity', room:'Office', type:'humidity', value:45.798100002, unit:'%', digits:0},
+  load:     {name:'House Power', room:'Outside', type:'power', value:1.2567000003, unit:'kW', digits:2},
+  front:    {name:'Front Door', room:'Hall', type:'door', value:'Closed'},
+  living:   {name:'Living Room Light 1', room:'Living Room', type:'light', on:true, detail:'68%'},
+  fan:      {name:'Bedroom Fan', room:'Bedroom', type:'fan', on:true, detail:'Medium'},
+  porch:    {name:'Porch Switch', room:'Outside', type:'switch', on:false},
+  kitchen:  {name:'Kitchen Pendants', room:'Kitchen', type:'light', icon:'pendant', on:true, detail:'40%'},
+  lamp:     {name:'Reading Lamp', room:'Office', type:'light', on:false},
+  west:     {name:'Living Room Light 2', room:'Living Room', type:'light', on:true, detail:'25%'},
+  loft:     {name:'Loft Fan', room:'Loft', type:'fan', on:false},
+  desk:     {name:'Desk Switch', room:'Office', type:'switch', on:true},
+  outside:  {name:'Garden', room:'Outside', type:'temp', value:9.6750000003, unit:'°C', digits:0},
+  rain:     {name:'Rain Tank', room:'Outside', type:'humidity', value:61.15555, unit:'%', digits:0},
+  meter:    {name:'Energy Today', room:'Unassigned', type:'energy', value:5.30412899, unit:'kWh', digits:2},
+  wind:     {name:'Wind Speed', room:'Outside', type:'air', value:7.3333333, unit:'mph', digits:1},
+  garage:   {name:'Garage Air', room:'Garage', type:'air', value:'Unavailable'},
+  entry:    {name:'Courtyard', room:'Outside', type:'camera',value:'Sample stream'},
+  gate:     {name:'Garden Gate', room:'Outside', type:'camera',value:'Sample stream'}
+}
+const numeric = d => typeof d.value === 'number'
+const actuator = d => typeof d.on === 'boolean'
+const camera = t => catalog[t.id].type==='camera'
+const groups = {all:'All', light:'Lights', fan:'Fans', switch:'Switches', camera:'Cameras'}
+const items = () => Object.keys(catalog)
+const newTile = id => ({id,label:'',precision:'auto',control:false,layouts:{}})
+const sample = [...items().slice(0,8),'entry'].map((id,i)=>{
+  const t=newTile(id)
+  t.control=actuator(catalog[id])
+  t.layouts[4]=i<4 ? {x:i,y:0,w:1,h:1} :
+    i<8 ? {x:i%2,y:i<6?1:3,w:1,h:2} : {x:2,y:1,w:2,h:4}
+  t.layouts[3]=i<3 ? {x:i,y:0,w:1,h:1} :
+    i===3 ? {x:2,y:1,w:1,h:1} : i===4 ? {x:2,y:2,w:1,h:2} :
+    i<8 ? {x:i-5,y:4,w:1,h:2} : {x:0,y:1,w:2,h:3}
+  return t
+})
+const nameOf = tile => escapeText(tile.label.trim() || catalog[tile.id].name)
+const key = 'haven-kiosk-study.2'
+const headers = ['compact','thin','scenic']
+let saved=sample, draft=null, day=false, filter='all', tab='arrange', busy=false
+let headerMode='compact', draftHeader, selected, drag, historyStack=[]
+const columns = () => {
+  const width=innerWidth/parseFloat(getComputedStyle(document.documentElement).fontSize)
+  return width>=54 ? 4 : width>=42 ? 3 : width>=22 ? 2 : 1
+}
+let cols=columns()
+try {
+  const state=JSON.parse(localStorage.getItem(key))
+  const stored=state?.tiles ?? JSON.parse(localStorage.getItem('haven-kiosk-study.1'))
+  if (Array.isArray(stored) && stored.every(t=>items().includes(t.id)) && new Set(stored.map(t=>t.id)).size===stored.length) {
+    saved=stored.map(t=>({...newTile(t.id),...t,control:!!t.control && actuator(catalog[t.id])}))
+    if (headers.includes(state?.header)) headerMode=state.header
+  }
+} catch { /* Local file storage is optional. */ }
+
+const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v))
+const bottom = boxes => Math.max(0,...Object.values(boxes).map(b=>b.y+b.h))
+const overlap=(a,b)=>a.x<b.x+b.w && b.x<a.x+a.w && a.y<b.y+b.h && b.y<a.y+a.h
+const fits=(boxes,rect)=>!Object.values(boxes).some(b=>overlap(b,rect))
+const bounds=t=>camera(t)?{w:Math.min(2,cols),h:2}:{w:1,h:1}
+function bounded(t,b) {
+  const min=bounds(t), w=clamp(b.w,min.w,cols)
+  return {x:clamp(b.x,0,cols-w),y:clamp(b.y,0,99),w,h:clamp(b.h,min.h,6)}
+}
+function defaults(t) {
+  const wide = t.wide ? 2 : 1
+  return bounded(t,{x:0,y:0,w:camera(t)?2:wide,h:camera(t)?3:actuator(catalog[t.id])?2:1})
+}
+// Keep existing cells, including intentional gaps. Place new widgets in the first free rectangle.
+function vacant(boxes,shape,origin) {
+  let best, cost=Infinity
+  for(let y=0;y<=bottom(boxes);y++) for(let x=0;x<=cols-shape.w;x++) {
+    const box={...shape,x,y}
+    if(!fits(boxes,box)) continue
+    if(!origin) return box
+    const distance=Math.abs(origin.x-x)+Math.abs(origin.y-y)
+    if(distance<cost) {best=box;cost=distance}
+  }
+  return best
+}
+function layout(tiles,packed=false) {
+  const boxes={}
+  for(const t of tiles) {
+    const b=t.layouts[cols]
+    if(!packed && b && [b.x,b.y,b.w,b.h].every(Number.isInteger)) {
+      const box=bounded(t,b)
+      if(fits(boxes,box)) boxes[t.id]=box
+    }
+  }
+  for(const t of tiles) if(!boxes[t.id]) boxes[t.id]=vacant(boxes,defaults(t))
+  return boxes
+}
+// Solve from the gesture's initial layout on every move. Neighbors always return if the drag reverses.
+function place(original,id,box) {
+  const boxes={[id]:box}, displaced=[]
+  for(const [key,rect] of Object.entries(original)) {
+    if(key===id) continue
+    if(overlap(box,rect)) displaced.push(key)
+    else boxes[key]=rect
+  }
+  for(const key of displaced) {
+    const rect=original[key], target=original[id]
+    const swap=displaced.length===1 && rect.w===target.w && rect.h===target.h && fits(boxes,target)
+    boxes[key]=swap?target:vacant(boxes,rect,rect)
+  }
+  return boxes
+}
+function writeLayout(boxes) {
+  for(const t of draft) t.layouts[cols]=boxes[t.id]
+}
+function position(node,b) {
+  node.style.gridColumn=`${b.x+1} / span ${b.w}`
+  node.style.gridRow=`${b.y+1} / span ${b.h}`
+}
+function checkpoint() {
+  historyStack.push(structuredClone(draft))
+  if(historyStack.length>32) historyStack.shift()
+}
+
+// Synthetic, muted camera source. Render the static garden once, then stream moving rain and a time code.
+function garden(id) {
+  const base=document.createElement('canvas')
+  base.width=960
+  base.height=540
+  const c=base.getContext('2d')
+  let seed=135
+  const rand=()=>(seed=seed*16807%2147483647)/2147483647
+  function rect(x,y,w,h,color) {c.fillStyle=color;c.fillRect(x,y,w,h)}
+  function path(points,color) {
+    c.fillStyle=color;c.beginPath()
+    for(let i=0;i<points.length;i+=2)c.lineTo(points[i],points[i+1])
+    c.fill()
+  }
+  function grad(y,b,a,z) {
+    const g=c.createLinearGradient(0,y,0,b)
+    g.addColorStop(0,a);g.addColorStop(1,z)
+    return g
+  }
+  function glow(x,y,r,color) {
+    const g=c.createRadialGradient(x,y,1,x,y,r)
+    g.addColorStop(0,color);g.addColorStop(1,'transparent')
+    rect(x-r,y-r,r*2,r*2,g)
+  }
+  function tree(x,y,h,color) {
+    rect(x-3,y-h*.88,6,h*.88,color)
+    for(let i=0;i<80;i++) {
+      const j=rand()*.84, w=(.1+j)*h*(.07+rand()*.14)
+      path([x,y-h+j*h,x-w,y-h+j*h+w*.62,x,y-h+j*h+w*.42,x+w,y-h+j*h+w*.6],color)
+    }
+  }
+  rect(0,0,960,300,grad(0,300,day?'#7aa3c7':'#192b50',day?'#fcdfad':'#9697b7'))
+  for(let i=0;i<100;i++) tree(rand()*960,258,110+rand()*185,day?'#607e76':'#233954')
+  for(let i=0;i<60;i++) tree(rand()*960,280,145+rand()*150,day?'#395e56':'#182b3a')
+  rect(0,244,960,296,grad(244,540,day?'#6c8853':'#25463f',day?'#324d3c':'#0f2425'))
+  // Cedar garden studio and a recessed pair of lit windows.
+  rect(298,154,390,145,day?'#90664c':'#4e3937')
+  for(let i=298;i<688;i+=11) rect(i,154,2,145,'#1a1f2e6b')
+  rect(250,173,452,14,'#141e28')
+  path([235,177,339,76,615,76,721,177],grad(76,177,day?'#535c66':'#334258','#121c27'))
+  for(let i=0;i<22;i++) path([339+i*13,76,235+i*22.5,177,238+i*22.5,177,342+i*13,76],'#9fabce24')
+  rect(241,175,475,5,'#8e9da5')
+  rect(283,184,12,119,'#181a23')
+  rect(680,184,12,119,'#181a23')
+  rect(261,299,445,12,'#242537')
+  for(const x of [322,447,567]) {
+    rect(x,198,99,101,'#202431')
+    glow(x+49,241,102,day?'#ffd28266':'#ffab4c88')
+    for(let i=0;i<3;i++) {
+      rect(x+6+i*30,204,27,x===447?88:63,grad(204,288,day?'#ffd7a4':'#ffe4a2','#be662c'))
+      rect(x+6+i*30,204,6,63,'#9b53204d')
+    }
+    rect(x+2,223,90,4,'#553528')
+  }
+  for(let i=0;i<40;i++) tree(rand()>.5?rand()*300:710+rand()*270,280+rand()*42,130+rand()*305,day?'#244238':'#0b1b28')
+  for(let y=310;y<540;) {
+    const v=(y-310)/230, h=10+v*42, w=66+v*171
+    path([496-w,y,497+w,y,512+w,y+h,480-w,y+h],grad(y,y+h,day?'#aa9e8d':'#6e6c70',day?'#726960':'#343b4c'))
+    y+=h+4
+  }
+  function bush(x,y,r) {
+    for(let i=0;i<240;i++) {
+      const a=rand()*Math.PI, v=Math.sqrt(rand()), dx=r*v*Math.cos(a),dy=r*v*Math.sin(a)*.62
+      c.fillStyle=`hsl(${day?133:173} 32% ${(day?14:7)+dy*.22+rand()*9}%)`
+      c.beginPath();c.ellipse(x+dx,y-dy,4+rand()*8,5,rand()*3,0,Math.PI*2);c.fill()
+    }
+  }
+  for(let i=0;i<22;i++) {
+    bush(rand()*390,305+rand()*65,28+rand()*42)
+    bush(620+rand()*340,305+rand()*65,28+rand()*42)
+  }
+  for(let i=0;i<19;i++) {
+    bush(rand()*238,410+rand()*190,58+rand()*80)
+    bush(736+rand()*245,410+rand()*190,58+rand()*80)
+  }
+  for(const side of [-1,1]) for(let i=0;i<3;i++) {
+    const x=496+side*(107+61*i),y=335+57*i, s=1+.56*i
+    glow(x,y,55*s,'#ffc9727d')
+    rect(x-4*s,y-30*s,8*s,30*s,'#1a2332')
+    rect(x-7*s,y-34*s,14*s,12*s,'#fff5be')
+    rect(x-9*s,y-37*s,18*s,4*s,'#181d26')
+    glow(x,y-28*s,33*s,'#ffc072d1')
+  }
+  if(id==='gate') {
+    const rail=day?'#564843':'#111925'
+    for(let i=0;i<960;i+=24) {
+      const top=168+Math.abs(480-i)*.18
+      rect(i,top,19,420-top,day?'#83604a':'#3c3231')
+      rect(i,top,3,420-top,'#fcb97f45')
+    }
+    for(const y of [250,373]) rect(0,y,960,17,rail)
+    rect(473,167,14,250,rail)
+    rect(458,280,44,15,rail)
+    for(const x of [229,731]) {
+      rect(x-30,180,60,260,rail)
+      rect(x-37,175,74,14,rail)
+      rect(x-20,127,40,48,'#ffda99')
+      path([x-30,127,x,108,x+30,127],rail)
+      glow(x,154,92,'#ffbe69dd')
+      for(let i=0;i<5;i++) bush(x+(x<480?-1:1)*i*65,465,55+i*11)
+    }
+  }
+  for(let i=0;i<42000;i++) rect(rand()*960,rand()*540,1,1,'#deddeb18')
+  return base
+}
+const paused=new Set()
+let feeds=[]
+function stopStreams() {
+  for(const dispose of feeds) dispose()
+  feeds=[]
+}
+function stream(node) {
+  const video=node.querySelector('video'), flag=node.querySelector('.flag'), time=node.querySelector('.time')
+  const source=garden(node.dataset.source), canvas=source.cloneNode(), ctx=canvas.getContext('2d')
+  let media, timer, failed=false
+  const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches
+  function draw() {
+    ctx.drawImage(source,0,0)
+    const now=Date.now()
+    if(!reduce) {
+      ctx.beginPath()
+      ctx.strokeStyle='rgba(211,228,255,.29)'
+      ctx.lineWidth=1.2
+      for(let i=0;i<240;i++) {
+        const x=(i*477.7-now*.031%960+960)%960, y=(i*211.3+now*(.35+.07*(i%5)))%560
+        ctx.moveTo(x,y-15);ctx.lineTo(x-2,y)
+      }
+      ctx.stroke()
+    }
+    time.textContent=(day?'09:12:':'20:42:')+String(new Date(now).getSeconds()).padStart(2,'0')
+  }
+  function stop() {
+    clearInterval(timer)
+    media?.getTracks().forEach(track=>track.stop())
+    video.srcObject=null
+    media=null
+  }
+  function unavailable() {
+    stop()
+    failed=true
+    flag.textContent='Preview unavailable'
+    flag.classList.add('idle')
+    time.textContent=''
+  }
+  const observer=new IntersectionObserver(entries=>{
+    if(failed) return
+    if(!entries.at(-1).isIntersecting) {
+      stop()
+      flag.textContent='Paused'
+      flag.classList.add('idle')
+      time.textContent=''
+      return
+    }
+    if(media) return
+    try {
+      media=canvas.captureStream(reduce?2:12)
+      video.srcObject=media
+      video.onplaying=()=>{if(media) {flag.textContent='Demo stream';flag.classList.remove('idle')}}
+      const thisStream=media
+      video.play().catch(()=>{if(media===thisStream) unavailable()})
+      draw()
+      timer=setInterval(draw,reduce?500:84)
+    } catch {unavailable()}
+  })
+  observer.observe(node)
+  feeds.push(()=>{observer.disconnect();stop()})
+}
+function syncStreams() {
+  stopStreams()
+  if(document.hidden || $('editor').open || $('reply').open) return
+  const root=$('viewer').open?$('viewer'):$('board')
+  for(const video of root.querySelectorAll('video')) stream(video.closest('.camera'))
+}
+document.addEventListener('visibilitychange',syncStreams)
+window.addEventListener('pagehide',stopStreams)
+window.addEventListener('pageshow',syncStreams)
+function cameraTile(t,editing,full=false) {
+  const hidden=paused.has(t.id)
+  const source=hidden?`<div class="off">${icon('camera',50)}</div>`:
+    editing?'<canvas width="960" height="540"></canvas>':'<video autoplay muted playsinline></video>'
+  const control=(action,name,symbol)=>editing?'':`<button class="circle" aria-label="${name}" data-cam="${t.id}" data-cmd="${action}">${icon(symbol)}</button>`
+  return `<div class="camera" data-source="${t.id}">${source}<div class="overlay">
+    <div class="row"><span class="flag idle">${hidden?'Paused':editing?'Sample view':'Connecting'}</span>
+    ${full?control('close','Close camera','close'):control('expand','Expand camera','expand')}</div>
+    <div class="row"><div class="grow"><strong>${nameOf(t)}</strong><span class="time"></span></div>
+      ${control('pause',hidden?'Resume preview':'Pause preview',hidden?'play':'pause')}</div>
+  </div></div>`
+}
+function view(t) {
+  $('viewer').innerHTML=`<div class="widget">${cameraTile(t,false,true)}</div>`
+  if(!$('viewer').open) $('viewer').showModal()
+  syncStreams()
+  $('viewer').querySelector('button').focus()
+}
+$('viewer').onclose=()=>{$('viewer').replaceChildren();showBoard()}
+document.addEventListener('click',e=>{
+  const button=e.target.closest('[data-cam]')
+  if(!button) return
+  const {cam,cmd}=button.dataset, t=(draft??saved).find(t=>t.id===cam && camera(t))
+  if(!t) return
+  if(cmd==='close') return $('viewer').close()
+  if(cmd==='pause') {
+    if(paused.has(cam)) paused.delete(cam)
+    else paused.add(cam)
+  }
+  if(cmd==='expand'||$('viewer').open) view(t)
+  else showBoard()
+})
+
+function measure(t) {
+  const d = catalog[t.id]
+  if (!numeric(d)) return escapeText(d.value)
+  const auto = t.precision === 'auto', n = auto ? d.digits : +t.precision
+  const number = d.value.toLocaleString(undefined,{minimumFractionDigits:auto ? 0 : n,maximumFractionDigits:n})
+  return `${number}<small>${d.unit}</small>`
+}
+function status(d) { return d.on ? 'On' + (d.detail ? ' · '+d.detail : '') : 'Off' }
+function reading(t) {
+  const d = catalog[t.id]
+  return `<div class="row metric">${icon(d.type,48)}<div class="grow">
+    <div class="caption">${nameOf(t)}</div><div class="value ${d.value==='Unavailable'?'word':''}">${measure(t)}</div>
+  </div></div>`
+}
+function device(t,editing) {
+  const active=t.control&&!editing
+  const d = catalog[t.id]
+  const tag = active ? 'button' : 'div'
+  const mode = !t.control ? 'View only' : '<span class="toggle" aria-hidden="true"></span>'
+  return `<${tag} class="tile ${d.type} ${d.on?'on':''}"
+    ${active?`data-action="${t.id}" role="switch" aria-checked="${d.on}"`:''}>
+    <span class="row">${icon(d.icon||d.type,68,d.on)}<span class="note">${mode}</span></span>
+    <span><strong>${nameOf(t)}</strong><span class="status">${status(d)}</span></span></${tag}>`
+}
+function buttonLabel(id,text,symbol) {
+  $(id).setAttribute('aria-label',text)
+  $(id).innerHTML=icon(symbol)+(id==='theme'?'':`<span>${text}</span>`)
+}
+function scene() {
+  document.body.classList.toggle('day',day)
+  $('clock').innerHTML = day?'9:12<small>AM</small>':'8:42<small>PM</small>'
+  buttonLabel('theme',day?'Show night':'Show day',day?'moon':'sun')
+  landscape(day)
+}
+function widget(t,editing) {
+  const d=catalog[t.id],node=document.createElement('div')
+  node.className='widget'
+  node.dataset.widget=t.id
+  const title=t.label.trim() || d.name
+  node.title=title
+  if(editing) {
+    node.tabIndex=0
+    node.setAttribute('role','button')
+    node.setAttribute('aria-label',`Edit ${title}`)
+    node.setAttribute('aria-describedby','tip')
+  }
+  node.innerHTML=camera(t)?cameraTile(t,editing):actuator(d)?device(t,editing):reading(t)
+  const canvas=node.querySelector('canvas')
+  if(canvas) canvas.getContext('2d').drawImage(garden(t.id),0,0)
+  return node
+}
+function renderGrid(root,tiles,editing=false,packed=false) {
+  const boxes=layout(tiles,packed)
+  root.style.setProperty('--cols',cols)
+  root.replaceChildren()
+  const order=t=>boxes[t.id].y*cols+boxes[t.id].x
+  for(const t of tiles.slice().sort((a,b)=>order(a)-order(b))) {
+    const node=widget(t,editing)
+    position(node,boxes[t.id])
+    root.append(node)
+  }
+  if(editing) {
+    for(let y=0;y<bottom(boxes)+1;y++) for(let x=0;x<cols;x++) {
+      const b={x,y,w:1,h:1}
+      if(!fits(boxes,b)) continue
+      const slot=document.createElement('div')
+      slot.className='slot'
+      position(slot,b)
+      root.append(slot)
+    }
+  }
+}
+function setHeader(mode) {
+  $('panorama').className=mode
+  $('moment').setAttribute('aria-expanded',String(mode==='scenic'))
+}
+$('moment').onclick=()=>{
+  const mode=draft?draftHeader:headerMode
+  setHeader($('panorama').classList.contains('scenic')?(mode==='thin'?'thin':'compact'):'scenic')
+}
+function showBoard() {
+  const tiles=draft??saved
+  const kinds=Object.keys(groups).filter(kind=>kind==='all'||tiles.some(t=>catalog[t.id].type===kind))
+  if(!kinds.includes(filter) || kinds.length<3) filter='all'
+  buttonLabel('owner',draft?'Back to editor':'Owner mode',draft?'close':'lock')
+  buttonLabel('ask','Ask Selene','voice')
+  $('ask').hidden=!!draft||!tiles.some(t=>!camera(t))
+  const filters=kinds.length>2 ? `<div class="row filters">${kinds.map(k=>
+    `<button aria-pressed="${k===filter}" data-filter="${k}">${groups[k]}</button>`).join('')}</div>` : ''
+  $('board').innerHTML=tiles.length?
+    `<div class="bar row"><h2 class="grow">${draft?'Layout preview':'Devices'}</h2>${filters}</div><div class="grid" id="tiles"></div>` :
+    '<div class="empty">No devices on this display.<button id="add">Choose devices</button></div>'
+  if ($('add')) $('add').onclick=()=>{$('owner').click();edit('choose')}
+  else renderGrid($('tiles'),tiles.filter(t=>filter==='all'||catalog[t.id].type===filter),false,filter!=='all')
+  syncStreams()
+}
+$('theme').onclick=()=>{day=!day;scene();showBoard()}
+new ResizeObserver(()=>landscape(day)).observe($('sky'))
+setHeader(headerMode)
+scene()
+showBoard()
+let messageTimer
+function notify(text) {
+  clearTimeout(messageTimer)
+  $('notice').textContent=text
+  messageTimer=setTimeout(()=>$('notice').textContent='',2400)
+}
+// Simulate delayed readback. A preview never changes device state.
+function power(id, want) {
+  if (draft) return notify('Preview only. Return to the editor to save.')
+  const t = saved.find(t=>t.id===id && t.control)
+  if (!t || busy || catalog[id].on===want) return
+  busy = true
+  const node = document.querySelector(`[data-action="${id}"] .status`)
+  if (node) node.textContent='Checking…'
+  $('owner').disabled=$('ask').disabled=true
+  notify('Checking sample state…')
+  setTimeout(()=>{
+    catalog[id].on = want
+    $('owner').disabled=$('ask').disabled=busy=false
+    const focused = document.activeElement.dataset.action===id
+    const cell=$('tiles').querySelector(`[data-widget="${id}"]`)
+    if(cell) cell.innerHTML=device(t,false)
+    if(focused) document.querySelector(`[data-action="${id}"]`)?.focus()
+    notify(`${t.label||catalog[id].name} turned ${want?'on':'off'}`)
+  },550)
+}
+$('board').addEventListener('click',e=>{
+  const button=e.target.closest('button')
+  if (!button || busy) return
+  const {filter:kind,action:id}=button.dataset
+  if(kind) {
+    filter=kind
+    showBoard()
+    document.querySelector(`[data-filter="${kind}"]`).focus()
+  }
+  if(id) power(id,!catalog[id].on)
+})
+$('close').innerHTML=icon('close')
+$('close').onclick=()=>$('reply').close()
+$('reply').onclose=()=>{
+  if (!$('reply').open) { $('choices').replaceChildren();syncStreams() }
+}
+$('ask').onclick=()=>{
+  stopStreams()
+  const choices = $('choices')
+  choices.innerHTML='<p>What would you like to check?</p>'+saved.filter(t=>!camera(t)).map(t=>{
+    const d = catalog[t.id]
+    return `<button class="row item" data-id="${t.id}">${icon(d.icon||d.type,32)}
+      <span class="grow">${nameOf(t)}</span>${t.control?'Can control':'View only'}</button>`
+  }).join('')
+  choices.onclick=e=>{
+    const id=e.target.closest('button')?.dataset.id
+    const t=saved.find(tile=>tile.id===id)
+    if (!t) return
+    const d=catalog[id]
+    choices.innerHTML=`<p>${nameOf(t)} · ${actuator(d)?status(d):measure(t)}</p>`+
+      (t.control ? `<button class="primary" id="confirm">Turn ${d.on?'off':'on'} ${nameOf(t)}</button>` :
+        '<div class="note">This display can only report the state.</div>')
+    if(t.control) {
+      const want=!d.on
+      $('confirm').onclick=()=>{$('reply').close(); power(id,want)}
+      $('confirm').focus()
+    } else $('close').focus()
+  }
+  $('reply').showModal()
+  choices.scrollTop=0
+}
+
+function totals() {
+  const n = draft.filter(t=>t.control).length
+  $('total').textContent = `${draft.length} shown · ${n} controllable`
+}
+function picker() {
+  const rooms = [...new Set(items().map(id=>catalog[id].room))].sort()
+  $('content').innerHTML=`<div class="form">
+      <input type="search" id="search" aria-label="Find a device" placeholder="Find a device">
+      <select id="room" aria-label="Filter by room"><option value="">All rooms</option>
+        ${rooms.map(r=>`<option>${r}</option>`).join('')}</select>
+    </div>
+    <div class="row"><div class="grow note">New tiles start as view only. Select cameras individually.</div>
+      <button id="bulk" class="quiet"></button></div><div id="results"></div>`
+  const select = (id,enabled)=>{
+    if (!enabled) draft = draft.filter(t=>t.id!==id)
+    else if (!draft.some(t=>t.id===id)) draft.push(newTile(id))
+    totals()
+  }
+  function results() {
+    const q = $('search').value.trim().toLowerCase()
+    const ids = items().filter(id=>{
+      const d = catalog[id]
+      return (!$('room').value || $('room').value===d.room) &&
+        [d.type,d.name,d.room].join(' ').toLowerCase().includes(q)
+    })
+    const included = id => draft.some(t=>t.id===id)
+    $('results').innerHTML = ids.map(id=>{
+      const d=catalog[id]
+      return `<label class="item row">${icon(d.icon||d.type,34)}
+        <span class="grow"><strong>${d.name}</strong><br><span class="note">${d.room} · ${actuator(d)?status(d):measure(newTile(id))}</span></span>
+        <input data-pick="${id}" type="checkbox" ${included(id)?'checked':''}></label>`
+    }).join('') || '<div class="empty">No matches. Try another room or name.</div>'
+    const bulkIds=ids.filter(id=>catalog[id].type!=='camera')
+    const all=()=>bulkIds.every(included)
+    const bulk=()=>{$('bulk').textContent=all()?'Clear matches':'Select all matches'}
+    $('bulk').hidden=!bulkIds.length
+    bulk()
+    $('bulk').onclick=()=>{
+      checkpoint()
+      const state=!all()
+      bulkIds.forEach(id=>select(id,state))
+      results()
+    }
+    $('results').onchange=e=>{checkpoint();select(e.target.dataset.pick,e.target.checked);bulk()}
+  }
+  $('search').oninput=$('room').onchange=results
+  results()
+}
+function selectedTile() {return draft.find(t=>t.id===selected)}
+function updateSelection(boxes=layout(draft)) {
+  const t=selectedTile()
+  const b=boxes[selected]
+  $('selection').textContent=t?`${t.label.trim()||catalog[t.id].name} · ${b.w} × ${b.h}`:'Choose a tile'
+  $('configure').disabled=!t
+  $('undo').disabled=!historyStack.length
+}
+function selectTile(id) {
+  selected=id
+  $('layout').querySelector('.selected')?.classList.remove('selected')
+  $('layout').querySelectorAll('.grip').forEach(el=>el.remove())
+  const node=$('layout').querySelector(`[data-widget="${id}"]`)
+  if(node) {
+    node.classList.add('selected')
+    for(const corner of ['nw','ne','se','sw']) {
+      const grip=document.createElement('span')
+      grip.className='grip'
+      grip.dataset.corner=corner
+      grip.setAttribute('aria-hidden','true')
+      node.append(grip)
+    }
+  }
+  updateSelection()
+}
+function arrange() {
+  $('content').innerHTML=`<div id="arrangement">
+    <div class="row hint">
+      <strong id="selection" aria-live="polite"></strong>
+      <div class="grow note tip" id="tip">Drag a tile to move it. Pull a corner to resize.</div>
+      <button id="undo">Undo</button><button id="configure">Edit tile</button>
+    </div>
+    <div id="layout" class="grid"></div></div>`
+  $('configure').onclick=configure
+  $('undo').onclick=()=>{
+    if(!historyStack.length) return
+    draft=historyStack.pop()
+    redraw()
+  }
+  redraw()
+}
+function redraw(focus=false) {
+  if(!selectedTile()) selected=draft.find(t=>actuator(catalog[t.id]))?.id??draft[0]?.id
+  renderGrid($('layout'),draft,true)
+  selectTile(selected)
+  if(focus) $('layout').querySelector('.selected')?.focus({preventScroll:true})
+  if(!draft.length) $('layout').innerHTML='<div class="empty" style="grid-column:1/-1">Choose devices to start your layout.</div>'
+  totals()
+}
+function configure() {
+  const t=selectedTile()
+  if(!t) return
+  const d=catalog[t.id], b=layout(draft)[t.id], min=bounds(t)
+  const opts=(id,label,lo,hi,v)=>`<label>${label}<select id="${id}">${Array.from({length:hi-lo+1},(_,i)=>
+    `<option ${lo+i===v?'selected':''}>${lo+i}</option>`).join('')}</select></label>`
+  $('tileEdit').innerHTML=`<div class="row"><div class="grow"><h2>${d.name}</h2><p class="note">${d.room}</p></div>
+    <button id="dismissTile" class="circle" aria-label="Close tile settings">${icon('close')}</button></div>
+    <div class="form">
+      <label class="field">Tile name<input id="rename" type="text" placeholder="${d.name}" value="${escapeText(t.label)}" maxlength="48"></label>
+      ${numeric(d)?`<label>Decimals<select id="digits">${['auto','0','1','2'].map(n=>
+        `<option value="${n}" ${t.precision===n?'selected':''}>${n==='auto'?'Auto':n}</option>`).join('')}</select></label><strong id="example">${measure(t)}</strong>`:''}
+      ${actuator(d)?`<label class="field"><input type="checkbox" id="allow" ${t.control?'checked':''}>Allow control by touch and Selene</label>`:''}
+      ${camera(t)?'<p class="note">Muted sample camera. Selene has no access to the feed.</p>':''}
+    </div>
+    <div class="bounds">
+      ${opts('posX','Column',1,cols-b.w+1,b.x+1)}${opts('posY','Row',1,bottom(layout(draft))+1,b.y+1)}
+      ${opts('spanX','Width',min.w,cols,b.w)}${opts('spanY','Height',min.h,6,b.h)}
+    </div>
+    <div class="form note">Sizes are in grid cells. Nearby tiles move to make room.</div>
+    <div class="foot row"><button id="removeTile" class="quiet">Remove</button><span class="grow"></span><button id="applyTile" class="primary">Apply</button></div>`
+  $('dismissTile').onclick=()=>$('tileEdit').close()
+  if($('digits')) $('digits').onchange=()=>$('example').innerHTML=measure({...t,precision:$('digits').value})
+  $('spanX').onchange=()=>{
+    const x=+$('posX').value
+    $('posX').parentNode.outerHTML=opts('posX','Column',1,cols-(+$('spanX').value)+1,Math.min(x,cols-(+$('spanX').value)+1))
+  }
+  $('applyTile').onclick=()=>{
+    checkpoint()
+    t.label=$('rename').value.trim()
+    if(numeric(d)) t.precision=$('digits').value
+    if(actuator(d)) t.control=$('allow').checked
+    const box=bounded(t,{x:+$('posX').value-1,y:+$('posY').value-1,w:+$('spanX').value,h:+$('spanY').value})
+    writeLayout(place(layout(draft),t.id,box))
+    $('tileEdit').close()
+    redraw(true)
+    $('layout').querySelector('.selected')?.scrollIntoView({block:'nearest'})
+  }
+  $('removeTile').onclick=()=>{
+    checkpoint()
+    writeLayout(layout(draft))
+    draft=draft.filter(tile=>tile!==t)
+    $('tileEdit').close()
+    redraw()
+  }
+  $('tileEdit').showModal()
+}
+const directions={ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowDown:[0,1],ArrowUp:[0,-1]}
+$('content').addEventListener('keydown',e=>{
+  const id=e.target.closest('[data-widget]')?.dataset.widget
+  if(!id || drag) return
+  selectTile(id)
+  if(e.key==='Enter'||e.key===' ') {e.preventDefault();configure();return}
+  if(!Object.hasOwn(directions,e.key)) return
+  e.preventDefault()
+  const [dx,dy]=directions[e.key], boxes=layout(draft), b=boxes[id]
+  const dest=bounded(selectedTile(),e.shiftKey ? {...b,w:b.w+dx,h:b.h+dy} : {...b,x:b.x+dx,y:b.y+dy})
+  checkpoint()
+  writeLayout(place(boxes,id,dest))
+  redraw(true)
+  $('layout').querySelector('.selected').scrollIntoView({block:'nearest'})
+})
+// Pointer capture on the scroll container keeps all four handles live beyond tile edges.
+$('content').addEventListener('pointerdown',e=>{
+  const node=e.target.closest('[data-widget]')
+  if(!node || drag || e.button!==0 || !e.isPrimary) return
+  const corner=e.target.dataset.corner
+  const again=node.classList.contains('selected')
+  e.preventDefault()
+  $('content').setPointerCapture(e.pointerId)
+  selectTile(node.dataset.widget)
+  node.focus({preventScroll:true})
+  const style=getComputedStyle($('layout')), gap=parseFloat(style.columnGap)
+  drag={pointer:e.pointerId,node,corner,again,x:e.clientX,y:e.clientY,scroll:$('content').scrollTop,
+    stepX:($('layout').clientWidth+gap)/cols,stepY:parseFloat(style.gridAutoRows)+gap,
+    before:layout(draft),id:selected}
+})
+function movePointer() {
+  if(!drag) return
+  const {node,corner,id,before,stepX,stepY}=drag
+  const rawX=drag.clientX-drag.x,rawY=drag.clientY-drag.y+$('content').scrollTop-drag.scroll
+  if(!drag.moved && Math.hypot(rawX,rawY)<5) return
+  drag.moved=true
+  const dx=Math.round(rawX/stepX),dy=Math.round(rawY/stepY), origin=before[id],min=bounds(selectedTile())
+  let {x,y,w,h}=origin
+  if(!corner) {x+=dx;y=Math.min(y+dy,bottom(before))}
+  else {
+    if(corner.includes('w')) {const left=clamp(x+dx,0,x+w-min.w);w+=x-left;x=left}
+    else w=clamp(w+dx,min.w,cols-x)
+    if(corner.includes('n')) {const top=clamp(y+dy,Math.max(0,y+h-6),y+h-min.h);h+=y-top;y=top}
+    else h+=dy
+  }
+  const box=bounded(selectedTile(),{x,y,w,h})
+  drag.next=place(before,id,box)
+  for(const el of $('layout').querySelectorAll('.widget')) position(el,drag.next[el.dataset.widget])
+  node.classList.add('dragging')
+  if(!corner) {
+    if(!$('landing')) $('layout').insertAdjacentHTML('afterbegin','<div id="landing"></div>')
+    position($('landing'),box)
+    const tx=clamp(rawX,-origin.x*stepX,(cols-origin.x-w)*stepX)-(box.x-origin.x)*stepX
+    const ty=clamp(rawY,-origin.y*stepY,(bottom(before)-origin.y)*stepY)-(box.y-origin.y)*stepY
+    node.style.transform=`translate(${tx}px,${ty}px)`
+  }
+  updateSelection(drag.next)
+}
+function scrollDrag() {
+  if(!drag) return
+  const pane=$('content'),rect=pane.getBoundingClientRect()
+  const speed=drag.clientY<rect.top+35?-8:drag.clientY>rect.bottom-35?8:0
+  if(!speed) {drag.frame=null;return}
+  pane.scrollTop+=speed
+  movePointer()
+  drag.frame=requestAnimationFrame(scrollDrag)
+}
+$('content').addEventListener('pointermove',e=>{
+  if(drag?.pointer!==e.pointerId) return
+  drag.clientX=e.clientX;drag.clientY=e.clientY
+  movePointer()
+  if(drag.moved && !drag.frame) drag.frame=requestAnimationFrame(scrollDrag)
+})
+function endDrag(commit) {
+  if(!drag) return
+  const current=drag
+  drag=null
+  cancelAnimationFrame(current.frame)
+  if($('content').hasPointerCapture(current.pointer)) $('content').releasePointerCapture(current.pointer)
+  if(current.next) {
+    if(commit) {checkpoint();writeLayout(current.next)}
+    redraw(true)
+  } else if(commit && current.again && !current.corner) configure()
+}
+for(const event of ['pointerup','pointercancel','lostpointercapture']) {
+  $('content').addEventListener(event,e=>{if(drag?.pointer===e.pointerId) endDrag(event==='pointerup')})
+}
+function edit(target) {
+  endDrag(false)
+  tab=target
+  $('editor').classList.toggle('arranging',tab==='arrange')
+  for (const name of ['choose','arrange']) {
+    $(name).classList.toggle('current',tab===name)
+    $(name).setAttribute('aria-pressed',String(name===tab))
+  }
+  if(tab==='choose') picker()
+  else arrange()
+  totals()
+  $('content').scrollTop=0
+}
+$('owner').onclick=()=>{
+  $('notice').textContent=''
+  stopStreams()
+  if (!draft) {
+    draft=structuredClone(saved)
+    selected=null
+    draftHeader=headerMode
+    historyStack=[]
+    writeLayout(layout(draft))
+    edit(draft.length?'arrange':'choose')
+  }
+  $('headerMode').value=draftHeader
+  $('editor').showModal()
+}
+$('headerMode').onchange=()=>{draftHeader=$('headerMode').value}
+$('start').onclick=()=>{checkpoint();draft=[];edit('choose')}
+$('reset').onclick=()=>{checkpoint();draft=structuredClone(sample);selected=null;edit('arrange')}
+$('choose').onclick=()=>edit('choose')
+$('arrange').onclick=()=>edit('arrange')
+$('preview').onclick=()=>{
+  endDrag(false)
+  filter='all'
+  $('editor').close()
+  setHeader(draftHeader)
+  showBoard()
+  window.scrollTo(0,0)
+}
+function finish() {
+  endDrag(false)
+  draft=null
+  historyStack=[]
+  $('editor').close()
+  $('content').replaceChildren()
+  filter='all'
+  setHeader(headerMode)
+  showBoard()
+  window.scrollTo(0,0)
+}
+$('editor').oncancel=e=>{
+  if(drag) {e.preventDefault();endDrag(false)}
+  else finish()
+}
+$('cancel').onclick=finish
+$('save').onclick=()=>{
+  endDrag(false)
+  writeLayout(layout(draft))
+  saved=draft
+  headerMode=draftHeader
+  finish()
+  try {
+    localStorage.setItem(key,JSON.stringify({tiles:saved,header:headerMode}))
+    notify('Sample layout saved in this browser')
+  } catch {notify('Sample layout saved for this session')}
+}
+window.addEventListener('resize',()=>{
+  if(drag) endDrag(false)
+  if(cols===columns()) return
+  cols=columns()
+  if(draft && tab==='arrange') {
+    redraw()
+    if($('tileEdit').open) {
+      const label=$('rename').value,precision=$('digits')?.value,control=$('allow')?.checked
+      configure()
+      $('rename').value=label
+      if($('digits')) { $('digits').value=precision; $('digits').onchange() }
+      if($('allow')) $('allow').checked=control
+    }
+  }
+  if(!$('editor').open) showBoard()
+})
+</script>
+</html>

@@ -1,0 +1,560 @@
+package ai.havencore.companion
+
+import ai.havencore.companion.net.TodayApi
+import ai.havencore.companion.pairing.*
+import android.view.WindowManager
+import android.app.KeyguardManager
+import android.graphics.*
+import java.io.ByteArrayOutputStream
+import org.robolectric.Shadows.shadowOf
+import androidx.lifecycle.Lifecycle
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider.getApplicationContext
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import javax.crypto.KeyGenerator
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.*
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.*
+import okhttp3.tls.HandshakeCertificates
+import okhttp3.tls.HeldCertificate
+import org.junit.*
+import org.junit.Assert.*
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.util.ReflectionHelpers
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "en-rUS-w390dp-h840dp-mdpi")
+class VisitorsTest {
+    @get:Rule val snapshots = ComposeSnapshotRule()
+    @get:Rule val ui = createEmptyComposeRule()
+    @get:Rule val folder = TemporaryFolder()
+    private val app get() = getApplicationContext<HavenCoreApp>()
+    private val settings get() = app.container.settings
+    private val server = MockWebServer()
+    private val url get() = server.url("/").toString().trimEnd('/')
+    private val id = "c482f11a-605b-4e11-b5d0-06fc90728569"
+    private val other = "ca48ea19-4835-4488-874d-b8de45d5ee86"
+    private val event = "6ba9a08c-e754-4468-aa8e-0ec9fa67af18"
+    private val image = "9f7ae057-c82b-4186-9b8c-28ddcc944c34"
+    private val root = "/api/companion/pairing"
+    private val cameras = "$root/cameras"
+    private val current = "$cameras/camera.entry/snapshot"
+    private val people = "$root/people"
+    private val events = "$root/detections"
+    private val snapshot = "$events/$event/snapshot"
+    private val review = "$events/$event/review"
+    private val requests = ConcurrentLinkedQueue<RecordedRequest>()
+    private val privateRequests get() = requests.filter { req ->
+        listOf(cameras, events, people).any { req.path!!.startsWith(it) }
+    }
+    private val writes get() = privateRequests.filter { it.method == "POST" }
+    private val gate = CountDownLatch(1)
+    private val now = "2026-12-20T15:20:00Z"
+    private val person = """{"id":"$id","name":"Taylor","access_level":"resident","image_count":1,
+        "last_seen":"$now","created_at":"$now"}"""
+    private val unknown = """{"id":"$event","camera":"camera.entry","review_state":"auto","captured_at":"$now",
+        "quality_score":0.84,"age":30}"""
+    private val known = """{"id":"$other","camera":"camera.hall","review_state":"confirmed","captured_at":"$now",
+        "person_id":"$id","person_name":"Taylor","confidence":0.94}"""
+    private val profile = person.dropLast(1) + ""","notes":"Synthetic profile","images":[{"id":"$image",
+        "is_primary":true,"source":"upload","quality_score":0.96,"created_at":"$now"}]}"""
+    private val entry = "Front entry"
+    private val cameraPage = """{"cameras":[{"entity":"camera.entry","name":"$entry","available":true,
+        "sensor":"binary_sensor.entry_person","zone":"Porch"},{"entity":"camera.garden","name":"Garden path",
+        "zone":"Back garden","available":true},{"entity":"camera.garage","name":"Garage","available":false}]}"""
+    @Volatile private var status = 0
+    @Volatile private var imageStatus = 0
+    @Volatile private var outcome = 0
+    @Volatile private var wrongId = false
+    @Volatile private var readOnly = false
+    @Volatile private var reviewed = false
+    @Volatile private var holdImage = false
+    @Volatile private var holdReview = false
+    @Volatile private var corrupt = false
+
+    private fun RecordedRequest.json() = Json.parseToJsonElement(body.clone().readUtf8()).jsonObject
+    private fun response(request: RecordedRequest): String {
+        val path = request.path!!
+        return when {
+            path == cameras -> cameraPage
+            path == people -> """{"people":[$person,{"id":"$other","name":"River","access_level":"guest",
+                "image_count":0,"created_at":"$now"}]}"""
+            path == "$people/$id" -> profile
+            path == "$people/$other" -> """{"id":"$other","name":"River","access_level":"guest",
+                "image_count":0,"created_at":"$now"}"""
+            path == review -> {
+                reviewed = true
+                val body = request.json()
+                if (body["action"]!!.jsonPrimitive.content == "reject") {
+                    """{"id":"$event","review_state":"rejected","embedding_contributed":false}"""
+                } else {
+                    val name = body["name"]?.jsonPrimitive?.content
+                    """{"id":"$event","person_id":"${if (wrongId) other else id}","person_name":"${name ?: "Taylor"}",
+                        "review_state":"confirmed","embedding_contributed":${name != null}}"""
+                }
+            }
+            path.startsWith("$events?") -> {
+                val rows = listOfNotNull(
+                    unknown.takeUnless { reviewed || "state=" in path && "state=auto" !in path },
+                    known.takeUnless { "unknowns=true" in path || "state=" in path && "state=confirmed" !in path },
+                )
+                """{"events":[${rows.joinToString()}],"can_review":${!readOnly},"cameras":["camera.entry","camera.hall"]}"""
+            }
+            else -> error("Unexpected request")
+        }
+    }
+
+    @Before fun setup() {
+        val jpeg = syntheticDoorway()
+        val cert = HeldCertificate.Builder().addSubjectAlternativeName("localhost").build()
+        val host = HandshakeCertificates.Builder().heldCertificate(cert).build()
+        val trust = HandshakeCertificates.Builder().addTrustedCertificate(cert.certificate).build()
+        val client = OkHttpClient.Builder().sslSocketFactory(trust.sslSocketFactory(), trust.trustManager)
+        val key = KeyGenerator.getInstance("AES").generateKey()
+        server.useHttps(host.sslSocketFactory(), false)
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                requests.add(request)
+                val path = request.path!!
+                if (listOf(cameras, people, events).none { path.startsWith(it) }) return MockResponse().setResponseCode(404)
+                if (request.getHeader("Authorization") != "Bearer synthetic") return MockResponse().setResponseCode(401)
+                val photo = path.endsWith("/snapshot") || "/images/" in path
+                if (photo && holdImage || path == review && holdReview) gate.await(15, TimeUnit.SECONDS)
+                val failure = when {
+                    status != 0 -> status
+                    photo -> imageStatus
+                    path == review -> outcome
+                    else -> 0
+                }
+                if (failure != 0) return MockResponse().setResponseCode(failure).setBody("private error")
+                    .addHeader("Retry-After", "0").addHeader("Location", "$url/leak")
+                if (photo) return MockResponse().setHeader("Content-Type", "image/jpeg")
+                    .setBody(okio.Buffer().write(if (corrupt) byteArrayOf(0, 1) else jpeg))
+                return MockResponse().setBody(response(request))
+            }
+        }
+        server.start()
+        val store = PairingStore(folder.root) { key }
+        store.save(Pairing(url, id, "Phone", "synthetic"))
+        ReflectionHelpers.setField(app.container, "todayApi", TodayApi(client.build()))
+        ReflectionHelpers.setField(app.container, "pairing", PairingController(store, PairingApi(client)))
+        runBlocking {
+            settings.update(url, "Phone")
+            settings.setDefaultAssistantPromptSeen(true)
+            settings.setWallDisplayEnabled(false)
+            settings.setDynamicColor(false)
+        }
+    }
+
+    @After fun close() {
+        gate.countDown()
+        server.shutdown()
+        assertTrue(requests.none {
+            it.path == "/leak" || it.path!!.startsWith("/api/face") || it.path!!.startsWith("/api/cameras")
+        })
+        assertTrue(requests.none { !it.path!!.startsWith("$root/") && it.getHeader("Authorization") != null })
+        assertTrue(privateRequests.all { it.getHeader("Cache-Control") == "no-store" })
+    }
+
+    private fun tap(text: String) {
+        ui.waitForIdle()
+        ui.onAllNodesWithText(text).onLast().performClick()
+        ui.waitForIdle()
+    }
+    private fun icon(text: String) = ui.onAllNodesWithContentDescription(text).onLast().performClick()
+    private fun await(text: String) {
+        try {
+            ui.awaitContent(text)
+        } catch (timeout: ComposeTimeoutException) {
+            val roots = ui.onAllNodes(isRoot())
+            val trees = roots.fetchSemanticsNodes().indices.joinToString { roots[it].printToString() }
+            throw AssertionError("Waiting for $text. Requests ${privateRequests.map { it.path }}. $trees", timeout)
+        }
+    }
+    private fun photo() = ui.waitUntil(8000) {
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        Snapshot.sendApplyNotifications()
+        ui.onAllNodesWithContentDescription("Enlarge photo").fetchSemanticsNodes().isNotEmpty()
+    }
+    private fun ActivityScenario<MainActivity>.render(name: String) {
+        ui.waitForIdle()
+        onActivity { renderScreen(name, it, "hc16") }
+        Snapshot.sendApplyNotifications()
+    }
+    private fun sheet(name: String, title: String) {
+        val root = ui.onAllNodesWithText(title).onLast().fetchSemanticsNode().root as androidx.compose.ui.platform.ViewRootForTest
+        ui.runOnIdle { renderView(name, root.view, "hc16") }
+    }
+    private fun open(name: String, block: ActivityScenario<MainActivity>.() -> Unit) {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            await("More")
+            assertTrue(privateRequests.isEmpty())
+            ui.onNode(hasText("More") and isSelectable()).performClick()
+            ui.onNode(hasSetTextAction()).performTextReplacement(name)
+            if (name == "Cameras") scenario.render("shortcut")
+            tap(name)
+            scenario.block()
+        }
+    }
+    private fun identify() {
+        await("Unknown person")
+        tap("Unknown person")
+        await("Identify person")
+        tap("Identify person")
+        await("New profile")
+        tap("Taylor")
+        await("Confirm identity")
+    }
+
+    @Test fun onDemandCurrentFrameAndNoFallback() = open("Cameras") {
+        await(entry)
+        assertEquals(listOf(cameras), privateRequests.map { it.path })
+        render("light")
+        onActivity { assertTrue(it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0) }
+        ui.onNodeWithText("Garage").assertIsNotEnabled()
+        tap(entry)
+        await("Request new snapshot")
+        sheet("snapshot", entry)
+        icon("Enlarge photo")
+        icon("Fit photo")
+        imageStatus = 307
+        tap("Request new snapshot")
+        await(app.getString(R.string.vis_offline))
+        ui.onNodeWithContentDescription("Camera snapshot").assertDoesNotExist()
+        assertEquals(2, privateRequests.count { it.path == current })
+        assertTrue(privateRequests.none { it.path!!.startsWith(events) })
+        icon("Close")
+        icon("Back")
+        await("Find a destination")
+        onActivity { assertEquals(0, it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) }
+    }
+
+    @Test @Config(qualifiers = "+night")
+    fun unknownReviewRequiresExplicitConfirmation() = open("Unknown people") {
+        await("Unknown person")
+        render("dark")
+        identify()
+        sheet("confirm", "Confirm identity")
+        tap("Cancel")
+        assertTrue(writes.isEmpty())
+        await("Identify person")
+        sheet("event", "Identify person")
+        tap("Identify person")
+        await("Taylor")
+        tap("Taylor")
+        holdReview = true
+        tap("Confirm identity")
+        await(app.getString(R.string.vis_saving))
+        gate.countDown()
+        await(app.getString(R.string.vis_labeled))
+        await("No unknown people to review")
+        val body = writes.single().json()
+        assertEquals(id, body["person_id"]!!.jsonPrimitive.content)
+        assertNull(body["name"])
+    }
+
+    @Test fun newIdentitySendsOnlyName() = open("Unknown people") {
+        await("Unknown person")
+        tap("Unknown person")
+        await("Identify person")
+        tap("Identify person")
+        await("New profile")
+        tap("New profile")
+        ui.onNode(hasSetTextAction()).performTextReplacement("  ")
+        ui.onNodeWithText("Review identity").assertIsNotEnabled()
+        ui.onNode(hasSetTextAction()).performTextReplacement("taylor")
+        await(app.getString(R.string.vis_same_name))
+        ui.onNodeWithText("Review identity").assertIsNotEnabled()
+        ui.onNode(hasSetTextAction()).performTextReplacement("  Morgan  ")
+        tap("Review identity")
+        await("Create a profile for Morgan?")
+        assertTrue(writes.isEmpty())
+        tap("Confirm identity")
+        await(app.getString(R.string.vis_enrolled))
+        val body = writes.single().json()
+        assertNull(body["person_id"])
+        assertEquals("Morgan", body["name"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun noReplayAfterUncertainResult() = open("Unknown people") {
+        identify()
+        outcome = 503
+        tap("Confirm identity")
+        await(app.getString(R.string.vis_uncertain))
+        tap("Refresh")
+        await("Unknown person")
+        assertEquals(1, writes.size)
+    }
+
+
+    @Test fun mismatchedReceiptIsNotSuccess() = open("Unknown people") {
+        identify()
+        wrongId = true
+        tap("Confirm identity")
+        await(app.getString(R.string.vis_uncertain))
+        ui.onNodeWithText(app.getString(R.string.vis_labeled)).assertDoesNotExist()
+        assertEquals(1, writes.size)
+    }
+
+    @Test fun filterAndOpenLinkedProfile() = open("Detections") {
+        await("Filter events")
+        await("All cameras · Any status · Up to 50")
+        render("timeline")
+        tap("Filter events")
+        tap("camera.hall")
+        tap("Confirmed")
+        tap("20")
+        tap("Apply filters")
+        await("camera.hall · Confirmed · Up to 20")
+        assertTrue(privateRequests.any { it.path == "$events?camera=camera.hall&state=confirmed&limit=20" })
+        tap("Taylor")
+        await("Confirmed")
+        tap("Taylor")
+        await("Synthetic profile")
+        photo()
+        sheet("profile", "Synthetic profile")
+        icon("Close")
+        await("camera.hall · Confirmed · Up to 20")
+        tap("Profiles")
+        await("Find a person")
+        render("people")
+        onActivity { assertTrue(it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0) }
+        tap("River")
+        await("No detection history")
+        ui.onNodeWithContentDescription("Reference photo").assertDoesNotExist()
+    }
+
+    @Test fun filterAllStatesAndLimits() = open("Detections") {
+        await("Filter events")
+        for ((choice, wire, limit) in listOf(
+            Triple("Automatic", "auto", 100), Triple("Ignored", "rejected", 200),
+            Triple("Awaiting review", "pending", 50), Triple("Confirmed", "confirmed", 20),
+        )) {
+            tap("Filter events")
+            tap(choice)
+            tap(limit.toString())
+            tap("Apply filters")
+            await("All cameras · $choice · Up to $limit")
+            assertEquals("$events?state=$wire&limit=$limit", privateRequests.last().path)
+            if (wire in listOf("rejected", "pending")) await("No detections in this view")
+        }
+    }
+
+    @Test fun separateSnapshotsNeverReuseTheLastFrame() = open("Detections") {
+        await("Unknown person")
+        repeat(3) {
+            imageStatus = 0
+            tap("Unknown person")
+            await("Identify person")
+            icon("Close")
+            imageStatus = 410
+            tap("Taylor")
+            await(app.getString(R.string.vis_missing))
+            ui.onNodeWithContentDescription("Saved detection photo").assertDoesNotExist()
+            icon("Close")
+        }
+        assertEquals(3, privateRequests.count { it.path == snapshot })
+        assertEquals(3, privateRequests.count { it.path == "$events/$other/snapshot" })
+    }
+
+    @Test fun readOnlyAndMissingPhoto() {
+        readOnly = true
+        imageStatus = 410
+        open("Unknown people") {
+            await("View only")
+            tap("Unknown person")
+            await(app.getString(R.string.vis_missing))
+            ui.onNodeWithText("Identify person").assertDoesNotExist()
+            ui.onNodeWithText("Ignore event").assertDoesNotExist()
+            imageStatus = 0
+            tap("Retry")
+            photo()
+            ui.onNodeWithText("Identify person").assertDoesNotExist()
+            assertTrue(writes.isEmpty())
+        }
+    }
+
+    @Test fun deniesAndRecoversWithoutCachedPhoto() = open("Cameras") {
+        await(entry)
+        corrupt = true
+        tap(entry)
+        await(app.getString(R.string.vis_offline))
+        corrupt = false
+        imageStatus = 403
+        tap("Retry")
+        await(app.getString(R.string.vis_camera_denied))
+        render("denied")
+        ui.onNodeWithText(entry).assertDoesNotExist()
+        imageStatus = 0
+        tap("Refresh")
+        await(entry)
+        tap(entry)
+        photo()
+    }
+
+    @Test fun backgroundClearsReviewBeforeRecheckingAccess() = open("Unknown people") {
+        identify()
+        moveToState(Lifecycle.State.CREATED)
+        status = 403
+        moveToState(Lifecycle.State.RESUMED)
+        await(app.getString(R.string.vis_people_denied))
+        ui.onNodeWithText("Confirm identity").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Saved detection photo").assertDoesNotExist()
+        assertTrue(writes.isEmpty())
+    }
+
+    @Test fun wallSwitchWhileImageInFlight() = open("Cameras") {
+        await(entry)
+        holdImage = true
+        tap(entry)
+        await(app.getString(R.string.vis_loading))
+        ui.waitUntil(5000) { privateRequests.any { it.path == current } }
+        runBlocking { settings.setWallDisplayEnabled(true) }
+        await("Conversations")
+        gate.countDown()
+        ui.waitForIdle()
+        ui.onNodeWithText(entry).assertDoesNotExist()
+        ui.onNodeWithContentDescription("Camera snapshot").assertDoesNotExist()
+        assertEquals(2, privateRequests.size)
+    }
+
+    @Test fun privateViewExpiresWithPhotoOpen() = open("Cameras") {
+        await(entry)
+        tap(entry)
+        await("Request new snapshot")
+        ui.mainClock.advanceTimeBy(121_000)
+        await(app.getString(R.string.vis_expired))
+        ui.onNodeWithContentDescription("Camera snapshot").assertDoesNotExist()
+        assertEquals(1, privateRequests.count { it.path == current })
+    }
+
+    @Test @Config(qualifiers = "+night")
+    fun cameraNightAndStaleReview() = open("Cameras") {
+        await(entry)
+        render("night")
+        tap("Review")
+        identify()
+        outcome = 409
+        tap("Confirm identity")
+        await(app.getString(R.string.vis_changed))
+        assertEquals(1, writes.size)
+        ui.onNodeWithText("Confirm identity").assertDoesNotExist()
+    }
+
+    @Test fun rotationDuringReviewNeverRestoresWrite() = open("Unknown people") {
+        identify()
+        holdReview = true
+        tap("Confirm identity")
+        ui.waitUntil(5000) { writes.size == 1 }
+        recreate()
+        gate.countDown()
+        await("Awaiting review")
+        ui.onNodeWithText("Confirm identity").assertDoesNotExist()
+        assertEquals(1, writes.size)
+    }
+
+    @Test fun pairedWallNeverLoadsImagesOrHistory() {
+        runBlocking { settings.setWallDisplayEnabled(true) }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            await("Conversations")
+            ui.onNodeWithText("Cameras").assertDoesNotExist()
+            assertTrue(privateRequests.isEmpty())
+        }
+    }
+
+    @Test fun lockedPhoneCannotLoadHistory() {
+        val lock = shadowOf(app.getSystemService(KeyguardManager::class.java))
+        lock.setIsDeviceLocked(true)
+        try {
+            open("Detections") {
+                ui.waitForIdle()
+                assertTrue(privateRequests.isEmpty())
+            }
+        } finally {
+            lock.setIsDeviceLocked(false)
+        }
+    }
+
+    @Test fun differentOriginCannotUsePairing() {
+        runBlocking { settings.update("http://localhost:1", "Other") }
+        open("Cameras") {
+            await(app.getString(R.string.vis_pair))
+            assertTrue(privateRequests.isEmpty())
+        }
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w320dp-h680dp-night-mdpi", fontScale = 1.3f)
+    fun largeTextIgnoreWithReview() = open("Unknown people") {
+        await("Unknown person")
+        render("narrow")
+        tap("Unknown person")
+        await("Ignore event")
+        ui.onNodeWithText("Ignore event").performScrollTo().assertIsDisplayed()
+        tap("Ignore event")
+        await("Ignore this event?")
+        sheet("ignore", "Ignore this event?")
+        tap("Ignore event")
+        await(app.getString(R.string.vis_ignored))
+        assertEquals("""{"action":"reject"}""", writes.single().json().toString())
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w480dp-h900dp-mdpi")
+    fun dynamicRefreshAndRotate() {
+        runBlocking { settings.setDynamicColor(true) }
+        open("Cameras") {
+            await(entry)
+            render("dynamic")
+            tap(entry)
+            photo()
+            recreate()
+            await(entry)
+            ui.onNodeWithContentDescription("Camera snapshot").assertDoesNotExist()
+            assertEquals(1, privateRequests.count { it.path == current })
+        }
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w800dp-h1024dp-mdpi")
+    fun personalTabletFilters() = open("Detections") {
+        await("Filter events")
+        render("tablet")
+        tap("Filter events")
+        sheet("filters", "Apply filters")
+    }
+}
+
+// Small synthetic doorway and visitor. No camera, gallery or external data.
+internal fun syntheticDoorway(): ByteArray {
+    val picture = Bitmap.createBitmap(720, 432, Bitmap.Config.ARGB_8888)
+    val c = Canvas(picture)
+    val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    fun rect(x: Int, y: Int, w: Int, h: Int, color: String) {
+        p.color = Color.parseColor(color)
+        c.drawRect(x.toFloat(), y.toFloat(), (x + w).toFloat(), (y + h).toFloat(), p)
+    }
+    c.drawColor(Color.parseColor("#C9DCE4"))
+    rect(0, 200, 720, 232, "#679985")
+    rect(230, 200, 260, 232, "#B6A99B")
+    for (x in listOf(70, 145, 560, 655)) {
+        p.color = Color.parseColor("#275451")
+        c.drawCircle(x.toFloat(), 160f, 80f, p)
+    }
+    rect(0, 295, 720, 137, "#968275")
+    rect(0, 0, 60, 432, "#304453")
+    rect(660, 0, 60, 432, "#304453")
+    p.color = Color.parseColor("#E4A454")
+    c.drawRoundRect(242f, 237f, 478f, 510f, 94f, 94f, p)
+    p.color = Color.parseColor("#3A4D63")
+    c.drawCircle(360f, 154f, 87f, p)
+    return ByteArrayOutputStream().also { picture.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
+}

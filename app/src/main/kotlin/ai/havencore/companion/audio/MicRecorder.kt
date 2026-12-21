@@ -91,7 +91,9 @@ class MicRecorder(private val ctx: Context) {
 
             // The no-arg MediaRecorder constructor is deprecated on API 31+;
             // the Context-taking overload is required.
-            val rec = MediaRecorder(ctx).apply {
+            val rec = MediaRecorder(ctx)
+            recorder = rec
+            rec.apply {
                 setAudioSource(MediaRecorder.AudioSource.VOICE_COMMUNICATION)
                 setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
                 setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
@@ -102,7 +104,6 @@ class MicRecorder(private val ctx: Context) {
                 prepare()
                 start()
             }
-            recorder = rec
             startedAt = System.currentTimeMillis()
             startAmplitudePoll(rec)
             _state.value = State.Recording
@@ -111,6 +112,7 @@ class MicRecorder(private val ctx: Context) {
         }.onFailure { t ->
             Log.w(TAG, "start failed", t)
             stopAmplitudePoll()
+            runCatching { recorder?.release() }
             cleanup(deleteFile = true)
             _state.value = State.Error(t)
         }
@@ -138,6 +140,7 @@ class MicRecorder(private val ctx: Context) {
             file
         }.onFailure { t ->
             Log.w(TAG, "stop failed", t)
+            runCatching { rec.release() }
             cleanup(deleteFile = true)
             _state.value = State.Error(t)
         }

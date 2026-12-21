@@ -3,17 +3,50 @@
 Android companion to [HavenCore](https://github.com/ThatMattCat/havencore) —
 the self-hosted AI smart-home assistant.
 
-The app delivers:
+Choose **Companion** for a personal phone or [**Kiosk**](#shared-room-display)
+for a shared tablet. Use the same APK. Kiosk has its own pairing and
+keeps personal History closed. For server setup, see the
+[owner guide](../havencore/docs/companion-pairing.md) in the sibling
+HavenCore checkout.
 
+## Features
+
+- **Home** on phones, with Today, recent chats, memory suggestions,
+  routines, Home Assistant counts, [service health, searchable tools and metrics](#system-health-tools-and-metrics).
+- **[Routines](#routines)** for schedules, private reminders, activity and
+  one-time decisions with separate owner grants.
+- **[Memory](#memory)** for searching layers, inspecting sources and
+  reviewing changes on an authorized phone.
+- **[Cameras and people](#cameras-and-people)** for current snapshots,
+  detection history, profiles and review of unknown visitors.
+- **Devices** for rooms, favorites and owner-authorized light, fan and
+  switch controls on a paired phone.
+- **Create** for transcription, speech and image generation, and
+  questions about photos or short videos. [Play a clip in a room](#play-a-clip-in-a-room)
+  with a separate speaker grant or [send to Android receivers](#share-a-household-announcement-or-clip).
+- **Share to HavenCore** for selected text, links or one still image.
+  Review the result before sending it to chat.
 - **Text chat** over `/ws/chat` with a conversation list and resume.
 - **Push-to-talk voice** in chat over `/api/stt/transcribe` and
-  `/api/tts/speak`.
+  `/api/tts/speak/stream`.
 - **The Android default-assistant slot** via `VoiceInteractionService`:
   long-press home / power, lockscreen, or any `Intent.ACTION_ASSIST`
   invocation opens a bottom-sheet overlay that runs one round trip
   (mic → STT → `/ws/chat` → TTS) and dismisses ~1.5 s after the reply
   audio ends. The overlay auto-endpoints on silence, with a Stop
   button as a manual override.
+- **[Shared room display](#shared-room-display)** for a tablet. Arrange
+  approved readings, lights, fans, switches, thermostats and media
+  under a separate pairing and owner PIN. Set day and night brightness
+  and choose how the room wakes from a dim clock. Optionally
+  [ask Selene](#ask-selene-in-kiosk) about devices on this tablet,
+  [show household alerts](#household-alerts-in-kiosk) or enable
+  [live camera tiles](#live-camera-tiles).
+- **Legacy personal wall-display mode** (off by default) — a
+  foreground microphone service that runs an on-device "hey selene"
+  wake-word detector (openWakeWord + Silero VAD endpointing). On
+  detection it captures the user's request, opens chat in a fullscreen
+  window, transcribes, and sends. Use only on a personal device.
 - **Inbound push notifications** via [UnifiedPush](https://unifiedpush.org/)
   with a self-hosted ntfy distributor. Push payloads carry an optional
   `session_id`; tapping a notification deep-links to that thread in
@@ -23,15 +56,15 @@ The app delivers:
   the app fires the matching native flow — scheduling an alarm, taking
   a photo, etc. See [Device actions](#device-actions) below.
 
-Voice turns from any entry point (typed, push-to-talk, assist overlay)
-land in the same History row, since they all share the same
-`session_id`.
+In Companion, typed messages, push-to-talk and the assistant overlay
+can share a History row through the same `session_id`. Kiosk voice
+handles room requests separately, with captions and an optional moon.
 
 ## Stack
 
 - Kotlin 2.0.21 + Jetpack Compose (Material 3)
 - OkHttp 4.12 + kotlinx-serialization-json 1.7
-- Navigation Compose 2.8 — three routes (Settings / History / Chat)
+- Navigation Compose 2.8 — Home, Settings, History and Chat
 - Jetpack DataStore (Preferences) for persisted settings
 - UnifiedPush connector 3.0.x
 - minSdk 31 (Android 12) — `AudioManager.setCommunicationDevice()` is
@@ -48,13 +81,17 @@ and `ANDROID_HOME` set. Output APK lands at
 
 ## Day-to-day dev loop — Wireless ADB from a Linux build host
 
-The primary workflow: build on a Linux server, push to the phone over
-Wireless ADB on the LAN. `scripts/adb-env.sh` handles environment setup
-and phone discovery; source it once per shell.
+The primary workflow: build on a Linux server, push to the phone (or
+the docked wall-display tablet) over Wireless ADB on the LAN.
+`scripts/adb-env.sh` handles environment setup and device discovery;
+source it once per shell.
 
 ### One-time pairing (Android 11+)
 
-1. Phone → Settings → Developer options → **Wireless debugging** → On
+Wireless debugging only authorizes ADB. Use [phone pairing](#optional-phone-pairing)
+or [shared display setup](#shared-room-display) for HavenCore access.
+
+1. Device → Settings → Developer options → **Wireless debugging** → On
 2. Tap **Pair device with pairing code** (the modal — _not_ the main
    screen's IP & Port; those are different). Note the pair `host:port`
    and 6-digit code.
@@ -63,22 +100,29 @@ and phone discovery; source it once per shell.
    adb pair <pair-host:port>   # then enter the 6-digit code
    ```
 
-Pairing persists across phone reboots; you only repeat it if the phone
-is wiped or the server's adb keys change.
+Pairing persists across reboots; you only repeat it if the device is
+wiped or the server's adb keys change. Repeat for each device you want
+to target (the phone, the wall-display tablet, etc).
 
 ### Each shell session
 
 ```bash
 source scripts/adb-env.sh                                     # PATHs + mDNS-discover + adb connect
-./gradlew installDebug                                        # build + push to phone
+./gradlew installDebug                                        # build + push
 adb shell am start -n ai.havencore.companion/.MainActivity    # launch
-adb logcat | grep -i 'havencore\|ChatWs\|ChatVM\|MicRec\|TtsPlay\|Voice:VIS\|Voice:Sess\|Push:Recv\|Push:Reg\|Push:Api\|DeviceAction\|CaptureActivity'   # tail logs
+adb logcat | grep -i 'havencore\|ChatWs\|ChatVM\|MicRec\|TtsPlay\|Voice:VIS\|Voice:Sess\|Push:Recv\|Push:Reg\|Push:Api\|DeviceAction\|CaptureActivity\|WakeWord'   # tail logs
 ```
 
-The phone's _connect_ port (separate from the pair port) rotates every
-time Wireless debugging is toggled or the phone reboots. The helper
-script auto-discovers it via mDNS — no need to hardcode. If mDNS is
-blocked on your network, override:
+The _connect_ port (separate from the pair port) rotates every time
+Wireless debugging is toggled or the device reboots. The helper script
+auto-discovers it via mDNS — no need to hardcode.
+
+If more than one device is paired, the script lists them by product
+model and asks you to pick one in interactive shells, then disconnects
+the unselected transports so `installDebug` doesn't bail with "more
+than one device/emulator". Non-interactive shells fall back to the
+first mDNS match; pin the target explicitly with `PHONE_HOST` if that
+matters. The same override unblocks mDNS-blocked networks:
 
 ```bash
 PHONE_HOST=10.0.0.115:39961 source scripts/adb-env.sh
@@ -96,35 +140,332 @@ Adjust paths in `scripts/adb-env.sh` if your install lives elsewhere.
 
 ## In-app
 
-On first launch with no saved server URL, the app opens to **Settings**.
-Once a URL is saved, subsequent launches open to the **History** list.
+On first launch, enter your server URL and device name in **Connect to
+HavenCore**. Choose **Save**, then **Test connection** to check the saved
+address. Choose **Open HavenCore** to continue. Pairing is optional.
+Configured phones open to **Home**. Kiosk opens the assigned room.
+Legacy personal wall displays and wake windows keep **History**.
 
-1. **Settings** — Server URL (e.g. `http://havencore.local`,
-   `http://10.0.0.20`, or whatever the nginx gateway publishes) and an
-   editable device name (defaults to `Build.MODEL`). Tap **Test connection**
-   to ping `/api/conversations`. Settings also exposes the assist
-   silence-timeout, push toggle, theme mode, dynamic-color toggle, and
-   the per-tool camera toggles.
-2. **History** — list of prior conversations sorted newest-first.
-   Pull-to-refresh, refresh icon, and a top-bar gear that opens
-   Settings.
-   - Tap a row to **resume** that session — the agent re-binds the same
-     `session_id` and the prior messages render as immutable history
-     above the input.
-   - Tap the FAB ("New conversation") to start a fresh chat.
-3. **Chat** — text input at the bottom, mic button to its left for
-   push-to-talk voice, agent label + last 8 chars of session id at the
-   top. An auto-speak toggle in the top-bar persists across launches;
-   voice-in turns always speak the reply regardless. The connection
-   banner surfaces "Connecting…", "Reconnecting (Ns)…", or "Connection
-   failed: … [Retry]" when the WS isn't in `Connected`. While a turn is
-   in progress, an assistant card shows "Thinking…" (or "Retrying tool
-   call (iteration N)…"), then renders any `tool_call` / `tool_result`
-   / `reasoning` / `device_action` events in order, then the final
-   text, then a `MetricChips` row showing total / LLM / tool ms (tap
-   for the per-tool breakdown). A Settings banner nags users to set
-   HavenCore as the default assistant; a one-shot dialog on first
-   chat-screen open surfaces the same prompt.
+**Today** leads with a decision, an upcoming item or a recent conversation.
+Tap **Review run** to see the plan. An authorized phone can act on
+eligible requests. Older agents show an estimated deadline.
+Pull down or tap Refresh to check for changes. Home also refreshes when
+you return. Warnings identify missing or stale information. Each service
+can be retried separately.
+
+- **New chat** opens an empty composer. The microphone beside it starts
+  voice chat after permission. Stop recording to transcribe and send.
+  **Chat** opens the conversation list.
+- **Devices** shows Home Assistant counts. With [room access](#rooms-and-favorites),
+  open a room, filter by type or search across the house.
+  **Routines** shows the schedule, decisions, recent activity and counts
+  by trigger. **Memory** shows suggestions for review.
+- **More** searches destinations. Use the pin beside a result to put a
+  shortcut on Home. On Home, move a shortcut to the top or unpin it.
+  Changing the server clears these shortcuts.
+- **Create** shows the availability of each audio, image and vision
+  service. **System health** and **Tools** are read-only in the app.
+
+### System health, tools and metrics
+
+Open **System health** from Home or More to check the agent, database,
+model server and tool connections. A failed vLLM check can appear
+alongside a working chat provider. Scroll to check each media service.
+**Tools** searches by server, name or description. Expand a tool’s inputs
+to see which fields it requires. Browsing never runs a tool.
+
+For the active chat provider and **Metrics**, pair over HTTPS and ask the
+owner for [operations access](../havencore/docs/companion-pairing.md#operations-access-hc-17).
+This grant covers activity across the household. Expand **Daily counts
+by server date** for exact dates and counts. Below the seven-day timings,
+check the top tools and the latest 50 turns by device. Tap a turn to see
+model time, individual tool timings and cache use.
+
+These reports clear when you leave and expire after two minutes. Refresh
+to check access and read again. Provider changes and logs stay on the
+private dashboard.
+
+### Routines
+
+A paired phone needs [automation access](../havencore/docs/companion-pairing.md#automation-access-hc-15)
+on the same trusted HTTPS server. Unpaired phones keep the earlier
+read-only overview. Wall displays stay in History.
+
+- **Agenda** leads with pending decisions and includes disabled and
+  event-triggered schedules. With management access, select an item to
+  see the available changes. Preview the next scheduled time on the
+  phone and server before saving. **New reminder** targets this phone.
+  Leave **Only the next occurrence** checked for a one-time reminder.
+  Use the dashboard to configure triggers, delivery and action policies.
+- **Activity** filters recent runs by kind, status and trigger. Open a
+  run to inspect its steps and reported results. **Tasks** shows this
+  phone’s unexpired reminders, including completed and snoozed tasks.
+- **Engine** shows the scheduler time zone, hourly limit and event
+  counts. Pausing requires an admin grant and affects the entire home,
+  including snoozed reminders.
+
+**Review run** never approves a plan. Decision access allows declining
+new requests. Approval additionally requires a supported on, off or
+brightness plan and [room access](#rooms-and-favorites) for each exact
+light. Check the targets, evidence and deadline. Only listed conditions
+are rechecked. Confirm once and inspect each result. Some steps can
+succeed before another fails. After a timeout, refresh the schedule or
+trace before considering another action.
+
+### Memory
+
+Open **Memory** from Home or More. On a paired HTTPS phone, Home asks
+only for the suggestion count. The owner can grant [memory access](../havencore/docs/companion-pairing.md#memory-access-hc-14)
+to an existing pairing. Read access includes the whole household library.
+Only grant it on a private phone. Unpaired HTTP setups keep the earlier
+read-only suggestions on the trusted network.
+
+**Browse layers** opens episodes, summaries, persistent facts and activity.
+Enter a query, select the layers to search and tap **Search**. Open a
+summary to see its sources. Some episodes may have been archived inside
+the summary or may no longer be available.
+
+With permission to manage memory, review a suggestion and choose whether
+to keep it in context or leave it as a summary. You can add and edit
+persistent facts or move them back to summaries. Deleting a summary
+also deletes its archived source text. Check the server and the change
+before confirming. If the result is uncertain, refresh before trying again.
+Changing the agent phase and starting a consolidation run stay in the
+dashboard.
+
+### Cameras and people
+
+Use an unlocked personal phone paired to the same HTTPS server. Ask the
+owner for [camera or people access](../havencore/docs/companion-pairing.md#camera-and-people-access-hc-16).
+The phone camera permission and chat camera settings are separate.
+
+- Open **Devices → Cameras** or search **More** for **Cameras**. Tap a
+  camera to request one still. The timer shows when it arrived. The
+  camera may supply an older frame. Request a new snapshot to check again.
+- **Events** lists saved detections. Filter by camera, review status
+  and count. Open the photo or follow a match to **Profiles**. The
+  people grant includes history and photos from every household camera,
+  even those outside the current snapshot list.
+- With review permission, open **Review** to identify an unknown person
+  or ignore the event. Check the photo and profile before confirming.
+  A usable face can influence future recognition. Leave an ambiguous
+  photo unassigned. Ignoring keeps the event in history.
+
+Leaving the app closes the photo and discards any pending selection.
+If a result is uncertain, refresh history before acting again. These
+screens stay off wall displays. Use the private dashboard for camera
+zone changes, profile administration, rescans and bulk cleanup.
+
+### Rooms and favorites
+
+Use the same trusted HTTPS server for the app and [phone pairing](#optional-phone-pairing).
+Ask the owner to grant room access to the exact pairing ID. The
+[server guide](../havencore/docs/companion-pairing.md#room-access-hc-12)
+covers read access to all Home Assistant states and permissions for
+individual controls. Existing pairings can be upgraded in place.
+Without access you can still see the dashboard counts.
+
+Open **Devices** from Home or the bottom bar. Search by room, device name
+or entity ID. Tap the star beside a device to add it to this phone’s
+**Favorites**. Tap the row to check the ID, reported state and last change.
+Scenes and automations are view only. Unknown and unavailable devices
+have no controls.
+
+For an authorized light, switch or fan, choose **Turn on** or **Turn off**.
+For a dimmable light or adjustable fan, move the slider and tap the button
+showing the proposed percentage. Closing the sheet before you tap discards
+the edit. The app checks what Home Assistant reports. If confirmation
+fails, refresh and review the device before trying again. The app never
+replays a command on refresh.
+
+### Create audio on your phone
+
+1. Open **Create → Transcribe audio**. Record up to ten minutes or pick a
+   single audio file up to 24 MiB. Listen locally and optionally enter a
+   language code. **Transcribe** sends the clip to the displayed server.
+2. Edit the transcript and choose **Open chat draft** or **Use in speech
+   studio**. Both leave the text unsent. You can also start with a blank
+   script in **Create → Speech studio**.
+3. Choose a voice and enter up to 4,000 characters. The studio shows
+   speed on Kokoro and live playback on Chatterbox when the agent reports
+   support. Older agents offer buffered WAV. Your choice leaves the
+   household voice unchanged.
+4. **Generate speech** sends the script to HavenCore. Tap Play or drag
+   the waveform to listen. **Generate and play** starts streaming on this
+   phone. Save the finished audio to a document or share it with an app
+   you choose. Editing the script or voice clears the preview.
+
+Recording and file drafts are separate. Leaving the recorder stops the
+microphone. Drafts belong to this Android task and server. Temporary
+clips can be evicted from cache, so save audio you want to keep.
+
+### Play a clip in a room
+
+The preview button always uses this phone’s media output. To play the
+whole clip elsewhere, open **Speech studio** after generation or
+**Transcribe audio** after recording or choosing a file. You can skip
+transcription. Tap **Choose a speaker** and check the name and exact
+device ID. If a supported Google Cast speaker shows **Standby**, select
+it and tap **Wake speaker**. It may chime. The phone waits for the
+speaker’s current volume and keeps the clip local. **Refresh speakers**
+checks the list again if the speaker takes longer to wake.
+
+Review the volume, then tap **Send and play** to upload the full clip to
+the displayed server. The speaker keeps the selected volume. Closing the
+picker before sending keeps playback local.
+
+The [owner setup](../havencore/docs/companion-pairing.md#speaker-playback-hc-13)
+requires a paired HTTPS phone and an individually authorized Home Assistant
+speaker with a fixed address and direct HTTPS audio support. Room access
+alone grants no playback. Supported clips are WAV, MP3, M4A, FLAC, Ogg
+audio and AAC up to 24 MiB, subject to the speaker’s codecs.
+
+**Queued** means the request was accepted. **Playing** means the speaker
+fetched audio and Home Assistant reported the same clip and volume.
+Use **Stop speaker** to stop that clip. Closing the controls leaves room
+playback running. Reopen **Controls** in Create to check or stop it.
+If playback or stop is unconfirmed, **Check playback** reads its status
+without resending. Check the physical speaker before trying again.
+A failed request never switches to another speaker or starts the phone.
+
+### Share a household announcement or clip
+
+A paired phone can send generated speech, a recording or a supported
+audio file to selected Android phones and tablets. Keep private audio
+on the phone. Anyone near a receiver may hear playback.
+
+1. Ask the server owner to [grant the exact pairing IDs](../havencore/docs/companion-pairing.md#android-receivers-and-room-requests-hc-21).
+   Keep HavenCore open on the receiving device. In **Settings → Phone
+   pairing** or the tablet’s **Owner settings → Display and screensaver**,
+   enable **Receive room audio**. On the tablet, **Save and lock**.
+2. Check the receiver’s Android media output, volume and local clip limit.
+   Quiet hours run from 10 PM until 7 AM by default. Leave the switch off
+   for all incoming audio if the room should always stay silent.
+3. On the sending phone, open **Create**. Generate an announcement in
+   **Speech studio** or select a clip in **Transcribe audio**. Tap **Phones
+   and tablets** below the preview. Check each room and pairing ID. Review
+   up to eight selected devices and choose a clip volume. Tap **Share
+   household clip** only when the whole recording is safe to share.
+4. Check the report for each device. Use **Stop selected devices** or
+   the stop button on a receiver. Plus and minus adjust that receiver’s
+   playback up to the requested level. Android’s media volume stays unchanged.
+
+Each device starts independently. Losing one never selects a replacement.
+Leaving the receiving app, losing its connection or entering quiet hours
+stops playback. Closing the sending app does not stop other devices.
+If the result is unclear, check the receivers before sending again.
+
+### Make a room request
+
+In **Devices** or on the Kiosk dashboard, tap the speech bubbles by
+Refresh. Choose a light or temperature request, or type one such as
+“Turn off the lights in Kitchen”. A phone uses its owner-assigned room
+unless you specify another. A legacy kiosk uses its room favorites.
+Check the room and device before confirming a change. The menu never
+opens a personal chat or microphone.
+
+On a [published kiosk](docs/kiosk-design.md#requests-on-a-published-dashboard),
+you can also tap a device name to check its state. Try “Turn off Reading
+lamp in Loft”, “Set Breeze to 66 percent” or “Raise thermostat here”.
+Use the names on your dashboard. A filter only changes the grid.
+“Turn off all lights” includes eligible lights in **every room on this
+dashboard**. Add “here” to limit it to the tablet’s room. Review the
+marked devices before tapping to confirm.
+
+### Generate an image
+
+Open **Create → Generate image**. Enter a prompt. **Generation settings**
+lets you describe what to avoid, repeat a seed (including zero), or set
+1 to 100 steps. Blank fields use the workflow defaults and a random seed.
+
+**Generate** sends your prompt and settings to the displayed server. You
+can return to the editor later to check progress. **Retry** on a status
+error checks the same job. **Stop checking** drops the phone’s link to
+the job. The server can still finish it. If submission itself was
+unconfirmed, another tap on Generate may start a second job.
+
+Tap an image to zoom. Use the arrows to browse up to twelve recent
+results. **Compare** marks the selected image with a check. Save or
+share exports just that image as a PNG. Save important results promptly.
+Server access lasts up to an hour and the phone cache is temporary.
+
+Generation requires the updated [agent and trusted HTTPS setup](docs/wire-protocol.md#image-jobs).
+Keep ComfyUI and the dashboard on a trusted network. The image service
+can retain prompts and files independently of the phone’s access.
+
+### Ask about a photo or clip
+
+In **Create → Ask about an image or clip**, choose **Camera** or **Gallery**.
+Preview a still up to 16 MiB or play a supported MP4 or WebM up to 24 MiB.
+Choose a suggested question or write your own. **Analyze** sends the
+question with the displayed JPEG or the entire original clip, including
+any audio and metadata. Check the destination first. Video support depends
+on the phone and model. You can edit the answer and open an unsent text
+draft in chat. This editor is separate from camera tools requested in chat.
+
+**Share to HavenCore** appears in the Android share sheet on installs
+with this build. On a configured phone, share text or a link (up to
+32,000 characters), or one still image (up to 16 MiB and 64 megapixels).
+For images, review the preview and question, then tap **Analyze photo**
+to send a resized JPEG to your configured HavenCore server. The original
+file name and EXIF metadata stay on the phone. Check the pixels for
+anything private before uploading. Close the preview to cancel before
+upload. After analysis, edit the response just like shared text. **Open
+chat draft** starts a new chat and leaves the text unsent. This flow
+requires no gallery-wide permission and is disabled in wall-display mode.
+
+1. **Settings** keeps connection and phone pairing at the top.
+   Expand the rows under **On this device** to change appearance, select
+   a default assistant, adjust silence detection or manage camera tools,
+   wall mode and notifications. Save address changes before testing.
+2. **History** lists recent conversations with their summary, time,
+   message count and device when available. Pull down or tap Refresh.
+   Choose a row to resume it, or **New chat** at the bottom to start
+   fresh. If earlier messages fail to load, Retry keeps your draft.
+3. **Chat** shows the session suffix on the phone. Expand the details
+   below a reply for tool results, reasoning and timing. Device outcomes
+   stay visible. The speaker switch controls automatic playback of
+   replies to typed messages. Voice replies always play. Tap Stop during
+   playback to silence it or tap the microphone to interrupt with
+   another question. While recording, Stop transcribes and sends what
+   you said. Cancel or Back discards the recording and keeps typed text.
+
+### Optional phone pairing
+
+In **Settings → Phone pairing**, choose **Pair this phone**. Ask the owner
+for the trusted HTTPS server address and a fresh one-time invitation.
+Review the full destination and device label before tapping **Pair**.
+Cancel discards the invitation locally. New pairings request identity and
+reminder access. Chat and general push registration work independently.
+
+For private reminders, enable push and allow notifications. Give Selene
+the exact pairing ID for the reminder. Older identity-only pairings need
+a fresh invitation. Revoke the old pairing and forget it first. The
+agent needs REMINDER_NTFY_ORIGIN configured for immediate hints. Open
+the app after reconnecting to pick up missed reminders within 24 hours.
+The private delivery setting does not hide your original chat.
+
+Expand a private notification to choose **Done** or **Snooze 10 min**.
+Swiping it away leaves the task open. If the phone is offline, the
+notification shows that the change is pending. The ten minutes start
+when the server accepts the change. Done cancels any snooze for this
+occurrence. Later occurrences of a recurring schedule still run.
+
+On the trusted dashboard, open **Autonomy → Private reminders** and
+match the short reference in the expanded notification. You can finish
+a snoozed task there. The dashboard shows timing and status while the
+reminder text stays on the paired delivery path. Open the app after an
+outage to clear notifications changed elsewhere.
+
+The server guide in `docs/companion-pairing.md` in the HavenCore checkout
+explains how to issue invitations, list devices and revoke access.
+Match the full pairing ID when labels repeat. If enrollment is interrupted,
+check that list and revoke any orphaned entry before using a new invitation.
+
+**Check access** contacts the original pairing server even if you change
+the chat URL. Retry after an outage. A rejected credential is cleared.
+**Forget** removes the local pairing only. Ask the owner to revoke it on
+the server as well. Shared displays and wake windows hide phone pairing controls.
 
 ### Default-assistant slot
 
@@ -140,10 +481,9 @@ voice-in-app turns.
 
 The overlay auto-endpoints on silence: a watcher polls the mic peak
 amplitude every 100 ms, and once the level has stayed below the
-speech threshold for the configured silence timeout (Settings →
-"Voice silence timeout"), the recorder stops automatically. A 15 s
+speech threshold for the configured silence timeout (**Settings → Voice**), the recorder stops automatically. A 15 s
 hard cap bounds the worst case for "never spoke" / "spoke
-continuously." The Stop button in the overlay is still there as a
+continuously." The **Stop listening** button in the overlay is still there as a
 manual override.
 
 See `docs/voice-assist.md` for the overlay anatomy, phase →
@@ -151,6 +491,241 @@ visualizer mapping, and OEM gotchas (Samsung's role-picker filter
 needs a `RecognitionService` stub; the role-request intent is
 unreliable on Samsung, so the helper falls back to
 `Settings.ACTION_VOICE_INPUT_SETTINGS`).
+
+### Shared room display
+
+**Upgrading a paired tablet?** Keep its pairing and PIN. Update the
+agent first, then update the app in place. Unlock **Owner settings**
+and start at **Choose devices**. Check the saved favorites, wake sources
+and controls before you publish. See [upgrade and recovery](docs/kiosk-design.md#upgrade-and-recovery).
+
+Open **Settings → Shared room display → Set up Kiosk** on a dedicated
+tablet. You can also do this during first setup without entering a phone
+server. Create a six-digit PIN. You’ll need it to open the lock, change
+favorites or leave Kiosk. A lost PIN requires clearing the app’s data and
+pairing again. The PIN only protects HavenCore. Android Home, Recents,
+other apps and system settings remain accessible.
+
+1. Tap the lock and enter the PIN. Provide the trusted HTTPS server,
+   a tablet label and a fresh invitation. Check the destination before
+   pairing. Use an updated HavenCore agent.
+2. Match the full pairing ID on the server. If this new display needs
+   [household alerts](#household-alerts-in-kiosk), assign them **before**
+   publishing the dashboard. Open **Choose devices**. The list loads
+   automatically using this tablet’s pairing. The PIN stays on the tablet.
+   Choose the tablet’s physical room if unassigned. Search across rooms
+   and unassigned devices. New tiles start as **View only**.
+3. Open **Review tiles**. [Drag tiles into place](docs/kiosk-design.md#arrange-tiles)
+   and pull a selected tile’s corners to resize it. **Edit tile** lets
+   you set the position, size, name, decimals and supported controls.
+   Everyone at the tablet can see these readings and use approved
+   controls. Check **Preview**, then choose **Save** to continue in
+   Owner settings or **Save and lock** to return to the shared screen.
+   To [edit the dashboard later](docs/kiosk-design.md#owner-editor),
+   unlock **Owner settings → Edit dashboard** once with the PIN.
+   **Choose devices** lets you change the selection and controls.
+4. Use the [approved controls](docs/kiosk-design.md#device-controls) to
+   turn a light, fan or switch on or off, or adjust a thermostat by one
+   step. Brightness and fan speed have separate permissions. While the
+   device is on, tap the sliders icon, choose a level and tap **Set**.
+   If verification fails, check the device. Refresh and automatic
+   reconnect only read state.
+
+Tap the clock to expand or collapse the [landscape](docs/kiosk-design.md#native-device-grid).
+Tap a category to narrow the view and **All** to restore the layout.
+Tablets with a [legacy room assignment](../havencore/docs/companion-pairing.md#shared-display-access-hc-19)
+can still arrange favorites with stars and arrows until the owner publishes
+the first dashboard.
+
+Kiosk keeps personal screens, chat, camera capture and notifications off.
+[Incoming room audio](#share-a-household-announcement-or-clip) defaults off. To retire the tablet, use the lock and confirm
+**Switch to Companion**, then revoke the display pairing on the server.
+See [the two tablet layouts and checks](docs/kiosk-design.md#room-dashboard).
+
+#### Live camera tiles
+
+Anyone near the tablet can see a live view. Use a low-resolution,
+video-only [Home Assistant stream](../havencore/docs/companion-pairing.md#live-kiosk-cameras-hc-35)
+that is suitable for the room. Doorbell previews and phone snapshots
+have separate permissions.
+
+1. Open **Choose devices → Cameras** in the unlocked editor.
+   Check the exact camera ID and confirm **Add live view**
+   for each camera. **Select all matches** skips cameras.
+2. Go back to the device list, choose **Review tiles**, then position
+   and resize the tiles. The editor and preview hide video. Choose
+   **Save** to return to Owner settings.
+3. Under **Live views on this tablet**,
+   enable each view you want and choose **Save and lock**. New views
+   start off. The tablet plays visible views silently. HavenCore does
+   not record them or give Selene access.
+
+Tap the pause button to clear a view or the expand button to enlarge it.
+If a stream stalls, check the source and tap retry. **Snapshot only**
+means the camera cannot supply live video. To stop automatic playback,
+turn off that view in Owner settings. To revoke access, remove the tile
+under **Choose devices** and save. If a camera was removed and added
+again, confirm its ID and enable it again on the tablet. See
+[playback and recovery](docs/kiosk-design.md#live-camera-tiles).
+
+#### Display and screensaver
+
+Kiosk runs fullscreen. Swipe from an edge to reveal the system bars.
+It keeps the screen on while charging or plugged in at full charge.
+On battery, Android can put the tablet to sleep. The following actions
+only dismiss the in-app screensaver. Wake and unlock Android separately.
+
+Tap the moon to try the dim clock. Touch anywhere to return. To change
+the defaults, tap the lock, enter your PIN, open **Display and screensaver**
+and choose **Save and lock** when finished.
+
+- Choose 1, 5, 15 or 30 minutes or **Manual only**. The default is five
+  minutes. Choose rolling hills or a plain background. The clock uses
+  your first weather favorite while connected.
+- Day starts at 07:00 at 70% brightness and night at 22:00 at 20% by
+  default. Adjust either start hour and level in local time. The clock
+  uses half that level. Android’s brightness setting stays unchanged.
+- **Wake with “Hey Selene”** is off by default. Allow microphone access
+  after saving. The connected screensaver listens locally and stops at
+  detection. It never saves or sends an utterance. If unavailable,
+  check Android microphone access and the [model assets](docs/wake-word.md#onnx-asset-layout).
+- Optionally choose a room motion sensor or an automation that runs
+  when the doorbell rings. The server owner must include each exact
+  entity in the display’s read grant. Check the ID even if the names
+  match. The room refreshes every 15 seconds. A brief motion pulse
+  between checks can be missed.
+
+#### Manage a display from your phone
+
+1. Ask the server owner to [link the display to this phone](../havencore/docs/companion-pairing.md#remote-display-management-hc-25).
+   The phone can see the display label, area and pairing ID.
+2. On the tablet, enter the PIN and open **Display and screensaver**.
+   Enable **Allow remote management** and choose **Save and lock**.
+   The switch starts off. It shares battery, charging, last contact
+   and screen settings with the assigned phone.
+3. On the paired phone, open **Settings → Phone pairing → Room displays**.
+   Check the area and ID suffix, select a display and adjust day or
+   night brightness, screensaver delay or background. Tap **Send** and
+   wait for the next report. A pending request expires after two minutes.
+   Voice, cameras, audio, schedules, room controls and the PIN stay local.
+
+Keep HavenCore open on the tablet. After one minute without a report,
+the phone shows **No recent contact** and disables edits. Check power,
+Wi-Fi and the server. After a reboot or Android lock, unlock the tablet
+and reopen HavenCore. The room and opted-in listener resume after a
+successful room check. See [recovery and device checks](docs/kiosk-design.md#remote-management-and-recovery).
+
+#### Household alerts in Kiosk
+
+The server owner can [assign household reminders, doorbells and security alerts](../havencore/docs/companion-pairing.md#household-alerts-hc-24)
+to individual displays. Only use messages and camera views suitable
+for everyone in the room. Phone reminders and visitor history stay
+private. Alerts are silent and require HavenCore in the foreground.
+
+**The server command for alert rules replaces the room assignment.**
+It clears a published dashboard, phone management and local choices.
+If the rules are already correct, leave them in place. To turn alerts
+on or off locally, use the switches below.
+
+1. On the tablet, tap the lock, enter the PIN and open **Display and
+   screensaver**. With an alert grant, turn on **Show alerts for this room**.
+2. **Pause alerts at night** starts on. It pauses all three kinds during
+   the display’s night schedule, initially 10 PM to 7 AM. Room audio
+   has its own quiet hours.
+3. If a camera is assigned, optionally enable **Allow camera previews**.
+   Choose **Save and lock**. Anyone here can tap **View camera** during
+   an authorized alert. The tablet shows refreshing snapshots. The
+   capture time depends on the camera. **Hide camera** closes the view.
+4. **Dismiss** or Back clears the current alert on this tablet. A newer
+   run of the same automation replaces the old one. Alerts expire 45
+   seconds after the automation runs. After the last alert, the room
+   dashboard or dim clock returns.
+
+Security alerts stop voice and room playback immediately. A doorbell
+interrupts incoming audio and listening. A simple spoken answer can
+finish alongside the preview. Use **Stop reply** to cut it short.
+Reminders wait for a break. A doorbell set up for both wake and alerts
+uses the alert schedule while alerts are enabled. The tablet cannot
+wake Android or guarantee that every alert arrives.
+
+#### Ask Selene in Kiosk
+
+Under **Owner settings → Display and screensaver → Selene in this room**,
+turn on **Allow voice requests**, then **Save and lock**. Grant Android
+microphone access. Use a trusted HTTPS server with speech recognition and
+speech synthesis. The tablet needs the [Silero model](docs/wake-word.md#onnx-asset-layout)
+for touch voice and the three wake models for hands-free use.
+
+Tap **Ask Selene** on the dashboard. When **Listening** appears, ask
+“What’s the temperature?” or “Turn off the lights”. The tablet sends
+the short recording to the paired server. It uses the same devices and
+phrases as the [room request menu](#make-a-room-request). Anyone nearby
+can hear the reply. If several devices match, check the room, tile name
+and ID. Changes require a tap on the tablet. Wait for confirmation from
+each device. Personal chat and history stay closed.
+
+- **Ask with “Hey Selene”** starts a request from the dashboard or
+  dim clock. Detection stays local. Speech after detection goes to the
+  server. Leave this off for touch requests only. The older **Wake with
+  “Hey Selene”** switch just returns from the clock.
+- **Listen for one follow-up** gives you five seconds to start another
+  request after a spoken answer. A list of choices waits for touch.
+- **Show Selene** adds [a moon](docs/kiosk-design.md#selenes-moon) to the
+  idle clock and voice panel. With reduced motion, Selene holds still.
+  The moon works without microphone access. Voice, captions and Stop
+  work with the moon off. Kiosk needs no permission to draw over other apps.
+
+All these choices start off. Starting a request interrupts incoming room
+audio. Use **Cancel**, **Stop** or Back to end a turn. **Ask again** starts
+a fresh recording. If transcription or speech fails, use the
+[room request menu](#make-a-room-request). The dashboard returns to the
+clock after its normal idle timeout.
+
+### Wall-display mode
+
+The older personal mode can open History. An upgrade with this setting
+enabled pauses the listener and asks for review. Choose Kiosk in shared
+spaces. Resume the old listener only on a trusted device.
+
+A second voice surface for the docked-tablet scenario: a foreground
+microphone service that continuously listens for "hey selene"
+on-device (no audio leaves the device until a detection fires), then
+captures the user's request, opens chat in a fullscreen window, and
+sends the transcript on the same `/ws/chat` socket. Toggle in
+**Settings → Wall-display mode → Enable wall-display mode**; off by
+default so phone users get the unchanged behavior. Drop the four ONNX
+files (`embedding_model.onnx`, `melspectrogram.onnx`,
+`wakeword/hey_selene.onnx`, `wakeword/silero_vad.onnx`) into
+`app/src/main/assets/` before flashing — without them the service
+logs `Failed at engine_start` and stops itself.
+
+The persistent notification narrates each phase
+(`Listening for 'hey selene'` → `Detected (score=…)` → `Captured Xms`
+→ `Failed at <stage>: …`), so the easiest way to debug a missed wake
+is the notification shade rather than `adb logcat`.
+
+The wake-word stack uses [openWakeWord](https://github.com/dscripka/openWakeWord)
+(`xyz.rementia:openwakeword:0.1.3` Android bindings) with a
+custom-trained "hey selene" classifier, and
+[snakers4/silero-vad](https://github.com/snakers4/silero-vad) for
+post-wake end-of-utterance detection. The classifier ONNX bakes a
+Sigmoid as its final op, so the lib's threshold compare operates
+directly in probability space (default 0.420).
+
+See [`docs/wake-word.md`](docs/wake-word.md) for the full
+architecture, the Galaxy S24 silent-handoff workaround, diagnostic
+log tags, and the fullscreen personal wake window.
+
+### Avatar overlay (wall-display tablet only)
+
+The optional Live2D avatar defaults **off**. With the overlay enabled
+and draw-over-other-apps permission granted, Mao floats over Home
+Assistant during a wake turn. Touches pass through to Home Assistant.
+The overlay dismisses after about eight seconds of inactivity.
+
+Lip-sync and facial expressions have been verified on the Lenovo Tab
+M11. The avatar still appears semi-transparent on that tablet. See
+[`docs/avatar-overlay.md`](docs/avatar-overlay.md) for diagnostics.
 
 ### Device actions
 
@@ -172,11 +747,11 @@ Currently wired:
 | `read_text_from_image`      | Photo + OCR                                             | Same camera flow, server-side OCR chain                |
 | `who_is_in_view`            | Photo + face recognition against the enrolled gallery   | Same camera flow, server-side face-rec chain           |
 
-The chat screen renders a `DeviceActionCard` next to the
-corresponding `tool_call` breadcrumb. The assist overlay surfaces a
-chip ("1 action") during its Thinking phase and lets the LLM's reply
-play out via TTS; for `set_alarm` the alarm is already scheduled by
-the time you hear "OK, I've set an alarm for 7am." The four camera
+The chat screen shows the device outcome alongside the reply, with
+the matching tool call in the details. The assist overlay shows the
+action count during its Thinking phase and lets the LLM's reply
+play out via TTS. For `set_alarm`, the agent sends the request to
+Android without waiting for Clock to confirm the alarm. The four camera
 variants share one capture-and-upload primitive: the dispatcher
 launches the device camera, the user takes the shot, and the JPEG is
 POSTed to the agent's `/api/companion/upload` keyed by the
@@ -201,16 +776,11 @@ documented in [`docs/wire-protocol.md`](docs/wire-protocol.md).
 
 ### Push notifications
 
-HavenCore wakes the phone with autonomy briefings ("the dryer is
-done", "your 9am starts in 10 minutes", "garage door has been open
-for 2 hours") via UnifiedPush. Tapping a notification deep-links to
-the originating chat thread — the same session id appears in
-History.
-
-The companion app is distributor-agnostic; we recommend
-[**ntfy**](https://ntfy.sh/) because it's self-hostable and matches
-HavenCore's ethos, but any UnifiedPush distributor (NextPush, FCMUP,
-embedded FCM) works without app changes.
+General notifications fan out through UnifiedPush. A payload with a
+`session_id` opens that chat when tapped. [Private reminders](#optional-phone-pairing)
+use a content-free hint and fetch details over paired HTTPS. For immediate
+hints use an ntfy topic on the server's configured `REMINDER_NTFY_ORIGIN`.
+[Kiosk alerts](#household-alerts-in-kiosk) use the display's room assignment.
 
 #### One-time setup
 
@@ -234,7 +804,7 @@ embedded FCM) works without app changes.
 
 #### What's wired
 
-The agent fans out push payloads to each registered device's
+For general notifications the agent fans out push payloads to each registered device's
 endpoint; the ntfy server forwards bytes byte-for-byte to the ntfy
 app on the phone, which broadcasts to HavenCore's `PushReceiver`.
 Severity maps to notification priority: `none` / `info` → default,
@@ -246,29 +816,64 @@ documented in [`docs/wire-protocol.md`](docs/wire-protocol.md).
 
 ## Configuration
 
-LAN-only. Cleartext HTTP is permitted globally via
-`network_security_config.xml`; remote access goes through Tailscale
-or a VPN. There is no auth on the agent's `/api/*` or `/ws/chat`
-surfaces — do not expose the agent to the open internet without
-fronting it with a reverse proxy that adds authentication.
+Use a trusted network and a hostname with a certificate Android trusts.
+Pairing and mobile image jobs require HTTPS, even over a VPN. Each
+image job gets its own grant. The app still permits HTTP for legacy
+chat and general push. Keep those services and the dashboard private.
+Pairing protects only the routes that check credentials.
 
 See [`docs/wire-protocol.md`](docs/wire-protocol.md) for the WS
 framing and event-shape gotchas the app builds on,
 [`docs/voice-assist.md`](docs/voice-assist.md) for the assist-overlay
-architecture, and [`docs/design-system.md`](docs/design-system.md)
-for color / typography / shape / motion tokens and component
-patterns.
+architecture, [`docs/wake-word.md`](docs/wake-word.md) for the
+wall-display / wake-word architecture, and
+[`docs/design-system.md`](docs/design-system.md) for color /
+typography / shape / motion tokens and component patterns.
+
+## Continuing work across repositories
+
+For work across both repositories, open [HavenCore.code-workspace](HavenCore.code-workspace)
+with the two checkouts side by side. The shared development board lives
+in `../havencore/docs/havencore-project.md`. Each checkout has an
+`AGENTS.md` pointing there. The repositories retain separate Git histories.
+
+| Where | Command or message | Result |
+|---|---|---|
+| Linux terminal | `haven-next` | Start a new interactive Codex chat with both repositories writable and work on one step. |
+| Linux terminal | `haven-next --show` | Preview the next step without starting Codex. |
+| Codex in either checkout | `next` | Work through one step in the current chat, verify it and update the board. |
+| Codex with new-thread support | `fresh next` | Request a separate chat to do that work. |
+
+The chat messages are project conventions. On a new Linux host with
+Codex installed, run `./scripts/haven-next` or link that script into a
+directory on your `PATH`. The launcher reads the first unchecked item
+under **Next steps**. It keeps normal Codex approval settings and
+opens a single session when work is queued. An empty queue ends the
+launcher without starting a chat. Let the current step finish before starting another.
 
 ## Roadmap
 
-Capabilities not yet shipped:
+The [shared HC plan](../havencore/docs/havencore-project.md) records
+local verification through HC-38. The server, phone and tablet remain
+on HC-37 with a separate server fix for lights and fans.
+The [implementation handoff](docs/companion-roadmap.md#implementation-handoff)
+separates local checks from hardware evidence. The
+[mounted kiosk checks](docs/kiosk-design.md#mounted-tablet-checklist),
+[extended tablet trial](docs/kiosk-design.md#extended-device-trial)
+and [dashboard gaps](docs/mobile-coverage.md#remaining-work) remain open.
+The [interactive demo](docs/companion-demo.html) uses sample data.
 
-- **Multi-turn assist** — the overlay handles a single round trip per
-  invocation. A multi-turn redesign is the next significant surface.
+Longer-term possibilities include the following.
+
+- **Multi-turn personal voice** — the assistant overlay still handles
+  one round trip. Kiosk offers one optional follow-up for room requests.
+- **Lock-task / true kiosk pinning** for the docked-tablet scenario.
+  The legacy wake window uses fullscreen and show-when-locked flags.
+  Shared Kiosk protects settings inside the app. Neither pins Android
+  to HavenCore.
 - **Todo / shopping list** — pending the agent-side `todo.*` MCP
   tools.
-- **Reverse-proxy auth** — pending agent-side support; useful when
-  remote access becomes real.
+- **Wider access controls** for legacy chat and dashboard routes.
 
 ## License
 

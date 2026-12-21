@@ -1,30 +1,18 @@
 package ai.havencore.companion.ui.chat.components
 
+import ai.havencore.companion.R
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 
 @Composable
-fun AutoSpeakToggle(
-    autoSpeak: Boolean,
-    onToggle: () -> Unit,
-) {
-    IconButton(onClick = onToggle) {
-        if (autoSpeak) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.VolumeUp,
-                contentDescription = "Auto-speak on; tap to disable",
-                tint = MaterialTheme.colorScheme.primary,
-            )
-        } else {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.VolumeOff,
-                contentDescription = "Auto-speak off; tap to enable",
-            )
-        }
+fun AutoSpeakToggle(autoSpeak: Boolean, onToggle: () -> Unit) {
+    IconToggleButton(checked = autoSpeak, onCheckedChange = { onToggle() }) {
+        Icon(if (autoSpeak) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
+            stringResource(R.string.chat_auto))
     }
 }

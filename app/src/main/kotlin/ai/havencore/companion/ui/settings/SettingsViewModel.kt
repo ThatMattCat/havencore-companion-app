@@ -7,7 +7,14 @@ import ai.havencore.companion.net.ConversationsApi
 import ai.havencore.companion.push.PushManager
 import ai.havencore.companion.push.PushUi
 import ai.havencore.companion.voice.DefaultAssistantHelper
+import ai.havencore.companion.voice.avatar.OverlayPermHelper
+import ai.havencore.companion.wakeword.BatteryOptHelper
+import ai.havencore.companion.wakeword.MicrophoneForegroundService
 import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.util.Log
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -117,11 +124,81 @@ class SettingsViewModel(
         viewModelScope.launch { repo.setCompanionCameraWhoIsInViewEnabled(enabled) }
     }
 
+    val wallDisplayEnabled: StateFlow<Boolean> =
+        repo.wallDisplayEnabledFlow.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = false,
+        )
+
+    fun setWallDisplayEnabled(on: Boolean) {
+        viewModelScope.launch {
+            repo.setWallDisplayEnabled(on)
+            val svc = Intent(appContext, MicrophoneForegroundService::class.java)
+            runCatching {
+                if (on) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        ContextCompat.startForegroundService(appContext, svc)
+                    } else {
+                        appContext.startService(svc)
+                    }
+                } else {
+                    svc.action = MicrophoneForegroundService.ACTION_STOP
+                    appContext.startService(svc)
+                }
+            }.onFailure { Log.w("SettingsVM", "wall-display service toggle failed", it) }
+        }
+    }
+
+    val wakeWordThreshold: StateFlow<Float> =
+        repo.wakeWordThresholdFlow.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = SettingsRepository.DEFAULT_WAKEWORD_THRESHOLD_MILLI / 1000f,
+        )
+
+    fun setWakeWordThreshold(value: Float) {
+        viewModelScope.launch { repo.setWakeWordThreshold(value) }
+    }
+
+    val avatarOverlayEnabled: StateFlow<Boolean> =
+        repo.avatarOverlayEnabledFlow.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = true,
+        )
+
+    fun setAvatarOverlayEnabled(on: Boolean) {
+        viewModelScope.launch { repo.setAvatarOverlayEnabled(on) }
+    }
+
+    val avatarIdleTimeoutMs: StateFlow<Long> =
+        repo.avatarIdleTimeoutMsFlow.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = SettingsRepository.DEFAULT_AVATAR_IDLE_TIMEOUT_MS,
+        )
+
+    fun setAvatarIdleTimeoutMs(ms: Long) {
+        viewModelScope.launch { repo.setAvatarIdleTimeoutMs(ms) }
+    }
+
+    private val _isOverlayPermGranted =
+        MutableStateFlow(OverlayPermHelper.canDrawOverlays(appContext))
+    val isOverlayPermGranted: StateFlow<Boolean> = _isOverlayPermGranted.asStateFlow()
+
+    fun refreshOverlayPermGranted() {
+        _isOverlayPermGranted.value = OverlayPermHelper.canDrawOverlays(appContext)
+    }
+
     private val _ping = MutableStateFlow<PingState>(PingState.Untested)
     val ping: StateFlow<PingState> = _ping.asStateFlow()
 
     private val _isAssistantHeld = MutableStateFlow(DefaultAssistantHelper.isHeld(appContext))
     val isAssistantHeld: StateFlow<Boolean> = _isAssistantHeld.asStateFlow()
+
+    private val _isBatteryOptIgnored = MutableStateFlow(BatteryOptHelper.isIgnoring(appContext))
+    val isBatteryOptIgnored: StateFlow<Boolean> = _isBatteryOptIgnored.asStateFlow()
 
     private val refresh = MutableStateFlow(0)
 
@@ -148,9 +225,15 @@ class SettingsViewModel(
         _isAssistantHeld.value = DefaultAssistantHelper.isHeld(appContext)
     }
 
+    fun refreshBatteryOptIgnored() {
+        _isBatteryOptIgnored.value = BatteryOptHelper.isIgnoring(appContext)
+    }
+
     fun onResume() {
         refresh.value++
         refreshAssistantHeld()
+        refreshBatteryOptIgnored()
+        refreshOverlayPermGranted()
     }
 
     fun togglePush(on: Boolean) {
@@ -179,6 +262,7 @@ class SettingsViewModel(
         _ping.value = PingState.InFlight
         viewModelScope.launch {
             val result = api.ping(url)
+            if (url != config.value.baseUrl) return@launch
             _ping.value = result.fold(
                 onSuccess = { PingState.Ok(it) },
                 onFailure = {

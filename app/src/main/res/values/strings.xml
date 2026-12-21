@@ -7,7 +7,7 @@
     <string name="notif_channel_desc_autonomy">Autonomy briefings, anomalies, reminders, and other agent-initiated notifications.</string>
 
     <string name="push_card_title">Notifications</string>
-    <string name="push_card_body">HavenCore can wake your phone with autonomy briefings (dryer done, calendar reminders, anomalies). Requires a UnifiedPush distributor app — we recommend ntfy.</string>
+    <string name="push_card_body">Receive reminders and automation alerts through a UnifiedPush distributor such as ntfy.</string>
 
     <string name="push_setup_help_title">Setup help</string>
     <string name="push_setup_help_step_1">Install ntfy from F-Droid, the Play Store, or https://ntfy.sh/app.</string>
@@ -15,4 +15,29 @@
     <string name="push_setup_help_step_3">In ntfy → Settings → battery → disable battery optimizations for the ntfy app. Samsung and other OEM devices aggressively kill background apps; ntfy must stay connected to receive pushes.</string>
     <string name="push_setup_help_step_4">Optionally, do the same for HavenCore as belt-and-suspenders.</string>
     <string name="push_setup_help_step_5">Come back here and toggle Enable notifications.</string>
+
+    <string name="notif_channel_name_wakeword">Selene wake word</string>
+    <string name="notif_channel_desc_wakeword">Persistent notification shown while the wake-word foreground service is holding the microphone in wall-display mode.</string>
+    <string name="wakeword_notif_title">Selene is listening</string>
+    <string name="wakeword_notif_text">Tap to open Selene. Swipe Stop to release the microphone.</string>
+    <string name="wakeword_notif_stop">Stop</string>
+
+    <string name="wall_display_card_title">Wall-display mode</string>
+    <string name="wall_display_card_body">Listen for “Hey Selene” on this device. After a wake, send the recording to your server and open the conversation in full screen.</string>
+    <string name="wall_display_toggle">Enable wall-display mode</string>
+    <string name="wall_display_hint">Requires microphone access and the local wake models. Check the listening notification for status.</string>
+
+    <string name="battery_opt_row_title">Ignore battery optimizations</string>
+    <string name="battery_opt_row_body_off">Allow unrestricted battery use to keep wake detection running while the tablet is idle.</string>
+    <string name="battery_opt_row_body_on">Granted. The mic service can run unrestricted in the background.</string>
+
+    <string name="avatar_overlay_toggle">Avatar overlay mode</string>
+    <string name="avatar_overlay_hint">Show the Live2D avatar over other apps when you wake Selene. Turn off for full-screen chat.</string>
+
+    <string name="overlay_perm_row_title">Display over other apps</string>
+    <string name="overlay_perm_row_body_off">Allow HavenCore to display the avatar over other apps.</string>
+    <string name="overlay_perm_row_body_on">Granted. HavenCore can float the avatar over any app.</string>
+
+    <string name="avatar_overlay_notif_title">Selene avatar</string>
+    <string name="avatar_overlay_notif_text">Showing avatar overlay</string>
 </resources>

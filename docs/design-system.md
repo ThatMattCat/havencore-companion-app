@@ -10,6 +10,28 @@ This doc is the source of truth for color, typography, shape, spacing,
 motion, elevation, and component patterns. Read it before adding a UI
 surface or changing the look of an existing one.
 
+## Visual excellence
+
+Every user-visible change should make the primary task easy to recognize,
+reach and complete. Apply this standard to the affected parts of existing
+flows as well as new screens, including system surfaces and transient states.
+
+- **Compose for the device.** Give the most important information and
+  action clear visual priority. Put frequent phone controls within thumb
+  reach. Adapt dense data to readable rows and progressive disclosure.
+  Use tablet space deliberately and check wall displays from a distance.
+- **Make Quiet Tech recognizable.** Use a clear type scale, aligned edges,
+  purposeful space and consistent icon silhouettes. Reserve emphasis for
+  what matters now. Inspect artwork at actual display size. Give media room
+  to breathe and avoid wrapping every piece of content in an identical card.
+- **Show cause and effect.** Make touch feedback immediate. Use transitions
+  to explain where content went or what changed. Keep the destination,
+  pending state and outcome clear. Provide equivalent cues without motion
+  or reliance on color alone.
+- **Finish the whole interaction.** Give loading, permission requests,
+  errors and recovery the same care as the ideal state. Keep context and
+  user input intact. Review the entry point, the action and the return path.
+
 ## Principles
 
 - **Material 3 is the framework.** Stock M3 + dynamic color is the
@@ -91,7 +113,7 @@ effect live without an app restart.
 Four shapes make the app recognizable at a glance:
 
 1. **The hero disc + halo** — the `MicLevelHero` in the assist
-   overlay. The 120 dp halo scaling with mic amplitude is the brand's
+   overlay. The 120 dp halo brightening with mic amplitude is the brand's
    signature motion.
 2. **The status pill** — fully-rounded, color-coded label (`StatusPill`).
    Used for assist phases, push status, ping outcome.
@@ -314,10 +336,19 @@ Canonical recipes live in `ui/components/`. Before writing a new card
   elevation, `animateContentSize(Slow)`, drag handle. New sheets reuse
   this so they feel identical to the assist overlay.
 
+- **`CompanionScreen`** keeps the header, scrolling content and bottom
+  actions inside safe drawing insets. Its 600 dp reading width matches
+  Home. Keep phone controls reachable on large screens and increase
+  transcript type on a shared display.
+- **`VoiceHalo`** echoes the launcher opening and dot around the mic,
+  recording stop control and playback bars. Pass a normalized level
+  during recording. The phase name and action must work without motion.
+
 ### Card vs OutlinedCard vs flat row
 
 - Filled `Card` (or `Surface`) for content the user **consumes** —
-  message bubbles, assistant reply, settings sections.
+  user messages and settings sections. Assistant text spans the reading
+  column with details below it.
 - `OutlinedCard` for content the user **structurally interacts with**
   on its own — settings groups in other apps, single isolated
   expandable cards.
@@ -343,11 +374,9 @@ it rare.
   defaults are fine; custom shapes need explicit sizing.
 - **Scrim**: `MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f)`,
   not `Color.Black.copy(...)`.
-- **Reduce motion** (follow-up, not yet implemented): infinite
-  animations (`ThinkingDots`, `SpeakingBars`, `MicLevelHero` halo)
-  should fall back to static representations when reduce-motion is
-  enabled. Read via `LocalAccessibilityManager.current` once a
-  cross-cutting helper is added.
+- **Reduce motion**. Check `ValueAnimator.areAnimatorsEnabled()`
+  before starting a repeating voice visualizer. Preserve a static symbol
+  and the phase name with animation disabled.
 - **User-facing strings**: always `stringResource(R.string.*)` or a
   typed sealed-class label. Never `.replace('_', ' ')` on a server
   token.
@@ -357,8 +386,8 @@ it rare.
 Three-layer light-touch convention. No custom Lint rules, no Detekt,
 no pre-commit greps — solo project, AI-assistant workflow.
 
-1. **CLAUDE.md** has a Design system section pointing here. Every
-   Claude session reads CLAUDE.md, so the rules propagate.
+1. [AGENTS.md](../AGENTS.md) directs agents here before UI changes.
+   [CLAUDE.md](../CLAUDE.md) imports the shared guidance.
 2. **The pre-merge checklist below** — 30 seconds to walk before
    committing UI changes.
 3. **Optional CI safety net** (not yet wired): bump `lint.xml`
@@ -405,24 +434,40 @@ on every device, every time. Trade variety for identity.
   expose a Settings toggle, but if a user opts in, the Quiet Tech
   palette is invisible — the `BrandSeed` is the fallback only. Anchor
   identity with the four brand glyphs above when this matters.
-- **`SummaryResetDivider`** builds its label by `.replace('_', ' ')`
-  on the server-emitted reason. Replace with a typed sealed-class
-  label or `stringResource`.
 - **Compose BOM bumps can rename M3 roles**. Pinned at
   `2024.12.01`. If you bump it, re-verify `ColorScheme` and `Shapes`
   role names — M3 has occasionally renamed between minor versions.
 
 ## Pre-merge checklist
 
-Walk this before committing UI changes (~30 seconds):
+Walk this before handing off any user-visible change. Check the affected
+states and interaction paths. For shared components and theme changes,
+sample their callers across the app. Record the render method, configurations
+reviewed and remaining gaps. Keep private data out of screenshots.
+
+- [ ] Compare rendered screenshots side by side using synthetic data.
+      Review visual hierarchy, alignment, text wrapping, icon clarity and
+      consistency with neighboring screens. Compare before and after for
+      existing UI. Maintain screenshot regression coverage where available.
+- [ ] Check narrow and large phones and tablet layouts, light and dark
+      themes, dynamic color, large text and long labels. Check system bars,
+      gesture insets and the open keyboard for clipped or hidden controls.
+- [ ] Walk the main task one-handed and with TalkBack. Check contrast,
+      logical focus order, meaningful labels, 48 dp touch targets and
+      reduced motion. Confirm state is understandable without color.
+- [ ] Exercise populated, loading, empty, partial, denied, stale, offline
+      and error states where applicable. Confirm pending actions never
+      look complete. Check retry, cancellation, rotation and background
+      recovery for lost work or duplicate actions.
+- [ ] Inspect scrolling, transitions, keyboard movement, live audio and
+      media previews on hardware for dropped frames and delayed feedback.
+      Explicitly flag any unverified device behavior.
 
 - [ ] All spacing / radius / motion / elevation come from
       `HavenTokens` or `MaterialTheme.shapes`. No fresh `4.dp` /
       `8.dp` / `RoundedCornerShape(20.dp)` literals in screen files.
 - [ ] All colors come from `MaterialTheme.colorScheme`. No
       `Color(0x...)` literal outside `ui/theme/`.
-- [ ] Both light and dark theme rendered (toggle in Compose preview
-      or on the device).
 - [ ] Decorative icons have `contentDescription = null`; meaningful
       icons have a string. User-facing strings come from
       `stringResource`.

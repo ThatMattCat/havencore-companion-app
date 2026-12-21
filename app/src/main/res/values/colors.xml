@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#1A2332</color>
+    <!-- System artwork is drawn before the Compose theme is available. -->
+    <color name="haven_slate">#0F1622</color>
+    <color name="haven_slate_blue">#203D62</color>
+    <color name="haven_halo_light">#CDEEFF</color>
+    <color name="haven_halo_blue">#79A7FF</color>
+    <color name="haven_core">#FFB870</color>
+    <color name="splash_background">#FBFCFE</color>
 </resources>

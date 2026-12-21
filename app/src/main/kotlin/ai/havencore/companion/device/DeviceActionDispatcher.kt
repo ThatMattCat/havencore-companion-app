@@ -1,5 +1,6 @@
 package ai.havencore.companion.device
 
+import ai.havencore.companion.HavenCoreApp
 import ai.havencore.companion.data.DeviceAction
 import ai.havencore.companion.data.DeviceActionResult
 import ai.havencore.companion.data.SettingsRepository
@@ -32,8 +33,10 @@ class DeviceActionDispatcher(
     private val uploadApi: CompanionUploadApi,
 ) {
 
+    private val shared get() = (context.applicationContext as? HavenCoreApp)?.container?.display?.active?.value == true
+
     suspend fun dispatch(action: DeviceAction): DeviceActionResult = try {
-        when (action) {
+        if (shared) DeviceActionResult.Disabled else when (action) {
             is DeviceAction.SetAlarm -> setAlarm(action)
             is DeviceAction.CameraCapture -> captureAndUpload(action)
         }
@@ -98,6 +101,10 @@ class DeviceActionDispatcher(
 
         val cfg = settings.configFlow.first()
         val file = (captureResult as CaptureResult.Captured).file
+        if (shared) {
+            file.delete()
+            return DeviceActionResult.Cancelled
+        }
         Log.i(
             TAG,
             "$label uploading file=${file.absolutePath} bytes=${file.length()} " +

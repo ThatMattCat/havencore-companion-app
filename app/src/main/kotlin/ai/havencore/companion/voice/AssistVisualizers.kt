@@ -1,8 +1,9 @@
 package ai.havencore.companion.voice
 
 import ai.havencore.companion.audio.MicRecorder
+import ai.havencore.companion.ui.components.VoiceHalo
 import ai.havencore.companion.ui.theme.HavenTokens
-import androidx.compose.animation.core.LinearEasing
+import android.animation.ValueAnimator
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -38,14 +39,14 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 
-// Visualizer-specific dp and ms literals (bar widths, eq heights, mic-pulse
-// 120 ms, eq tween 180 ms, infinite periods 460–740 ms) are intentional
+// Visualizer-specific dp and ms literals (bar widths, eq heights,
+// eq tween 180 ms, infinite periods 460–740 ms) are intentional
 // visual constants for these primitives. Layout spacing and hero sizes
 // still flow through HavenTokens. See docs/design-system.md.
 
 private const val AMPLITUDE_HEADROOM = 6800f
 
-private fun normalizeAmplitude(amp: Int): Float {
+internal fun normalizeAmplitude(amp: Int): Float {
     val above = (amp - MicRecorder.MIN_PEAK_AMPLITUDE).coerceAtLeast(0).toFloat()
     return (above / AMPLITUDE_HEADROOM).coerceIn(0f, 1f)
 }
@@ -66,7 +67,7 @@ internal fun ConnectingRing() {
 }
 
 /**
- * Live mic-level visualizer. Outer halo scales with the *current* amplitude
+ * Live mic-level visualizer. Outer halo brightens with the current amplitude
  * reading; inner Mic-on-disc stays put. Reads the same StateFlow the
  * silence watcher consumes, so when the watcher decides to auto-stop the
  * UI is showing the same signal that triggered it.
@@ -75,28 +76,8 @@ internal fun ConnectingRing() {
 internal fun MicLevelHero(amplitudeFlow: StateFlow<Int>) {
     val amplitude by amplitudeFlow.collectAsState()
     val normalized = normalizeAmplitude(amplitude)
-    val scale by animateFloatAsState(
-        targetValue = 1.0f + normalized * 0.35f,
-        animationSpec = tween(durationMillis = 120, easing = LinearEasing),
-        label = "mic-pulse-scale",
-    )
-    val haloAlpha by animateFloatAsState(
-        targetValue = 0.18f + normalized * 0.45f,
-        animationSpec = tween(durationMillis = 120, easing = LinearEasing),
-        label = "mic-halo-alpha",
-    )
-
-    Box(
-        modifier = Modifier.size(HavenTokens.Hero.Disc),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(HavenTokens.Hero.Disc)
-                .scale(scale)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = haloAlpha)),
-        )
+    Box(Modifier.size(HavenTokens.Hero.Disc), contentAlignment = Alignment.Center) {
+        VoiceHalo(Modifier.matchParentSize(), normalized)
         Box(
             modifier = Modifier
                 .size(HavenTokens.Hero.InnerDisc)
@@ -120,6 +101,7 @@ internal fun MicLevelHero(amplitudeFlow: StateFlow<Int>) {
  */
 @Composable
 internal fun MicLevelEqualizer(amplitudeFlow: StateFlow<Int>) {
+    if (!ValueAnimator.areAnimatorsEnabled()) return
     val history = remember { mutableStateListOf(0, 0, 0, 0, 0) }
     LaunchedEffect(amplitudeFlow) {
         // Sampled at 150ms — slower than the recorder's 100ms poll so the
@@ -159,6 +141,10 @@ internal fun MicLevelEqualizer(amplitudeFlow: StateFlow<Int>) {
  */
 @Composable
 internal fun ThinkingDots() {
+    if (!ValueAnimator.areAnimatorsEnabled()) {
+        VoiceHalo(Modifier.size(HavenTokens.Hero.InnerDisc))
+        return
+    }
     val transition = rememberInfiniteTransition(label = "thinking-dots")
     Box(
         modifier = Modifier.size(HavenTokens.Hero.Disc),
@@ -200,37 +186,31 @@ internal fun ThinkingDots() {
  */
 @Composable
 internal fun SpeakingBars(active: Boolean) {
-    val transition = rememberInfiniteTransition(label = "speaking-bars")
+    val transition = if (active && ValueAnimator.areAnimatorsEnabled()) {
+        rememberInfiniteTransition(label = "speaking-bars")
+    } else null
     val periods = listOf(520, 680, 460, 740, 580)
     val phases = listOf(0, 180, 90, 250, 60)
     Box(
         modifier = Modifier.size(HavenTokens.Hero.Disc),
         contentAlignment = Alignment.Center,
     ) {
+        VoiceHalo(Modifier.matchParentSize())
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(HavenTokens.Spacing.sm),
-            modifier = Modifier.height(72.dp),
+            modifier = Modifier.height(HavenTokens.Layout.VoiceControl),
         ) {
             periods.forEachIndexed { i, period ->
-                val frac by transition.animateFloat(
+                val animated = transition?.animateFloat(
                     initialValue = 0.25f,
-                    targetValue = 1.0f,
+                    targetValue = 1f,
                     animationSpec = infiniteRepeatable(
-                        animation = tween(
-                            durationMillis = period,
-                            delayMillis = phases[i],
-                        ),
+                        animation = tween(durationMillis = period, delayMillis = phases[i]),
                         repeatMode = RepeatMode.Reverse,
                     ),
                     label = "bar-$i",
-                )
-                val target = if (active) frac else 0.2f
-                val animated by animateFloatAsState(
-                    targetValue = target,
-                    animationSpec = tween(durationMillis = 180),
-                    label = "bar-target-$i",
-                )
+                )?.value ?: if (active) listOf(0.4f, 0.7f, 1f, 0.55f, 0.35f)[i] else 0.2f
                 Box(
                     modifier = Modifier
                         .width(8.dp)

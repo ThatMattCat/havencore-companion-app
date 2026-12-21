@@ -9,6 +9,8 @@ import ai.havencore.companion.data.ServerConfig
 import ai.havencore.companion.net.ChatEvent
 import ai.havencore.companion.net.ChatWsSession
 import ai.havencore.companion.net.ParsedFrame
+import ai.havencore.companion.net.TtsStreamEvent
+import ai.havencore.companion.voice.avatar.VisemeTimeline
 import ai.havencore.companion.data.ThemeMode
 import ai.havencore.companion.ui.theme.HavenCoreTheme
 import ai.havencore.companion.ui.theme.resolveDarkTheme
@@ -38,6 +40,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
@@ -78,6 +82,13 @@ class HavenAssistSession(context: Context) : VoiceInteractionSession(context) {
         super.onCreate()
         Log.i(TAG, "session onCreate")
         lifecycleOwner = AssistLifecycleOwner().also { it.onCreate() }
+        sessionScope.launch {
+            app.display.active.first { it }
+            ws.close()
+            state.value = AssistUiState()
+            finish()
+            sessionScope.cancel()
+        }
         // The session Dialog's Window defaults to WRAP_CONTENT, which would
         // shrink the overlay to just the sheet's measured size. Force the
         // Window to fill the screen so the scrim region above the sheet is
@@ -126,6 +137,10 @@ class HavenAssistSession(context: Context) : VoiceInteractionSession(context) {
 
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
+        if (app.display.active.value) {
+            finish()
+            return
+        }
         Log.i(TAG, "onShow flags=$showFlags")
         lifecycleOwner.onStart()
         lifecycleOwner.onResume()
@@ -334,10 +349,12 @@ class HavenAssistSession(context: Context) : VoiceInteractionSession(context) {
                 is ChatEvent.ToolResult,
                 is ChatEvent.Reasoning,
                 is ChatEvent.Metric,
-                is ChatEvent.SummaryReset -> {
+                is ChatEvent.SummaryReset,
+                is ChatEvent.AvatarState -> {
                     // Slim overlay: thinking spinner is already showing,
                     // tool-result expanders / reasoning / metrics / summary
-                    // resets all live in the chat screen, not here.
+                    // resets all live in the chat screen, not here. The
+                    // avatar_state cue drives the Live2D overlay only.
                 }
             }
             is ParsedFrame.Unknown -> Log.w(TAG, "unknown event type=${frame.type}")
@@ -351,15 +368,51 @@ class HavenAssistSession(context: Context) : VoiceInteractionSession(context) {
             finish()
             return
         }
-        val spoken = app.ttsApi.speak(cfg.baseUrl, text).getOrNull()
-        if (spoken == null) {
-            Log.w(TAG, "TTS failed; finishing without playback")
+        // Streaming path: NDJSON events feed the player sentence-by-sentence
+        // and the viseme scheduler one shifted cue batch per chunk. The
+        // player's cumulative-position poll lines up with the timeline's
+        // cumulative cue times.
+        var streamStarted = false
+        var streamFailed = false
+        try {
+            app.ttsStreamApi.speak(cfg.baseUrl, text)
+                .catch { t ->
+                    Log.w(TAG, "stream failed; falling back to no-tts finish", t)
+                    streamFailed = true
+                }
+                .collect { event ->
+                    when (event) {
+                        is TtsStreamEvent.Start -> {
+                            app.ttsPlayer.startStream(event.streamId)
+                            app.visemeScheduler.setTimeline(VisemeTimeline())
+                            streamStarted = true
+                        }
+                        is TtsStreamEvent.Audio -> {
+                            app.ttsPlayer.appendChunk(event.decode(), event.seq, event.offsetMs)
+                        }
+                        is TtsStreamEvent.Visemes -> {
+                            app.visemeScheduler.appendCues(event.cues, event.offsetMs)
+                        }
+                        is TtsStreamEvent.Done -> {
+                            app.ttsPlayer.finishStream()
+                        }
+                        is TtsStreamEvent.Err -> {
+                            Log.w(TAG, "stream error seq=${event.seq}: ${event.detail}")
+                            streamFailed = true
+                            app.ttsPlayer.stop()
+                        }
+                    }
+                }
+        } catch (t: Throwable) {
+            Log.w(TAG, "stream consumer crashed", t)
+            streamFailed = true
+        }
+        if (streamFailed || !streamStarted) {
             delay(500)
             finish()
             return
         }
-        app.ttsPlayer.play(spoken.bytes, spoken.contentType)
-        // Wait for the player to leave Loading/Playing (i.e. Idle or Error).
+        // Wait for the player to drain (Idle or Error).
         app.ttsPlayer.state
             .filter { it !is TtsPlayer.State.Loading && it !is TtsPlayer.State.Playing }
             .first()

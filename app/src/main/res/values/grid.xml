@@ -1,0 +1,31 @@
+<resources>
+    <string name="grid_all">All</string>
+    <string name="grid_readings">Readings</string>
+    <string name="grid_climate">Climate</string>
+    <string name="grid_other">Other</string>
+    <string name="grid_unnamed">Device</string>
+    <string name="grid_view">View only</string>
+    <string name="grid_adjust">%1$s for %2$s</string>
+    <string name="grid_current_level">Currently %1$d%%</string>
+    <string name="grid_preview">Layout preview</string>
+    <string name="grid_back">Back to editor</string>
+    <string name="grid_expand">Expand clock</string>
+    <string name="grid_collapse">Collapse clock</string>
+    <string name="grid_owner">Owner mode</string>
+    <string name="grid_duplicates">Some tiles have matching names. Give them distinct labels so everyone can tell them apart.</string>
+    <string name="grid_temperature">Temperature</string>
+    <string name="grid_humidity">Humidity</string>
+    <string name="grid_battery">Battery</string>
+    <string name="grid_power">Power</string>
+    <string name="grid_energy">Energy</string>
+    <string name="grid_current">Current</string>
+    <string name="grid_voltage">Voltage</string>
+    <string name="grid_co2">Carbon dioxide</string>
+    <string name="grid_illuminance">Illuminance</string>
+    <string name="grid_pressure">Pressure</string>
+    <string name="grid_wind">Wind speed</string>
+    <string name="grid_rain">Rainfall</string>
+    <string name="grid_less">less than %1$s</string>
+    <string name="grid_more">greater than %1$s</string>
+    <string name="grid_accessible">%1$s, %2$s</string>
+</resources>

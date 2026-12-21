@@ -6,7 +6,9 @@ import ai.havencore.companion.net.ChatEvent
 import kotlinx.serialization.json.JsonObject
 
 data class ChatUiState(
-    val agentLabel: String = "havencore",
+    val loadingHistory: Boolean = false,
+    val historyUnavailable: Boolean = false,
+    val audioLoading: Boolean = false,
     val sessionId: String? = null,
     val turns: List<TurnItem> = emptyList(),
     val draft: String = "",

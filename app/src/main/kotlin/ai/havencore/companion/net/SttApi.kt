@@ -12,7 +12,7 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 
 @Serializable
-private data class TranscribeResponse(
+internal data class TranscribeResponse(
     val text: String = "",
     val language: String? = null,
 )
@@ -32,6 +32,7 @@ class SttApi(sharedClient: OkHttpClient) {
         baseUrl: String,
         file: File,
         language: String? = null,
+        contentType: String = "audio/mp4",
     ): Result<String> = withContext(Dispatchers.IO) {
         if (baseUrl.isBlank()) {
             return@withContext Result.failure(IllegalArgumentException("Server URL is empty"))
@@ -39,17 +40,7 @@ class SttApi(sharedClient: OkHttpClient) {
         if (!file.exists() || file.length() == 0L) {
             return@withContext Result.failure(IllegalArgumentException("Audio file is empty or missing"))
         }
-        val url = "${baseUrl.trimEnd('/')}/api/stt/transcribe"
-        val body = MultipartBody.Builder()
-            .setType(MultipartBody.FORM)
-            .addFormDataPart(
-                "file", file.name,
-                file.asRequestBody("audio/mp4".toMediaType()),
-            )
-            .also { if (!language.isNullOrBlank()) it.addFormDataPart("language", language) }
-            .addFormDataPart("response_format", "json")
-            .build()
-        val req = Request.Builder().url(url).post(body).build()
+        val req = transcriptionRequest(baseUrl, file, language, contentType)
         runCatching {
             client.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) {
@@ -62,4 +53,18 @@ class SttApi(sharedClient: OkHttpClient) {
             }
         }
     }
+}
+
+internal fun transcriptionRequest(baseUrl: String, file: File, language: String?, contentType: String): Request {
+    val url = "${baseUrl.trimEnd('/')}/api/stt/transcribe"
+    val body = MultipartBody.Builder()
+        .setType(MultipartBody.FORM)
+        .addFormDataPart(
+            "file", file.name,
+            file.asRequestBody(contentType.toMediaType()),
+        )
+        .also { if (!language.isNullOrBlank()) it.addFormDataPart("language", language) }
+        .addFormDataPart("response_format", "json")
+        .build()
+    return Request.Builder().url(url).post(body).build()
 }

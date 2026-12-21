@@ -7,4 +7,8 @@
     <cache-path
         name="companion_photos"
         path="photos/" />
+    <!-- Review inputs stay outside all shared and camera paths. -->
+    <cache-path name="speech" path="studio-output/" />
+    <cache-path name="art" path="image-output/" />
+    <cache-path name="capture" path="vision-camera/" />
 </paths>

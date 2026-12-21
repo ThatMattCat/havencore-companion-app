@@ -129,6 +129,18 @@ sealed class ChatEvent {
         val id: String? = null,
         val device_id: String? = null,
     ) : ChatEvent()
+
+    // Live2D facial-expression cue. Emitted once per turn, right before
+    // `done`, when the assistant's reply carried an <<EXPRESSION:...>>
+    // sentinel. `expression` is one of the fixed affect-enum values
+    // (neutral / happy / sad / surprised / thinking / concerned / playful);
+    // an unknown value is already collapsed to neutral server-side. Drives
+    // the avatar's face only — independent of the viseme mouth channel.
+    @Serializable
+    @SerialName("avatar_state")
+    data class AvatarState(
+        val expression: String = "neutral",
+    ) : ChatEvent()
 }
 
 @Serializable
@@ -156,6 +168,7 @@ private val knownEventTypes: Set<String> = setOf(
     "error",
     "summary_reset",
     "device_action",
+    "avatar_state",
 )
 
 fun parseChatFrame(raw: String): ParsedFrame {

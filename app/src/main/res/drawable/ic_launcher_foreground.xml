@@ -1,10 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M64,30 A24,24 0 1,0 64,78 A18,18 0 1,1 64,30 Z" />
+        android:pathData="@string/haven_halo_path"
+        android:strokeLineCap="round"
+        android:strokeWidth="8">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:startX="42" android:startY="34"
+                android:endX="66" android:endY="74"
+                android:startColor="@color/haven_halo_light"
+                android:endColor="@color/haven_halo_blue" />
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="@color/haven_core"
+        android:pathData="@string/haven_core_path" />
 </vector>

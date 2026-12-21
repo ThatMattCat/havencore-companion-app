@@ -1,0 +1,230 @@
+package ai.havencore.companion.ui.today
+
+import ai.havencore.companion.R.string as S
+import ai.havencore.companion.data.SettingsRepository
+import ai.havencore.companion.net.StudioHttpError
+import ai.havencore.companion.pairing.*
+import android.app.KeyguardManager
+import android.graphics.Bitmap
+import android.os.SystemClock
+import androidx.compose.runtime.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
+
+internal enum class VisitorPanel { Snapshot, Event, Profile, Choose, Confirm, Filters }
+
+/** Owned by one resumed, unlocked composition. No profile, draft, photo or
+ * pending review survives a pause in a ViewModel, saved state or disk cache. */
+internal class VisitorSession(
+    val page: Destination, private val scope: CoroutineScope, private val origin: String,
+    private val id: String, private val pairing: PairingController,
+    private val settings: SettingsRepository, private val lock: KeyguardManager,
+) {
+    var cameras by mutableStateOf(emptyList<CameraView>())
+        private set
+    var people by mutableStateOf(emptyList<Person>())
+        private set
+    var timeline by mutableStateOf<Timeline?>(null)
+        private set
+    private val defaults = DetectionFilters(limit = if (page == Destination.Unknowns) 100 else 50)
+    var filters by mutableStateOf(defaults)
+        private set
+    var panel by mutableStateOf<VisitorPanel?>(null)
+        private set
+    var camera by mutableStateOf<CameraView?>(null)
+        private set
+    var event by mutableStateOf<Detection?>(null)
+        private set
+    var profile by mutableStateOf<Person?>(null)
+        private set
+    var photo by mutableStateOf<ReferencePhoto?>(null)
+        private set
+    var frame by mutableStateOf<Bitmap?>(null)
+        private set
+    var fetched by mutableLongStateOf(0L)
+        private set
+    var choice by mutableStateOf<VisitorReview?>(null)
+        private set
+    var loading by mutableStateOf(false)
+        private set
+    var saving by mutableStateOf(false)
+        private set
+    var failure by mutableStateOf<Int?>(null)
+        private set
+    var notice by mutableStateOf<Int?>(null)
+        private set
+    private var request: Job? = null
+    private var expiry: Job? = null
+    private var active = false
+    val canReview get() = event?.unknown == true && timeline?.can_review == true
+
+    private suspend fun api(): VisitorApi = withContext(Dispatchers.IO) {
+        if (settings.wallDisplayEnabledFlow.first() || httpsOrigin(settings.configFlow.first().baseUrl) != origin ||
+            lock.isDeviceLocked || lock.isKeyguardLocked) throw RoomError(401)
+        pairing.visitors(origin, id)
+    }
+
+    fun start() {
+        active = true
+        refresh()
+    }
+
+    fun stop() {
+        active = false
+        saving = false
+        reset()
+    }
+
+    fun close() {
+        if (saving) return
+        request?.cancel()
+        loading = false
+        failure = null
+        panel = null
+        camera = null
+        event = null
+        profile = null
+        photo = null
+        frame = null
+        choice = null
+        if (page != Destination.People) people = emptyList()
+    }
+
+    private fun reset() {
+        close()
+        expiry?.cancel()
+        cameras = emptyList()
+        people = emptyList()
+        timeline = null
+        filters = defaults
+        notice = null
+    }
+
+    private fun run(write: Boolean = false, block: suspend (VisitorApi) -> Unit) {
+        if (!active || saving) return
+        request?.cancel()
+        saving = write
+        loading = true
+        failure = null
+        notice = null
+        request = scope.launch(Dispatchers.Main.immediate) {
+            try {
+                block(api())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val status = (e as? StudioHttpError)?.code ?: (e as? RoomError)?.status
+                saving = false
+                if (write || status == 401 || status == 403) reset()
+                failure = when {
+                    status == 401 -> S.room_revoked
+                    status == 403 -> if (page == Destination.Cameras) S.vis_camera_denied else S.vis_people_denied
+                    write && status == 409 -> S.vis_changed
+                    write -> S.vis_uncertain
+                    status == 404 || status == 410 -> S.vis_missing
+                    status == 409 -> S.vis_unavailable
+                    else -> S.vis_offline
+                }
+            } finally {
+                if (isActive) {
+                    loading = false
+                    saving = false
+                }
+            }
+        }
+    }
+
+    fun refresh(query: DetectionFilters = filters, result: Int? = null) {
+        if (!active || saving) return
+        reset()
+        filters = query
+        run { api ->
+            when (page) {
+                Destination.Cameras -> cameras = api.cameras()
+                Destination.People -> people = api.people()
+                else -> timeline = api.timeline(filters, page == Destination.Unknowns)
+            }
+            expiry = scope.launch {
+                delay(120_000)
+                if (!saving) {
+                    reset()
+                    failure = S.vis_expired
+                }
+            }
+        }
+        notice = result
+    }
+
+    fun filter() { panel = VisitorPanel.Filters }
+
+    fun view(row: CameraView) {
+        if (!row.available) return
+        close()
+        panel = VisitorPanel.Snapshot
+        camera = row
+        run {
+            frame = it.current(row)
+            fetched = SystemClock.elapsedRealtime()
+        }
+    }
+
+    fun inspect(row: Detection) {
+        close()
+        panel = VisitorPanel.Event
+        event = row
+        run { frame = it.savedFrame(row) }
+    }
+
+    fun show(id: String) {
+        close()
+        panel = VisitorPanel.Profile
+        run { api ->
+            val person = api.profile(id)
+            profile = person
+            val first = person.images.firstOrNull() ?: return@run
+            photo = first
+            frame = api.photo(person, first)
+        }
+    }
+
+    fun select(row: ReferencePhoto) {
+        val person = profile ?: return
+        photo = row
+        frame = null
+        run { frame = it.photo(person, row) }
+    }
+
+    fun identify() {
+        if (!canReview || frame == null) return
+        panel = VisitorPanel.Choose
+        run { people = it.people() }
+    }
+
+    fun confirm(value: VisitorReview) {
+        if (!canReview || loading || saving || (value.action == "confirm" && frame == null)) return
+        choice = value
+        panel = VisitorPanel.Confirm
+    }
+
+    fun cancel() {
+        if (saving) return
+        choice = null
+        panel = VisitorPanel.Event
+    }
+
+    fun submit() {
+        val row = event ?: return
+        val target = choice ?: return
+        if (panel != VisitorPanel.Confirm || !canReview || saving || loading) return
+        choice = null
+        run(write = true) {
+            val result = it.review(row, target)
+            saving = false
+            refresh(result = when {
+                result.review_state == "rejected" -> S.vis_ignored
+                result.embedding_contributed -> S.vis_enrolled
+                else -> S.vis_labeled
+            })
+        }
+    }
+}

@@ -16,6 +16,28 @@ import androidx.compose.ui.unit.dp
  */
 object HavenTokens {
 
+    object Layout {
+        val ReadingWidth = 600.dp
+        val TouchTarget = 48.dp
+        val VoiceControl = 56.dp
+        val DetailHeight = 200.dp
+    }
+
+    object Dashboard {
+        val Thin = 72.dp
+        val CompactMin = 108.dp
+        val CompactMax = 156.dp
+        val ScenicMin = 248.dp
+        val ScenicMax = 520.dp
+        val CellMin = 86.dp
+        val PortraitCell = 100.dp
+        val CellMax = 132.dp
+        val TwoColumns = 352.dp
+        val ThreeColumns = 672.dp
+        val FourColumns = 864.dp
+        val Border = 1.dp
+    }
+
     object Spacing {
         val xs: Dp = 4.dp
         val sm: Dp = 8.dp
@@ -41,6 +63,7 @@ object HavenTokens {
         const val Fast: Int = 150
         const val Standard: Int = 200
         const val Slow: Int = 220
+        const val MoonDrift: Int = 5_600
 
         val EmphasizedDecelerate: Easing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f)
         val Standard1: Easing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)

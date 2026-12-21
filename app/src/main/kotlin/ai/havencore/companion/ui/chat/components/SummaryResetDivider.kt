@@ -1,5 +1,6 @@
 package ai.havencore.companion.ui.chat.components
 
+import ai.havencore.companion.R
 import ai.havencore.companion.ui.theme.HavenTokens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,7 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 
 @Composable
 fun SummaryResetDivider(reason: String, summary: String, modifier: Modifier = Modifier) {
@@ -34,10 +35,10 @@ fun SummaryResetDivider(reason: String, summary: String, modifier: Modifier = Mo
             Icon(
                 Icons.Default.Restore,
                 contentDescription = null,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(HavenTokens.Spacing.lg),
             )
             Text(
-                text = "Summary reset · ${reason.replace('_', ' ')}",
+                text = stringResource(if (reason == "prior_summary") R.string.chat_prior else R.string.chat_summary),
                 style = MaterialTheme.typography.labelSmall,
             )
             HorizontalDivider(modifier = Modifier.weight(1f))

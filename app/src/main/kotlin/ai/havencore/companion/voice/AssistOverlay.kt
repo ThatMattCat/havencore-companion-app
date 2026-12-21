@@ -1,46 +1,19 @@
 package ai.havencore.companion.voice
 
+import ai.havencore.companion.R
 import ai.havencore.companion.audio.TtsPlayer
-import ai.havencore.companion.ui.components.BottomSheetSurface
-import ai.havencore.companion.ui.components.HeroDisc
-import ai.havencore.companion.ui.components.StatusPill
+import ai.havencore.companion.ui.chat.components.UserBubble
+import ai.havencore.companion.ui.components.*
 import ai.havencore.companion.ui.theme.HavenTokens
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.togetherWith
+import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.MicOff
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -48,17 +21,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource as label
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.StateFlow
 
-/**
- * Bottom-sheet assist overlay. The outer Box paints the M3 scrim
- * across the whole window (the session Window is sized MATCH_PARENT)
- * and dismisses on any tap. The inner [BottomSheetSurface] is anchored
- * at the bottom, grows / shrinks with content (capped at 72 % of
- * screen height), and eats taps so sheet content does not bubble up
- * to the scrim.
- */
+/** Keep dismissal reachable even when the reply is longer than the sheet. */
 @Composable
 fun AssistOverlay(
     stateFlow: StateFlow<AssistUiState>,
@@ -69,221 +40,83 @@ fun AssistOverlay(
     onStopMic: () -> Unit = {},
 ) {
     val state by stateFlow.collectAsState()
-    val maxSheetHeight = LocalConfiguration.current.screenHeightDp.dp * 0.72f
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))
-            .pointerInput(Unit) {
-                detectTapGestures(onTap = { onDismiss() })
-            },
-    ) {
+    val player by ttsStateFlow.collectAsState()
+    val maxHeight = LocalConfiguration.current.screenHeightDp.dp * 0.8f
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))
+        .pointerInput(onDismiss) { detectTapGestures(onTap = { onDismiss() }) },
+        contentAlignment = Alignment.BottomCenter) {
         BottomSheetSurface(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .pointerInput(Unit) {
-                    // Eat taps on the sheet so they do not bubble up to
-                    // the scrim's dismiss handler.
-                    detectTapGestures(onTap = {})
-                },
-            maxHeight = maxSheetHeight,
+            modifier = Modifier.widthIn(max = HavenTokens.Layout.ReadingWidth)
+                .pointerInput(Unit) { detectTapGestures(onTap = {}) },
+            minHeight = minOf(HavenTokens.Hero.Disc * 2, maxHeight),
+            maxHeight = maxHeight,
         ) {
-            Spacer(modifier = Modifier.size(HavenTokens.Spacing.sm))
-            HeaderRow(state.phase)
-            Spacer(modifier = Modifier.size(HavenTokens.Spacing.xl))
-            PhaseBody(
-                state = state,
-                amplitudeFlow = amplitudeFlow,
-                ttsStateFlow = ttsStateFlow,
-                onOpenApp = onOpenApp,
-                onStopMic = onStopMic,
-                onDismiss = onDismiss,
-            )
-            Spacer(modifier = Modifier.size(HavenTokens.Spacing.xl))
-        }
-    }
-}
-
-@Composable
-private fun HeaderRow(phase: Phase) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(
-            text = "HavenCore",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        PhaseStatusPill(phase)
-    }
-}
-
-@Composable
-private fun PhaseStatusPill(phase: Phase) {
-    val (label, container, content) = when (phase) {
-        Phase.Connecting -> Triple(
-            "Connecting",
-            MaterialTheme.colorScheme.secondaryContainer,
-            MaterialTheme.colorScheme.onSecondaryContainer,
-        )
-        Phase.Listening -> Triple(
-            "Listening",
-            MaterialTheme.colorScheme.primaryContainer,
-            MaterialTheme.colorScheme.onPrimaryContainer,
-        )
-        Phase.Transcribing -> Triple(
-            "Hearing you",
-            MaterialTheme.colorScheme.secondaryContainer,
-            MaterialTheme.colorScheme.onSecondaryContainer,
-        )
-        Phase.Thinking -> Triple(
-            "Thinking",
-            MaterialTheme.colorScheme.secondaryContainer,
-            MaterialTheme.colorScheme.onSecondaryContainer,
-        )
-        Phase.Replying -> Triple(
-            "Speaking",
-            MaterialTheme.colorScheme.tertiaryContainer,
-            MaterialTheme.colorScheme.onTertiaryContainer,
-        )
-        Phase.NoSpeech -> Triple(
-            "No speech",
-            MaterialTheme.colorScheme.surfaceVariant,
-            MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Phase.PermissionMissing -> Triple(
-            "Permission needed",
-            MaterialTheme.colorScheme.errorContainer,
-            MaterialTheme.colorScheme.onErrorContainer,
-        )
-        Phase.Error -> Triple(
-            "Error",
-            MaterialTheme.colorScheme.errorContainer,
-            MaterialTheme.colorScheme.onErrorContainer,
-        )
-    }
-    StatusPill(label = label, container = container, content = content)
-}
-
-@Composable
-private fun PhaseBody(
-    state: AssistUiState,
-    amplitudeFlow: StateFlow<Int>,
-    ttsStateFlow: StateFlow<TtsPlayer.State>,
-    onOpenApp: () -> Unit,
-    onStopMic: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AnimatedContent(
-        targetState = state.phase,
-        transitionSpec = {
-            (fadeIn(tween(HavenTokens.Motion.Standard)) +
-                slideInVertically(tween(HavenTokens.Motion.Standard)) { it / 6 }) togetherWith
-                fadeOut(tween(HavenTokens.Motion.Fast)) using SizeTransform(clip = false)
-        },
-        contentKey = { it::class },
-        label = "phase-body",
-    ) { phase ->
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(HavenTokens.Spacing.lg),
-        ) {
-            when (phase) {
-                Phase.Connecting -> ConnectingRing()
-
-                Phase.Listening -> {
-                    MicLevelHero(amplitudeFlow)
-                    MicLevelEqualizer(amplitudeFlow)
-                    Spacer(modifier = Modifier.size(HavenTokens.Spacing.xs))
-                    StopButton(onStopMic)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                HavenMark()
+                Text(label(R.string.app_name), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Rounded.Close, label(R.string.home_close))
                 }
-
-                Phase.Transcribing -> {
-                    ConnectingRing()
-                    Text(
-                        text = "Hearing you…",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                Phase.Thinking -> {
-                    ThinkingDots()
-                    if (state.transcript.isNotBlank()) TranscriptBubble(state.transcript)
-                    if (state.toolCount > 0) {
-                        AssistChip(
-                            onClick = {},
-                            label = { Text("using ${state.toolCount} tools") },
-                            colors = AssistChipDefaults.assistChipColors(),
-                        )
+            }
+            PhaseStatus(state.phase, player)
+            AnimatedSwap(state.phase, Modifier.weight(1f, fill = false).navigationBarsPadding(),
+                label = "assist-phase") { phase ->
+                Column(
+                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = Space.md),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(Space.md),
+                ) {
+                    when (phase) {
+                        Phase.Connecting, Phase.Transcribing -> ConnectingRing()
+                        Phase.Listening -> {
+                            MicLevelHero(amplitudeFlow)
+                            MicLevelEqualizer(amplitudeFlow)
+                            FilledTonalButton(onClick = onStopMic,
+                                modifier = Modifier.heightIn(min = HavenTokens.Layout.TouchTarget)) {
+                                Icon(Icons.Rounded.Stop, null)
+                                Spacer(Modifier.width(Space.sm))
+                                Text(label(R.string.assist_stop))
+                            }
+                        }
+                        Phase.Thinking -> {
+                            ThinkingDots()
+                            if (state.transcript.isNotBlank()) UserBubble(state.transcript)
+                            val counts = listOfNotNull(
+                                state.toolCount.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.home_tool_count, it, it) },
+                                state.actionCount.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.assist_actions, it, it) },
+                            )
+                            if (counts.isNotEmpty()) Text(counts.joinToString(" · "), style = MaterialTheme.typography.labelLarge)
+                        }
+                        Phase.Replying -> {
+                            SpeakingBars(active = player is TtsPlayer.State.Playing)
+                            if (state.transcript.isNotBlank()) UserBubble(state.transcript)
+                            if (state.reply.isNotBlank()) {
+                                Text(state.reply, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleLarge)
+                            }
+                        }
+                        Phase.NoSpeech, Phase.PermissionMissing, Phase.Error -> {
+                            val colors = MaterialTheme.colorScheme
+                            val quiet = phase == Phase.NoSpeech
+                            val permission = phase == Phase.PermissionMissing
+                            HeroDisc(when {
+                                quiet -> Icons.Rounded.MicOff
+                                permission -> Icons.Rounded.Mic
+                                else -> Icons.Rounded.ErrorOutline
+                            }, if (quiet) colors.secondaryContainer else colors.errorContainer,
+                                if (quiet) colors.onSecondaryContainer else colors.onErrorContainer)
+                            Text(when {
+                                quiet -> label(R.string.assist_missed)
+                                permission -> label(R.string.assist_permission)
+                                else -> state.errorMessage ?: label(R.string.assist_unknown)
+                            })
+                            if (permission) {
+                                Button(onClick = onOpenApp) { Text(label(R.string.assist_open)) }
+                            } else {
+                                TextButton(onClick = onDismiss) { Text(label(R.string.assist_dismiss)) }
+                            }
+                        }
                     }
-                    if (state.actionCount > 0) {
-                        AssistChip(
-                            onClick = {},
-                            label = {
-                                Text(
-                                    if (state.actionCount == 1) "1 action"
-                                    else "${state.actionCount} actions",
-                                )
-                            },
-                            colors = AssistChipDefaults.assistChipColors(),
-                        )
-                    }
-                }
-
-                Phase.Replying -> {
-                    val ttsState by ttsStateFlow.collectAsState()
-                    val active = ttsState is TtsPlayer.State.Loading ||
-                        ttsState is TtsPlayer.State.Playing
-                    SpeakingBars(active = active)
-                    if (state.transcript.isNotBlank()) TranscriptBubble(state.transcript)
-                    if (state.reply.isNotBlank()) ReplyBubble(state.reply)
-                }
-
-                Phase.NoSpeech -> {
-                    HeroDisc(
-                        icon = Icons.Filled.MicOff,
-                        discColor = MaterialTheme.colorScheme.surfaceVariant,
-                        iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = "Didn't catch that",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    TextButton(onClick = onDismiss) { Text("Dismiss") }
-                }
-
-                Phase.PermissionMissing -> {
-                    HeroDisc(
-                        icon = Icons.Filled.Mic,
-                        discColor = MaterialTheme.colorScheme.errorContainer,
-                        iconColor = MaterialTheme.colorScheme.onErrorContainer,
-                    )
-                    Text(
-                        text = "Microphone permission required",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    OutlinedButton(onClick = onOpenApp) { Text("Open HavenCore") }
-                }
-
-                Phase.Error -> {
-                    HeroDisc(
-                        icon = Icons.Filled.ErrorOutline,
-                        discColor = MaterialTheme.colorScheme.errorContainer,
-                        iconColor = MaterialTheme.colorScheme.onErrorContainer,
-                    )
-                    Text(
-                        text = state.errorMessage ?: "Something went wrong",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    TextButton(onClick = onDismiss) { Text("Dismiss") }
                 }
             }
         }
@@ -291,65 +124,27 @@ private fun PhaseBody(
 }
 
 @Composable
-private fun StopButton(onClick: () -> Unit) {
-    FilledTonalIconButton(
-        onClick = onClick,
-        modifier = Modifier.size(64.dp),
-        shape = CircleShape,
-        colors = IconButtonDefaults.filledTonalIconButtonColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer,
-            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-        ),
-    ) {
-        Icon(
-            imageVector = Icons.Filled.Stop,
-            contentDescription = "Stop listening",
-            modifier = Modifier.size(32.dp),
-        )
-    }
-}
-
-@Composable
-private fun TranscriptBubble(text: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.End,
-    ) {
-        Card(
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            ),
-            shape = MaterialTheme.shapes.large,
-            modifier = Modifier.fillMaxWidth(0.75f),
-        ) {
-            Text(
-                text = text,
-                modifier = Modifier.padding(
-                    horizontal = HavenTokens.Spacing.md,
-                    vertical = HavenTokens.Spacing.sm,
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-            )
+private fun PhaseStatus(phase: Phase, player: TtsPlayer.State) {
+    val colors = MaterialTheme.colorScheme
+    val name = when (phase) {
+        Phase.Connecting -> R.string.assist_connecting
+        Phase.Listening -> R.string.assist_listening
+        Phase.Transcribing -> R.string.assist_transcribing
+        Phase.Thinking -> R.string.assist_thinking
+        Phase.Replying -> when (player) {
+            TtsPlayer.State.Playing -> R.string.assist_speaking
+            TtsPlayer.State.Loading -> R.string.chat_loading_audio
+            else -> R.string.assist_reply
         }
+        Phase.NoSpeech -> R.string.assist_silence
+        Phase.PermissionMissing -> R.string.assist_need
+        Phase.Error -> R.string.assist_error
     }
-}
-
-@Composable
-private fun ReplyBubble(text: String) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-    ) {
-        Text(
-            text = text,
-            modifier = Modifier.padding(
-                horizontal = HavenTokens.Spacing.lg,
-                vertical = HavenTokens.Spacing.md,
-            ),
-            style = MaterialTheme.typography.bodyLarge,
-        )
+    val (container, content) = when (phase) {
+        Phase.Listening -> colors.primaryContainer to colors.onPrimaryContainer
+        Phase.Replying -> colors.tertiaryContainer to colors.onTertiaryContainer
+        Phase.Error, Phase.PermissionMissing -> colors.errorContainer to colors.onErrorContainer
+        else -> colors.secondaryContainer to colors.onSecondaryContainer
     }
+    StatusPill(label(name), container, content, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
 }

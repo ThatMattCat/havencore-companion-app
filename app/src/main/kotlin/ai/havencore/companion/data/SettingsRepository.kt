@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -18,6 +19,9 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 class SettingsRepository(context: Context) {
     private val store = context.applicationContext.dataStore
 
+    private val favoritePairing = stringPreferencesKey("favorite_pairing")
+    private val favorites = stringSetPreferencesKey("favorite_entities")
+    private val keyHomePins = stringPreferencesKey("home_pins")
     private val keyBaseUrl = stringPreferencesKey("base_url")
     private val keyDeviceName = stringPreferencesKey("device_name")
     private val keyLastSessionId = stringPreferencesKey("last_session_id")
@@ -38,6 +42,12 @@ class SettingsRepository(context: Context) {
         booleanPreferencesKey("companion_camera_read_text_enabled")
     private val keyCompanionCameraWhoIsInViewEnabled =
         booleanPreferencesKey("companion_camera_who_is_in_view_enabled")
+    private val keyWallReviewed = booleanPreferencesKey("wall_reviewed")
+    private val keyWallDisplayEnabled = booleanPreferencesKey("wall_display_enabled")
+    private val keyWakeWordModelAsset = stringPreferencesKey("wakeword_model_asset")
+    private val keyWakeWordThresholdMilli = longPreferencesKey("wakeword_threshold_milli")
+    private val keyAvatarOverlayEnabled = booleanPreferencesKey("avatar_overlay_enabled")
+    private val keyAvatarIdleTimeoutMs = longPreferencesKey("avatar_idle_timeout_ms")
 
     val configFlow: Flow<ServerConfig> = store.data.map { prefs ->
         ServerConfig(
@@ -55,8 +65,33 @@ class SettingsRepository(context: Context) {
     suspend fun update(baseUrl: String, deviceName: String) {
         val cleaned = baseUrl.trim().trimEnd('/')
         store.edit { prefs ->
+            if (prefs[keyBaseUrl] != cleaned) prefs.remove(keyHomePins)
             prefs[keyBaseUrl] = cleaned
             prefs[keyDeviceName] = deviceName.trim()
+        }
+    }
+
+    internal fun favorites(pairingId: String) = store.data.map {
+        if (it[favoritePairing] == pairingId) it[favorites].orEmpty() else emptySet()
+    }
+
+    internal suspend fun toggleFavorite(pairingId: String, entityId: String) {
+        store.edit {
+            val ids = if (it[favoritePairing] == pairingId) it[favorites].orEmpty() else emptySet()
+            it[favoritePairing] = pairingId
+            it[favorites] = if (entityId in ids) ids - entityId else ids + entityId
+        }
+    }
+
+    val homePinsFlow: Flow<List<String>> = store.data.map { prefs ->
+        prefs[keyHomePins].orEmpty().split(',').filter(String::isNotBlank)
+    }
+
+    suspend fun editHomePins(baseUrl: String, transform: (List<String>) -> List<String>) {
+        store.edit { prefs ->
+            if (prefs[keyBaseUrl] != baseUrl) return@edit
+            val pins = prefs[keyHomePins].orEmpty().split(',').filter(String::isNotBlank)
+            prefs[keyHomePins] = transform(pins).distinct().joinToString(",")
         }
     }
 
@@ -179,10 +214,103 @@ class SettingsRepository(context: Context) {
         store.edit { prefs -> prefs[keyCompanionCameraWhoIsInViewEnabled] = enabled }
     }
 
+    // Wall-display / wake-word.
+    //
+    // Default OFF — phone users get the unchanged behavior. Flipping this on
+    // is the user's signal that this install is a kiosk; HavenCoreApp starts
+    // MicrophoneForegroundService on cold start when it's true.
+    val wallDisplayEnabledFlow: Flow<Boolean> =
+        store.data.map { prefs -> prefs[keyWallDisplayEnabled] ?: false }
+
+    val needsWallReview = store.data.map { it[keyWallDisplayEnabled] == true && it[keyWallReviewed] != true }
+
+    suspend fun wallDisplayEnabled(): Boolean = wallDisplayEnabledFlow.first()
+
+    suspend fun setWallDisplayEnabled(on: Boolean) {
+        store.edit { prefs ->
+            prefs[keyWallDisplayEnabled] = on
+            prefs[keyWallReviewed] = true
+        }
+    }
+
+    // Asset filename (under assets/wakeword/) for the wake-word classifier
+    // ONNX. The lib resolves it relative to AssetManager. Configurable so the
+    // custom hey_selene.onnx can swap in by changing this string only.
+    val wakeWordModelAssetFlow: Flow<String> = store.data.map { prefs ->
+        prefs[keyWakeWordModelAsset] ?: DEFAULT_WAKEWORD_MODEL_ASSET
+    }
+
+    suspend fun setWakeWordModelAsset(asset: String) {
+        store.edit { prefs -> prefs[keyWakeWordModelAsset] = asset }
+    }
+
+    // Threshold stored as integer milli-units to keep types simple in
+    // DataStore (no floatPreferencesKey here). 50 -> 0.050f.
+    val wakeWordThresholdFlow: Flow<Float> = store.data.map { prefs ->
+        val milli = prefs[keyWakeWordThresholdMilli] ?: DEFAULT_WAKEWORD_THRESHOLD_MILLI
+        milli / 1000f
+    }
+
+    suspend fun setWakeWordThreshold(value: Float) {
+        val milli = (value * 1000f).toLong().coerceIn(1L, 1000L)
+        store.edit { prefs -> prefs[keyWakeWordThresholdMilli] = milli }
+    }
+
+    // Live2D avatar overlay. When on, MicrophoneForegroundService routes
+    // detected wake-utterances to AvatarOverlayService (overlay-on-HA path)
+    // instead of MainActivity (legacy fullscreen-chat path).
+    //
+    // Default-OFF: the 2D avatar is temporarily shelved while we prioritize
+    // low-latency voice responses. All avatar + viseme code stays wired and
+    // the feature can be re-enabled anytime from the Settings toggle (or by
+    // flipping this default back to true). With it off, wake-utterances take
+    // the legacy fullscreen-chat path — STT, TTS, and audio all still work.
+    val avatarOverlayEnabledFlow: Flow<Boolean> =
+        store.data.map { prefs -> prefs[keyAvatarOverlayEnabled] ?: false }
+
+    suspend fun avatarOverlayEnabled(): Boolean = avatarOverlayEnabledFlow.first()
+
+    suspend fun setAvatarOverlayEnabled(on: Boolean) {
+        store.edit { prefs -> prefs[keyAvatarOverlayEnabled] = on }
+    }
+
+    val avatarIdleTimeoutMsFlow: Flow<Long> = store.data.map { prefs ->
+        prefs[keyAvatarIdleTimeoutMs] ?: DEFAULT_AVATAR_IDLE_TIMEOUT_MS
+    }
+
+    suspend fun avatarIdleTimeoutMs(): Long = avatarIdleTimeoutMsFlow.first()
+
+    suspend fun setAvatarIdleTimeoutMs(ms: Long) {
+        val clamped = ms.coerceIn(MIN_AVATAR_IDLE_TIMEOUT_MS, MAX_AVATAR_IDLE_TIMEOUT_MS)
+        store.edit { prefs -> prefs[keyAvatarIdleTimeoutMs] = clamped }
+    }
+
     companion object {
         const val DEFAULT_SILENCE_TIMEOUT_MS = 2000L
         const val MIN_SILENCE_TIMEOUT_MS = 600L
         const val MAX_SILENCE_TIMEOUT_MS = 4000L
         const val SILENCE_TIMEOUT_STEP_MS = 200L
+
+        // Phase 1.5 custom-trained model from the openWakeWord pipeline
+        // (synthetic Kokoro positives + Piper-generated hard negatives,
+        // 100% precision / 96.7% recall against held-out synth eval).
+        // Sigmoid is baked into the ONNX export so the lib's
+        // `output > threshold` compare operates directly in probability
+        // space, matching the Home Assistant / wyoming-openwakeword
+        // convention.
+        const val DEFAULT_WAKEWORD_MODEL_ASSET = "wakeword/hey_selene.onnx"
+
+        // Probability-space threshold from the corrected eval (0.420). The
+        // earlier 0.610 came from an eval script that double-applied
+        // sigmoid; the same recall/precision/FA numbers map to 0.420 once
+        // measured against the raw (already-post-sigmoid) ONNX output.
+        // Real-world recall is expected to be lower than synth eval —
+        // retune downward after the first field session.
+        const val DEFAULT_WAKEWORD_THRESHOLD_MILLI = 420L
+
+        const val DEFAULT_AVATAR_IDLE_TIMEOUT_MS = 8_000L
+        const val MIN_AVATAR_IDLE_TIMEOUT_MS = 3_000L
+        const val MAX_AVATAR_IDLE_TIMEOUT_MS = 30_000L
+        const val AVATAR_IDLE_TIMEOUT_STEP_MS = 1_000L
     }
 }

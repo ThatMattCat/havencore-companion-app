@@ -1,50 +1,33 @@
 package ai.havencore.companion.ui.history
 
+import ai.havencore.companion.R
 import ai.havencore.companion.net.ConversationSummary
 import ai.havencore.companion.net.deviceName
 import ai.havencore.companion.net.rollingSummaryPreview
-import ai.havencore.companion.ui.components.AccentDisc
-import ai.havencore.companion.ui.components.AnimatedSwap
-import ai.havencore.companion.ui.components.EmptyState
-import ai.havencore.companion.ui.components.ErrorState
-import ai.havencore.companion.ui.components.LoadingState
+import ai.havencore.companion.ui.components.*
 import ai.havencore.companion.ui.theme.HavenTokens
+import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ChatBubbleOutline
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import java.time.Duration
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource as label
+import androidx.compose.ui.text.style.TextOverflow
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,187 +36,76 @@ fun HistoryScreen(
     onOpen: (String) -> Unit,
     onNew: () -> Unit,
     onOpenSettings: () -> Unit,
+    onBack: (() -> Unit)? = null,
 ) {
     val state by vm.state.collectAsState()
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Conversations") },
-                actions = {
-                    IconButton(onClick = vm::refresh) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
+    val wall = onBack == null
+    CompanionScreen(label(R.string.history_title), onBack, label(R.string.today_back), actions = {
+        IconButton(onClick = vm::refresh, enabled = state !is HistoryListState.Loading) {
+            Icon(Icons.Rounded.Refresh, label(R.string.today_refresh))
+        }
+        IconButton(onClick = onOpenSettings) {
+            Icon(Icons.Rounded.Settings, label(R.string.today_settings))
+        }
+    }) {
+        if (wall) {
+            Row(Modifier.padding(Space.lg), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.md)) {
+                AccentDisc(Icons.Rounded.Tv, MaterialTheme.colorScheme.primaryContainer,
+                    MaterialTheme.colorScheme.onPrimaryContainer)
+                Text(label(R.string.history_wall), style = MaterialTheme.typography.titleLarge)
+            }
+        }
+        AnimatedSwap(state, Modifier.weight(1f).fillMaxWidth(), contentKey = { it::class },
+            label = "history-state") { page ->
+            when (page) {
+                HistoryListState.Loading -> LoadingState()
+                HistoryListState.Empty -> EmptyState(Icons.Rounded.ChatBubbleOutline,
+                    label(R.string.history_empty), label(R.string.history_start))
+                is HistoryListState.Failed -> ErrorState(label(R.string.history_error),
+                    page.message, onRetry = vm::refresh)
+                is HistoryListState.Loaded -> PullToRefreshBox(false, vm::refresh, Modifier.fillMaxSize()) {
+                    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = Space.lg)) {
+                        items(page.rows, key = { it.id }) { row ->
+                            HistoryRow(row, wall) { onOpen(row.session_id) }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        }
                     }
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Default.Settings, contentDescription = "Settings")
-                    }
-                },
-            )
-        },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = {
-                    vm.clearLastSessionForNewChat()
-                    onNew()
-                },
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text("New conversation") },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                elevation = FloatingActionButtonDefaults.elevation(
-                    defaultElevation = HavenTokens.Elevation.Level2,
-                ),
-            )
-        },
-    ) { padding ->
-        Box(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize(),
-        ) {
-            AnimatedSwap(
-                targetState = state,
-                contentKey = { it::class },
-                label = "history-state",
-            ) { s ->
-                when (s) {
-                    HistoryListState.Loading -> LoadingState()
-                    HistoryListState.Empty -> EmptyState(
-                        icon = Icons.Default.ChatBubbleOutline,
-                        title = "No conversations yet",
-                        body = "Tap + to start one.",
-                    )
-                    is HistoryListState.Failed -> ErrorState(
-                        title = "Couldn't load conversations.",
-                        message = s.message,
-                        onRetry = vm::refresh,
-                    )
-                    is HistoryListState.Loaded -> LoadedList(
-                        rows = s.rows,
-                        refreshing = false,
-                        onRefresh = vm::refresh,
-                        onOpen = onOpen,
-                    )
                 }
             }
         }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun LoadedList(
-    rows: List<ConversationSummary>,
-    refreshing: Boolean,
-    onRefresh: () -> Unit,
-    onOpen: (String) -> Unit,
-) {
-    PullToRefreshBox(
-        isRefreshing = refreshing,
-        onRefresh = onRefresh,
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        LazyColumn(modifier = Modifier.fillMaxSize()) {
-            items(rows, key = { it.id }) { row ->
-                HistoryRow(row = row, onClick = { onOpen(row.session_id) })
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant,
-                    modifier = Modifier.padding(start = HavenTokens.Spacing.lg),
-                )
-            }
+        Button(onClick = {
+            vm.clearLastSessionForNewChat()
+            onNew()
+        }, modifier = Modifier.padding(Space.lg).fillMaxWidth().heightIn(min = HavenTokens.Layout.TouchTarget)) {
+            Icon(Icons.Rounded.Add, null)
+            Spacer(Modifier.width(Space.sm))
+            Text(label(R.string.today_chat))
         }
     }
 }
 
 @Composable
-private fun HistoryRow(row: ConversationSummary, onClick: () -> Unit) {
-    val device = row.deviceName()
-    val rolling = row.rollingSummaryPreview()
-    val firstLine = rolling
-        ?.lineSequence()
-        ?.firstOrNull()
-        ?.take(120)
-        ?.takeIf { it.isNotBlank() }
-
-    val supportingMeta = buildString {
-        append(relativeTime(row.created_at))
-        append(" · ")
-        append("${row.message_count} msg")
-        if (device != null) {
-            append(" · ")
-            append(device)
+private fun HistoryRow(row: ConversationSummary, wall: Boolean, onClick: () -> Unit) {
+    val title = row.rollingSummaryPreview()?.lineSequence()?.firstOrNull()?.takeIf { it.isNotBlank() }
+    val device = row.deviceName()?.takeIf { it.isNotBlank() }
+    val whenCreated = runCatching {
+        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+            .format(Instant.parse(row.created_at).atZone(ZoneId.systemDefault()))
+    }.getOrNull() ?: label(R.string.today_time_unknown)
+    val count = pluralStringResource(R.plurals.home_messages, row.message_count, row.message_count)
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = Space.lg),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
+        AccentDisc(Icons.Rounded.ChatBubbleOutline, MaterialTheme.colorScheme.secondaryContainer,
+            MaterialTheme.colorScheme.onSecondaryContainer)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+            Text(title ?: device ?: row.agent_name.ifBlank { label(R.string.app_name) },
+                style = if (wall) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(listOfNotNull(whenCreated, count, device.takeIf { title != null }).joinToString(" · "),
+                style = if (wall) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.secondary)
         }
-    }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(
-                horizontal = HavenTokens.Spacing.lg,
-                vertical = HavenTokens.Spacing.md,
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(HavenTokens.Spacing.md),
-    ) {
-        AccentDisc(
-            icon = Icons.Default.ChatBubbleOutline,
-            discColor = MaterialTheme.colorScheme.secondaryContainer,
-            iconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        )
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(HavenTokens.Spacing.xs),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = row.agent_name,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = relativeTime(row.created_at),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Text(
-                text = firstLine ?: supportingMeta,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-            if (firstLine != null) {
-                Text(
-                    text = supportingMeta,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.outlineVariant,
-        )
-    }
-}
-
-private fun relativeTime(iso: String): String {
-    val parsed = runCatching { Instant.parse(iso) }.getOrNull() ?: return iso
-    val seconds = Duration.between(parsed, Instant.now()).seconds
-    return when {
-        seconds < 60 -> "just now"
-        seconds < 3_600 -> "${seconds / 60} min ago"
-        seconds < 86_400 -> "${seconds / 3_600} h ago"
-        seconds < 7 * 86_400 -> "${seconds / 86_400} d ago"
-        else -> {
-            val zoned = parsed.atZone(ZoneId.systemDefault()).toLocalDate()
-            DateTimeFormatter.ofPattern("MMM d").format(zoned)
-        }
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.secondary)
     }
 }

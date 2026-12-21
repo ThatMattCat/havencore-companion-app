@@ -3,13 +3,18 @@ package ai.havencore.companion.ui.settings
 import ai.havencore.companion.R
 import ai.havencore.companion.data.SettingsRepository
 import ai.havencore.companion.data.ThemeMode
+import ai.havencore.companion.pairing.PairingController
 import ai.havencore.companion.push.PushUi
 import ai.havencore.companion.ui.components.AccentDisc
 import ai.havencore.companion.ui.components.AnimatedSwap
 import ai.havencore.companion.ui.components.Banner
 import ai.havencore.companion.ui.components.BannerSeverity
+import ai.havencore.companion.ui.components.CompanionScreen
 import ai.havencore.companion.ui.theme.HavenTokens
+import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
 import ai.havencore.companion.voice.DefaultAssistantHelper
+import ai.havencore.companion.voice.avatar.OverlayPermHelper
+import ai.havencore.companion.wakeword.BatteryOptHelper
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -17,61 +22,43 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.Cloud
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.RecordVoiceOver
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
+internal fun SettingsScreen(vm: SettingsViewModel, pairing: PairingController?, initialSetup: Boolean, onBack: () -> Unit) {
     val config by vm.config.collectAsState()
     val ping by vm.ping.collectAsState()
     val isAssistantHeld by vm.isAssistantHeld.collectAsState()
@@ -83,6 +70,12 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     val cameraIdentifyEnabled by vm.companionCameraIdentifyEnabled.collectAsState()
     val cameraReadTextEnabled by vm.companionCameraReadTextEnabled.collectAsState()
     val cameraWhoIsInViewEnabled by vm.companionCameraWhoIsInViewEnabled.collectAsState()
+    val wallDisplayEnabled by vm.wallDisplayEnabled.collectAsState()
+    val wakeWordThreshold by vm.wakeWordThreshold.collectAsState()
+    val batteryOptIgnored by vm.isBatteryOptIgnored.collectAsState()
+    val avatarOverlayEnabled by vm.avatarOverlayEnabled.collectAsState()
+    val avatarIdleTimeoutMs by vm.avatarIdleTimeoutMs.collectAsState()
+    val overlayPermGranted by vm.isOverlayPermGranted.collectAsState()
 
     val ctx = LocalContext.current
 
@@ -93,49 +86,39 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     var baseUrl by rememberSaveable(config.baseUrl) { mutableStateOf(config.baseUrl) }
     var deviceName by rememberSaveable(config.deviceName) { mutableStateOf(config.deviceName) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                        )
-                    }
-                },
-                title = { Text("Settings") },
-            )
-        },
-    ) { padding ->
+    CompanionScreen(
+        stringResource(if (initialSetup) R.string.settings_first else R.string.today_settings),
+        onBack = if (initialSetup) null else onBack,
+    ) {
         Column(
-            modifier = Modifier
-                .padding(padding)
-                .padding(
-                    horizontal = HavenTokens.Spacing.lg,
-                    vertical = HavenTokens.Spacing.md,
-                )
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(HavenTokens.Spacing.md),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Space.lg),
+            verticalArrangement = Arrangement.spacedBy(Space.md),
         ) {
-            DefaultAssistantCard(
-                held = isAssistantHeld,
-                onLaunchPicker = {
-                    ctx.startActivity(DefaultAssistantHelper.pickerIntent())
-                },
-            )
-
+            if (initialSetup) {
+                Text(stringResource(R.string.settings_first_body), style = MaterialTheme.typography.bodyLarge)
+            }
+            val changed = baseUrl.trim().trimEnd('/') != config.baseUrl || deviceName.trim() != config.deviceName
             ConnectionCard(
                 baseUrl = baseUrl,
                 onBaseUrlChange = { baseUrl = it },
                 deviceName = deviceName,
                 onDeviceNameChange = { deviceName = it },
-                ping = ping,
+                ping = if (changed) PingState.Untested else ping,
+                changed = changed,
                 onSave = { vm.save(baseUrl, deviceName) },
                 onTest = vm::testConnection,
             )
 
+            if (initialSetup && config.baseUrl.isNotBlank()) {
+                Button(onClick = onBack, enabled = !changed, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.settings_continue))
+                }
+            }
+            ai.havencore.companion.ui.kiosk.DisplaySetupCard()
+            if (pairing != null) PairingCard(pairing, config)
+
+            Text(stringResource(R.string.settings_preferences),
+                Modifier.padding(top = Space.md).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             AppearanceCard(
                 themeMode = themeMode,
                 onThemeModeChange = vm::setThemeMode,
@@ -143,6 +126,7 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 onDynamicColorChange = vm::setDynamicColor,
             )
 
+            DefaultAssistantCard(isAssistantHeld) { ctx.startActivity(DefaultAssistantHelper.pickerIntent()) }
             VoiceCard(
                 silenceTimeoutMs = silenceTimeoutMs,
                 onChange = vm::setSilenceTimeoutMs,
@@ -159,6 +143,25 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 onWhoIsInViewEnabledChange = vm::setCompanionCameraWhoIsInViewEnabled,
             )
 
+            WallDisplayCard(
+                enabled = wallDisplayEnabled,
+                onEnabledChange = vm::setWallDisplayEnabled,
+                threshold = wakeWordThreshold,
+                onThresholdChange = vm::setWakeWordThreshold,
+                batteryOptIgnored = batteryOptIgnored,
+                onRequestBatteryOpt = {
+                    runCatching { ctx.startActivity(BatteryOptHelper.requestIntent(ctx)) }
+                },
+                avatarOverlayEnabled = avatarOverlayEnabled,
+                onAvatarOverlayEnabledChange = vm::setAvatarOverlayEnabled,
+                avatarIdleTimeoutMs = avatarIdleTimeoutMs,
+                onAvatarIdleTimeoutMsChange = vm::setAvatarIdleTimeoutMs,
+                overlayPermGranted = overlayPermGranted,
+                onRequestOverlayPerm = {
+                    runCatching { ctx.startActivity(OverlayPermHelper.requestIntent(ctx)) }
+                },
+            )
+
             NotificationsCard(
                 state = pushUi,
                 onToggle = vm::togglePush,
@@ -169,43 +172,42 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
 }
 
 @Composable
-private fun SettingsCard(
+internal fun SettingsCard(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
     description: String? = null,
+    expandable: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(HavenTokens.Spacing.lg),
-            verticalArrangement = Arrangement.spacedBy(HavenTokens.Spacing.sm),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(HavenTokens.Spacing.md),
-            ) {
-                AccentDisc(
-                    icon = icon,
-                    discColor = MaterialTheme.colorScheme.secondaryContainer,
-                    iconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                )
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                )
+    var expanded by rememberSaveable { mutableStateOf(!expandable) }
+    val status = stringResource(if (expanded) R.string.expanded else R.string.collapsed)
+    val colors = MaterialTheme.colorScheme
+    val header = if (expandable) Modifier.clickable(role = Role.Button) { expanded = !expanded }
+        .semantics { stateDescription = status } else Modifier
+    Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+        color = if (expandable) colors.surface else colors.primaryContainer.copy(alpha = 0.5f),
+        contentColor = colors.onSurface) {
+        Column(Modifier.animateContentSize(tween(HavenTokens.Motion.Slow))) {
+            Row(header.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.md),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
+                AccentDisc(icon, colors.secondaryContainer, colors.onSecondaryContainer)
+                Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                if (expandable) Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
             }
-            if (description != null) {
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            if (expanded) {
+                Column(Modifier.fillMaxWidth().padding(start = Space.lg, end = Space.lg, bottom = Space.lg),
+                    verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    if (description != null) {
+                        Text(description, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                    }
+                    content()
+                }
             }
-            content()
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ConnectionCard(
     baseUrl: String,
@@ -213,19 +215,24 @@ private fun ConnectionCard(
     deviceName: String,
     onDeviceNameChange: (String) -> Unit,
     ping: PingState,
+    changed: Boolean,
     onSave: () -> Unit,
     onTest: () -> Unit,
 ) {
+    val valid = baseUrl.trim().toHttpUrlOrNull()?.let {
+        it.username.isEmpty() && it.password.isEmpty() && it.query == null && it.fragment == null
+    } == true
     SettingsCard(
-        icon = Icons.Default.Cloud,
-        title = "Connection",
-        description = "Where the HavenCore agent is reachable on your network.",
+        icon = Icons.Rounded.Cloud,
+        expandable = false,
+        title = stringResource(R.string.settings_connection),
     ) {
         OutlinedTextField(
             value = baseUrl,
+            isError = baseUrl.isNotBlank() && !valid,
             onValueChange = onBaseUrlChange,
-            label = { Text("Server URL") },
-            placeholder = { Text("http://havencore.local") },
+            label = { Text(stringResource(R.string.settings_url)) },
+            placeholder = { Text(stringResource(R.string.settings_example)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             modifier = Modifier.fillMaxWidth(),
@@ -233,20 +240,17 @@ private fun ConnectionCard(
         OutlinedTextField(
             value = deviceName,
             onValueChange = onDeviceNameChange,
-            label = { Text("Device name") },
+            label = { Text(stringResource(R.string.settings_device)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(HavenTokens.Spacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Button(onClick = onSave) { Text("Save") }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+            Button(onClick = onSave, enabled = valid && changed) { Text(stringResource(R.string.settings_save)) }
             OutlinedButton(
                 onClick = onTest,
-                enabled = ping !is PingState.InFlight,
+                enabled = valid && !changed && ping !is PingState.InFlight,
             ) {
-                Text("Test connection")
+                Text(stringResource(R.string.settings_test))
             }
         }
         AnimatedSwap(
@@ -256,21 +260,25 @@ private fun ConnectionCard(
         ) { state ->
             when (state) {
                 PingState.Untested -> Text(
-                    text = "Save your URL, then tap Test connection.",
+                    text = stringResource(when {
+                        !valid -> R.string.settings_invalid
+                        changed -> R.string.settings_unsaved
+                        else -> R.string.settings_saved
+                    }),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 PingState.InFlight -> Banner(
                     severity = BannerSeverity.Progress,
-                    text = "Pinging…",
+                    text = stringResource(R.string.settings_testing),
                 )
                 is PingState.Ok -> Banner(
                     severity = BannerSeverity.Info,
-                    text = "Connected · ${state.count} conversation(s) on the server.",
+                    text = stringResource(R.string.settings_ok),
                 )
                 is PingState.Err -> Banner(
                     severity = BannerSeverity.Error,
-                    text = "Failed: ${state.message}",
+                    text = stringResource(R.string.settings_failed, state.message),
                 )
             }
         }
@@ -286,11 +294,11 @@ private fun AppearanceCard(
     onDynamicColorChange: (Boolean) -> Unit,
 ) {
     SettingsCard(
-        icon = Icons.Default.Palette,
-        title = "Appearance",
+        icon = Icons.Rounded.Palette,
+        title = stringResource(R.string.settings_appearance),
     ) {
         Text(
-            text = "Theme",
+            text = stringResource(R.string.settings_theme),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -309,36 +317,17 @@ private fun AppearanceCard(
                 }
             }
         }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(HavenTokens.Spacing.md),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = HavenTokens.Spacing.xs),
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Match my wallpaper",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Text(
-                    text = "Use Android's dynamic color instead of the HavenCore palette.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Switch(
-                checked = dynamicColor,
-                onCheckedChange = onDynamicColorChange,
-            )
-        }
+        SettingSwitch(stringResource(R.string.settings_wallpaper), dynamicColor, onDynamicColorChange)
+        Text(stringResource(R.string.settings_palette), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.secondary)
     }
 }
 
+@Composable
 private fun ThemeMode.label(): String = when (this) {
-    ThemeMode.System -> "System"
-    ThemeMode.Light -> "Light"
-    ThemeMode.Dark -> "Dark"
+    ThemeMode.System -> stringResource(R.string.settings_system)
+    ThemeMode.Light -> stringResource(R.string.settings_light)
+    ThemeMode.Dark -> stringResource(R.string.settings_dark)
 }
 
 @Composable
@@ -353,15 +342,17 @@ private fun VoiceCard(
     val seconds = silenceTimeoutMs / 1000f
 
     SettingsCard(
-        icon = Icons.Default.Mic,
-        title = "Voice",
-        description = "How long the assistant overlay waits in silence before it stops listening and processes what you said.",
+        icon = Icons.Rounded.Mic,
+        title = stringResource(R.string.settings_voice),
+        description = stringResource(R.string.settings_silence),
     ) {
+        val sliderLabel = stringResource(R.string.settings_timeout, seconds)
         Text(
-            text = "Auto-stop after %.1f s".format(seconds),
+            text = sliderLabel,
             style = MaterialTheme.typography.bodyLarge,
         )
         Slider(
+            modifier = Modifier.semantics { contentDescription = sliderLabel },
             value = seconds,
             onValueChange = { v ->
                 val ms = (Math.round(v * 1000f / stepMs) * stepMs).toLong()
@@ -386,99 +377,136 @@ private fun CompanionCameraCard(
     onWhoIsInViewEnabledChange: (Boolean) -> Unit,
 ) {
     val ctx = LocalContext.current
-    val cameraPermLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted -> if (granted) onTakePhotoEnabledChange(true) }
+    var denied by remember { mutableStateOf(false) }
+    val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        denied = !granted
+        if (granted) onTakePhotoEnabledChange(true)
+    }
+    SettingsCard(Icons.Rounded.CameraAlt, stringResource(R.string.settings_camera),
+        stringResource(R.string.settings_photo_body)) {
+        SettingSwitch(stringResource(R.string.settings_capture), takePhotoEnabled, { wantOn ->
+            denied = false
+            if (wantOn && ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA)
+                != PackageManager.PERMISSION_GRANTED) cameraPermission.launch(Manifest.permission.CAMERA)
+            else onTakePhotoEnabledChange(wantOn)
+        })
+        if (denied) Banner(BannerSeverity.Warning, stringResource(R.string.settings_camera_denied))
+        SettingSwitch(stringResource(R.string.settings_identify), identifyEnabled, onIdentifyEnabledChange, takePhotoEnabled)
+        SettingSwitch(stringResource(R.string.settings_read), readTextEnabled, onReadTextEnabledChange, takePhotoEnabled)
+        SettingSwitch(stringResource(R.string.settings_recognize), whoIsInViewEnabled, onWhoIsInViewEnabledChange, takePhotoEnabled)
+    }
+}
 
+@Composable
+private fun SettingSwitch(label: String, checked: Boolean, change: (Boolean) -> Unit, enabled: Boolean = true) {
+    Row(Modifier.fillMaxWidth().toggleable(checked && enabled, enabled, Role.Switch, change)
+        .heightIn(min = HavenTokens.Layout.TouchTarget), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.md)) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
+            color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.secondary)
+        Switch(checked && enabled, enabled = enabled, onCheckedChange = null)
+    }
+}
+
+@Composable
+private fun WallDisplayCard(
+    enabled: Boolean,
+    onEnabledChange: (Boolean) -> Unit,
+    threshold: Float,
+    onThresholdChange: (Float) -> Unit,
+    batteryOptIgnored: Boolean,
+    onRequestBatteryOpt: () -> Unit,
+    avatarOverlayEnabled: Boolean,
+    onAvatarOverlayEnabledChange: (Boolean) -> Unit,
+    avatarIdleTimeoutMs: Long,
+    onAvatarIdleTimeoutMsChange: (Long) -> Unit,
+    overlayPermGranted: Boolean,
+    onRequestOverlayPerm: () -> Unit,
+) {
     SettingsCard(
-        icon = Icons.Default.CameraAlt,
-        title = "Camera tools",
-        description = "Let the assistant ask your phone to take a photo and " +
-            "send it back. Camera launches only when the agent calls a " +
-            "matching tool — never on its own.",
+        icon = Icons.Rounded.Tv,
+        title = stringResource(R.string.wall_display_card_title),
+        description = stringResource(R.string.wall_display_card_body),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(HavenTokens.Spacing.md),
-        ) {
-            Switch(
-                checked = takePhotoEnabled,
-                onCheckedChange = { wantOn ->
-                    when {
-                        !wantOn -> onTakePhotoEnabledChange(false)
-                        ContextCompat.checkSelfPermission(
-                            ctx, Manifest.permission.CAMERA,
-                        ) != PackageManager.PERMISSION_GRANTED ->
-                            cameraPermLauncher.launch(Manifest.permission.CAMERA)
-                        else -> onTakePhotoEnabledChange(true)
-                    }
-                },
-            )
-            Text(
-                text = "Camera tools (master)",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f),
-            )
+        SettingSwitch(stringResource(R.string.wall_display_toggle), enabled, onEnabledChange)
+        Text(
+            text = stringResource(R.string.wall_display_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        var sliderValue by remember(threshold) { mutableFloatStateOf(threshold) }
+        val sliderLabel = stringResource(R.string.settings_threshold, sliderValue)
+        Text(
+            text = sliderLabel,
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Slider(
+            modifier = Modifier.semantics { contentDescription = sliderLabel },
+            value = sliderValue,
+            onValueChange = { sliderValue = it },
+            onValueChangeFinished = { onThresholdChange(sliderValue) },
+            valueRange = 0.15f..0.80f,
+            steps = 12,
+        )
+        Text(
+            text = stringResource(R.string.settings_sensitive),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        PermissionRow(
+            stringResource(R.string.battery_opt_row_title),
+            stringResource(if (batteryOptIgnored) R.string.battery_opt_row_body_on else R.string.battery_opt_row_body_off),
+            if (batteryOptIgnored) null else onRequestBatteryOpt,
+        )
+
+        SettingSwitch(stringResource(R.string.avatar_overlay_toggle), avatarOverlayEnabled, onAvatarOverlayEnabledChange)
+        Text(
+            text = stringResource(R.string.avatar_overlay_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        PermissionRow(
+            stringResource(R.string.overlay_perm_row_title),
+            stringResource(if (overlayPermGranted) R.string.overlay_perm_row_body_on else R.string.overlay_perm_row_body_off),
+            if (overlayPermGranted) null else onRequestOverlayPerm,
+        )
+
+        var idleSliderMs by remember(avatarIdleTimeoutMs) {
+            mutableFloatStateOf(avatarIdleTimeoutMs.toFloat())
         }
-        CameraToolToggleRow(
-            label = "Identify what's in the photo",
-            description = "Lets the assistant call identify_object_in_photo.",
-            checked = identifyEnabled,
-            enabled = takePhotoEnabled,
-            onCheckedChange = onIdentifyEnabledChange,
+        val avatarLabel = stringResource(R.string.settings_avatar_timeout, idleSliderMs / 1000f)
+        Text(
+            text = avatarLabel,
+            style = MaterialTheme.typography.bodyLarge,
         )
-        CameraToolToggleRow(
-            label = "Read text from the photo",
-            description = "Lets the assistant call read_text_from_image (OCR).",
-            checked = readTextEnabled,
-            enabled = takePhotoEnabled,
-            onCheckedChange = onReadTextEnabledChange,
-        )
-        CameraToolToggleRow(
-            label = "Recognize who's in the photo",
-            description = "Lets the assistant call who_is_in_view against " +
-                "your enrolled face gallery.",
-            checked = whoIsInViewEnabled,
-            enabled = takePhotoEnabled,
-            onCheckedChange = onWhoIsInViewEnabledChange,
+        val idleMin = SettingsRepository.MIN_AVATAR_IDLE_TIMEOUT_MS.toFloat()
+        val idleMax = SettingsRepository.MAX_AVATAR_IDLE_TIMEOUT_MS.toFloat()
+        val idleStep = SettingsRepository.AVATAR_IDLE_TIMEOUT_STEP_MS
+        val idleSteps = (
+            (SettingsRepository.MAX_AVATAR_IDLE_TIMEOUT_MS -
+                SettingsRepository.MIN_AVATAR_IDLE_TIMEOUT_MS) / idleStep - 1
+        ).toInt()
+        Slider(
+            modifier = Modifier.semantics { contentDescription = avatarLabel },
+            value = idleSliderMs,
+            onValueChange = { idleSliderMs = it },
+            onValueChangeFinished = { onAvatarIdleTimeoutMsChange(idleSliderMs.toLong()) },
+            valueRange = idleMin..idleMax,
+            steps = idleSteps,
         )
     }
 }
 
 @Composable
-private fun CameraToolToggleRow(
-    label: String,
-    description: String,
-    checked: Boolean,
-    enabled: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(HavenTokens.Spacing.md),
-    ) {
-        Switch(
-            checked = checked && enabled,
-            enabled = enabled,
-            onCheckedChange = onCheckedChange,
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (enabled) {
-                    MaterialTheme.colorScheme.onSurface
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            )
-            Text(
-                text = description,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+private fun PermissionRow(title: String, explanation: String, request: (() -> Unit)?) {
+    HorizontalDivider()
+    Text(title, style = MaterialTheme.typography.titleSmall)
+    Text(explanation, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
+    if (request != null) {
+        OutlinedButton(onClick = request) { Text(stringResource(R.string.settings_allow)) }
     }
+    HorizontalDivider()
 }
 
 @Composable
@@ -488,9 +516,13 @@ private fun NotificationsCard(
     onRetry: () -> Unit,
 ) {
     val ctx = LocalContext.current
+    var denied by remember { mutableStateOf(false) }
     val notifPermLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
-    ) { granted -> if (granted) onToggle(true) }
+    ) { granted ->
+        denied = !granted
+        if (granted) onToggle(true)
+    }
 
     var helpExpanded by rememberSaveable { mutableStateOf(false) }
 
@@ -500,35 +532,19 @@ private fun NotificationsCard(
         state is PushUi.Failed
 
     SettingsCard(
-        icon = Icons.Default.Notifications,
+        icon = Icons.Rounded.Notifications,
         title = stringResource(R.string.push_card_title),
         description = stringResource(R.string.push_card_body),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(HavenTokens.Spacing.md),
-        ) {
-            Switch(
-                checked = checked,
-                enabled = toggleEnabled,
-                onCheckedChange = { wantOn ->
-                    when {
-                        !wantOn -> onToggle(false)
-                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                            ContextCompat.checkSelfPermission(
-                                ctx, Manifest.permission.POST_NOTIFICATIONS,
-                            ) != PackageManager.PERMISSION_GRANTED ->
-                                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        else -> onToggle(true)
-                    }
-                },
-            )
-            Text(
-                text = "Enable notifications",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f),
-            )
-        }
+        SettingSwitch(stringResource(R.string.settings_notify), checked, { wantOn ->
+            denied = false
+            if (wantOn && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else onToggle(wantOn)
+        }, toggleEnabled)
+        if (denied) Banner(BannerSeverity.Warning, stringResource(R.string.settings_notification_denied))
 
         AnimatedSwap(
             targetState = state,
@@ -537,14 +553,14 @@ private fun NotificationsCard(
         ) { s ->
             when (s) {
                 PushUi.Disabled -> Text(
-                    text = "Off",
+                    text = stringResource(R.string.settings_off),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 PushUi.NoDistributor -> Banner(
                     severity = BannerSeverity.Warning,
-                    text = "No distributor app installed.",
-                    actionLabel = "Install ntfy",
+                    text = stringResource(R.string.settings_no_push),
+                    actionLabel = stringResource(R.string.settings_install),
                     onAction = {
                         ctx.startActivity(
                             Intent(
@@ -556,52 +572,32 @@ private fun NotificationsCard(
                 )
                 is PushUi.AwaitingEndpoint -> Banner(
                     severity = BannerSeverity.Progress,
-                    text = "Contacting distributor…",
+                    text = stringResource(R.string.settings_register),
                 )
                 is PushUi.Ready -> Banner(
                     severity = BannerSeverity.Info,
-                    text = "Ready · ${distributorLabel(s.distributorPkg)} / ${maskEndpoint(s.endpoint)}",
+                    text = stringResource(R.string.settings_registered, distributorLabel(s.distributorPkg), maskEndpoint(s.endpoint)),
                 )
                 is PushUi.Failed -> Banner(
                     severity = BannerSeverity.Error,
-                    text = "Registration failed — ${s.reason}",
-                    actionLabel = "Retry",
+                    text = stringResource(R.string.settings_push_fail, s.reason),
+                    actionLabel = stringResource(R.string.home_retry),
                     onAction = onRetry,
                 )
             }
         }
 
-        TextButton(
-            onClick = { helpExpanded = !helpExpanded },
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.push_setup_help_title) +
-                    if (helpExpanded) "  ▴" else "  ▾",
-            )
+        val helpStatus = stringResource(if (helpExpanded) R.string.expanded else R.string.collapsed)
+        TextButton(onClick = { helpExpanded = !helpExpanded }, contentPadding = PaddingValues(Space.xs),
+            modifier = Modifier.semantics { stateDescription = helpStatus }) {
+            Text(stringResource(R.string.push_setup_help_title))
+            Icon(if (helpExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
         }
         if (helpExpanded) {
-            Column(verticalArrangement = Arrangement.spacedBy(HavenTokens.Spacing.xs)) {
-                Text(
-                    text = stringResource(R.string.push_setup_help_step_1),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Text(
-                    text = stringResource(R.string.push_setup_help_step_2),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Text(
-                    text = stringResource(R.string.push_setup_help_step_3),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Text(
-                    text = stringResource(R.string.push_setup_help_step_4),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Text(
-                    text = stringResource(R.string.push_setup_help_step_5),
-                    style = MaterialTheme.typography.bodySmall,
-                )
+            listOf(R.string.push_setup_help_step_1, R.string.push_setup_help_step_2,
+                R.string.push_setup_help_step_3, R.string.push_setup_help_step_4,
+                R.string.push_setup_help_step_5).forEach {
+                Text(stringResource(it), style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
@@ -620,54 +616,10 @@ private fun DefaultAssistantCard(
     held: Boolean,
     onLaunchPicker: () -> Unit,
 ) {
-    val (container, content) = if (held) {
-        MaterialTheme.colorScheme.secondaryContainer to
-            MaterialTheme.colorScheme.onSecondaryContainer
-    } else {
-        MaterialTheme.colorScheme.tertiaryContainer to
-            MaterialTheme.colorScheme.onTertiaryContainer
-    }
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = container,
-            contentColor = content,
-        ),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(HavenTokens.Spacing.lg),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(HavenTokens.Spacing.md),
-        ) {
-            AccentDisc(
-                icon = if (held) Icons.Default.RecordVoiceOver else Icons.Default.GraphicEq,
-                discColor = content.copy(alpha = 0.16f),
-                iconColor = content,
-            )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(HavenTokens.Spacing.xs),
-            ) {
-                Text(
-                    text = if (held) {
-                        "HavenCore is your default assistant"
-                    } else {
-                        "Set HavenCore as your default assistant"
-                    },
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                if (!held) {
-                    Text(
-                        text = "Long-press home or power to talk hands-free.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-            }
-            TextButton(onClick = onLaunchPicker) {
-                Text(if (held) "Manage" else "Set up")
-            }
+    SettingsCard(Icons.Rounded.RecordVoiceOver, stringResource(R.string.settings_assist)) {
+        Text(stringResource(if (held) R.string.settings_held else R.string.assist_body))
+        OutlinedButton(onClick = onLaunchPicker) {
+            Text(stringResource(if (held) R.string.settings_manage else R.string.assist_setup))
         }
     }
 }
