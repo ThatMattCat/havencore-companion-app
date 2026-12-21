@@ -1,14 +1,13 @@
 # Dashboard coverage on Android
 
-HC-17 audit of both working trees, 2026-12-20. Compare the [design and screen review](mobile-design.md)
-with the [roadmap](companion-roadmap.md#native-mobile-redesign-and-full-havencore-access).
-The last column gives an acceptance check for each action. The prototype
-uses fixtures and earns no native coverage. See the [remaining work](#remaining-work).
+Updated 2026-12-21 after HC-38, Permissions and image prompt enhancement.
+The 19 dashboard pages cover 113 action groups. The phone comparison
+covers 107 groups with 73 native, 14 partial and 20 open. There are 6 dashboard-only groups.
+Count the 6 Android extras and 9 companion settings separately. Each row describes an action group, which
+can include several controls.
 
-The 18 dashboard pages cover 106 action groups. Android has 72 native,
-14 partial and 20 open. These counts exclude the six
-mobile additions and nine companion settings rows. An action group can
-include several controls, especially in the agenda editor.
+See the [screen review](mobile-design.md) and [remaining work](#remaining-work).
+Offline prototypes do not count toward native coverage.
 
 - [Home, Chat and History](#navigation-and-daily-use)
 - [Speech, transcription, image generation and vision](#create)
@@ -17,13 +16,14 @@ include several controls, especially in the agenda editor.
 - [System and metrics](#operations)
 - [Android settings](#companion-settings-and-entry-paths)
 
-HC-18 through HC-25 added a separate [shared room experience](kiosk-design.md)
-and [Android receivers](wire-protocol.md#android-receivers). The figures
-above measure phone coverage of web actions at HC-17. Kiosk permissions
-and device checks are tracked separately.
+See [shared room displays](kiosk-design.md) for the tablet editor, controls,
+live cameras and device trials. Phone management of a tablet's appearance
+and [Android audio receivers](wire-protocol.md#android-receivers) have
+separate grants.
 
 ## How to read the map
 
+- **Web** identifies administration reserved for the trusted dashboard.
 - **Yes** means the action exists in `app/src/main`. **Part** names what is still
   missing. **Open** needs a native implementation, even when a web link, chat
   tool or low-level HTTP client already exists. **Extra** marks mobile work outside the current dashboard.
@@ -326,6 +326,23 @@ null sections and privacy rules. Only the browser uses the legacy routes.
 | Yes | Compare tool frequency and latency → top ten | `GET /metrics/top-tools?days=7&limit=10` | Read | Verify counts and average duration, handle empty tools |
 | Yes | Inspect recent turns and aggregate by device → turn list and device breakdown | `GET /metrics/turns?limit=50` | Read | Show timing, iterations, tool and cache details when present, keep unattributed group and label sample size |
 
+### `/permissions` · Dashboard administration
+
+The [owner guide](../../havencore/docs/companion-pairing.md#dashboard-permissions)
+describes the trusted network requirement. There is no dashboard login.
+These requests reject Authorization headers. Android redeems an invitation
+through paired enrollment and uses the resulting permissions. Managing a
+tablet from a phone does not grant access to the dashboard API.
+
+| Native | Web action | Contract | Access | Acceptance check |
+|---|---|---|---|---|
+| Web | Find devices, revoked pairings, roles and members | `GET /permissions` | Dashboard | Match full IDs, keep revoked devices read-only |
+| Web | Create a pairing invitation | `POST /permissions/invite` | Dashboard | Show the code once, refresh after enrollment |
+| Web | Assign roles or edit individual grants and targets | `GET /permissions/catalog`, `PUT /permissions/devices/{uid}` | Dashboard | Review removals, confirm each new stream and refresh on conflict |
+| Web | Create, update or delete a role | `POST /permissions/roles`, `PUT /permissions/roles/{role_id}`, `DELETE /permissions/roles/{role_id}` | Dashboard | Check propagation and preservation of individual grants on deletion |
+| Web | End kiosk editor access | `DELETE /permissions/devices/{uid}/editor` | Dashboard | Invalidate the editor while keeping the pairing |
+| Web | Revoke a pairing | `POST /permissions/devices/{uid}/revoke` | Dashboard | Deny paired access and leave general push and chat independent |
+
 ## Companion settings and entry paths
 
 The dashboard has no dedicated Settings route. Its device name, provider,
@@ -360,7 +377,7 @@ groups cover all 34 rows. Each row above keeps its acceptance check.
 
 ## Audit evidence
 
-Compared all page controls, shared components, form bindings and requests
+The original HC-17 review compared page controls, shared components, form bindings and requests
 with the corresponding Android screens and clients. Rechecked the six
 mobile additions and nine settings rows separately. Availability still
 depends on providers, pairing and owner grants. Hardware checks remain
@@ -396,8 +413,8 @@ place. It checks route headings, method and path references, table
 structure and totals. Review behavior, payloads and permission boundaries
 manually when controls change.
 
-This review includes local changes through HC-17 on server `be1d824`
-and companion `182c309`. In `../havencore/services/agent` compare every
+The original HC-17 comparison used server `be1d824` and companion
+`182c309`. The update covers server `f86ec66` and companion `e5a2340`. In `../havencore/services/agent` compare every
 `frontend/src/routes/**/+page.svelte` with the headings above. Inspect
 `+layout.svelte`, route-local forms, `lib/components`, `lib/stores/chat.ts`,
 `lib/api.ts` and direct fetch calls. Check methods, payloads and access in

@@ -9,6 +9,13 @@ keeps personal History closed. For server setup, see the
 [owner guide](../havencore/docs/companion-pairing.md) in the sibling
 HavenCore checkout.
 
+For setup, open **Permissions → Devices → Pair device** on the trusted
+HavenCore dashboard. Enter the one-use invitation within ten minutes.
+Refresh the dashboard and match the full pairing ID before assigning a
+role or editing individual permissions. The dashboard has no login.
+Keep it on a trusted network. See [phone pairing](#optional-phone-pairing)
+and [tablet setup](#shared-room-display) for the separate device steps.
+
 ## Features
 
 - **Home** on phones, with Today, recent chats, memory suggestions,
@@ -22,7 +29,8 @@ HavenCore checkout.
 - **Devices** for rooms, favorites and owner-authorized light, fan and
   switch controls on a paired phone.
 - **Create** for transcription, speech and image generation, and
-  questions about photos or short videos. [Play a clip in a room](#play-a-clip-in-a-room)
+  questions about photos or short videos. Choose from seven image ratios
+  and optionally review, edit or undo a local **Enhance** suggestion. [Play a clip in a room](#play-a-clip-in-a-room)
   with a separate speaker grant or [send to Android receivers](#share-a-household-announcement-or-clip).
 - **Share to HavenCore** for selected text, links or one still image.
   Review the result before sending it to chat.
@@ -64,7 +72,7 @@ handles room requests separately, with captions and an optional moon.
 
 - Kotlin 2.0.21 + Jetpack Compose (Material 3)
 - OkHttp 4.12 + kotlinx-serialization-json 1.7
-- Navigation Compose 2.8 — Home, Settings, History and Chat
+- Navigation Compose 2.8.4 for personal and shared display navigation
 - Jetpack DataStore (Preferences) for persisted settings
 - UnifiedPush connector 3.0.x
 - minSdk 31 (Android 12) — `AudioManager.setCommunicationDevice()` is
@@ -447,8 +455,9 @@ Cancel discards the invitation locally. New pairings request identity and
 reminder access. Chat and general push registration work independently.
 
 For private reminders, enable push and allow notifications. Give Selene
-the exact pairing ID for the reminder. Older identity-only pairings need
-a fresh invitation. Revoke the old pairing and forget it first. The
+the exact pairing ID for the reminder. Check **Private reminders** in Permissions
+and reopen the app with push enabled. Older identity-only clients may
+need to pair again to enable local pickup. The
 agent needs REMINDER_NTFY_ORIGIN configured for immediate hints. Open
 the app after reconnecting to pick up missed reminders within 24 hours.
 The private delivery setting does not hide your original chat.

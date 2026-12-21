@@ -19,13 +19,18 @@ in this conversation, then update the board. The user can also say
 `fresh next` to explicitly request a new chat for that step. Follow
 the board's handoff instructions for that request.
 
-HC-01 through HC-25 are complete on the shared board. Read its current
+HC-01 through HC-38 are complete on the shared board. Read its current
 queue before starting. When the queue is empty, report that. Keep the
 [extended tablet trial](docs/kiosk-design.md#extended-device-trial) and
 [dashboard gaps](docs/mobile-coverage.md#remaining-work) separate.
 A coding step alone does not request an install, deployment, device
 access or real notification. Record simulated and hardware results
 separately.
+
+Run `python3 scripts/check-mobile-coverage.py` with the sibling checkout
+when dashboard routes or coverage change. Update the inventory, its totals
+and the shared backlog together. Keep dashboard administration separate
+from paired actions.
 
 ## What this is
 
@@ -42,7 +47,10 @@ AI smart-home assistant. The agent itself lives in the sibling repo at
   memory, routines, decisions, cameras, people and household metrics.
 - Shared Kiosk with its own pairing, assigned room, local owner PIN,
   screensaver, voice and optional Compose moon. Keep personal chat,
-  notifications, shares and History out of this role. Room alerts,
+  notifications, shares and History out of this role. One local PIN
+  unlock opens the editor for cross-room selection, tile layout and
+  actions. Live camera tiles need individual access and local consent.
+  Sessions start muted and only one view can play audio at a time. Room alerts,
   camera previews and phone management require explicit setup.
 - Opted-in foreground Android audio receivers. Keep these separate
   from direct Home Assistant speaker output and personal voice replies.
@@ -261,6 +269,10 @@ and [wire contract](docs/wire-protocol.md) together when changing a route.
   shared display stores separate. Check permissions again on writes,
   clear stale sensitive state and verify reported outcomes before retrying.
   Native approvals need a fresh paired review proof.
+- The dashboard administers roles and pairing grants at `/api/permissions`.
+  Never send a phone or display credential there.
+- Create reads `/api/comfy/health` for ratios and Enhance support. An
+  editable `POST /api/comfy/enhance` preview never submits a job.
 - `/api/comfy/jobs` issues a distinct HTTPS grant per image job.
   `/api/tts/voices` advertises capabilities and catalog fallback.
 - General UnifiedPush fan-out and private reminders use different paths.
@@ -271,7 +283,7 @@ Other client calls include the following.
 
 - `GET /api/autonomy/status`, `/api/autonomy/items`, `/api/autonomy/runs`,
   `/api/autonomy/runs/awaiting` and `/api/memory/l4/proposals` on Today
-- `POST /api/vision/ask` — user-shared still image and editable prompt
+- `POST /api/vision/ask` — reviewed still image or video and an editable prompt
 - `GET /api/conversations` — connectivity probe and history list
 - `POST /api/conversations/{session_id}/resume` — hydrates prior
   messages in OpenAI format

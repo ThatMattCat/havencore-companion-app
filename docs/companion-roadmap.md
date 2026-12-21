@@ -4,7 +4,10 @@ The [shared board](../../havencore/docs/havencore-project.md) records
 the [HC-38 rollout](../../havencore/docs/havencore-project.md#deployment-and-hardware-evidence)
 to the server, phone and tablet. The server includes the lights and fans
 fix and the Permissions page for managing paired devices and roles.
-See [phone coverage](mobile-coverage.md),
+The [current inventory](mobile-coverage.md) covers 19 dashboard pages.
+Of 107 phone action groups, 73 are native, 14 partial and 20 open. Six
+additional groups cover dashboard administration. Dated milestone
+counts below reflect the original audits. See [phone coverage](mobile-coverage.md),
 [room displays](kiosk-design.md) and the [device trial](kiosk-design.md#extended-device-trial)
 for remaining checks. The [original proposal](#product-direction) was
 based on companion `182c309` and HavenCore `be1d824`. Its
