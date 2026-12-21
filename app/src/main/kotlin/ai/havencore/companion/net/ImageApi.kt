@@ -3,6 +3,7 @@ package ai.havencore.companion.net
 import ai.havencore.companion.pairing.httpsOrigin
 import java.io.File
 import java.util.Base64
+import java.util.concurrent.TimeUnit
 import javax.crypto.Cipher
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
@@ -16,12 +17,18 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
 @Serializable
+internal data class ImageSize(val ratio: String, val width: Int, val height: Int)
+
+@Serializable
 internal data class ImageRequest(
     val prompt: String,
-    @SerialName("negative_prompt") val negative: String? = null,
     val seed: Long? = null,
     val steps: Int? = null,
+    @SerialName("aspect_ratio") val aspectRatio: String = "1:1",
 )
+
+@Serializable
+private data class Suggestion(val prompt: String)
 
 @Serializable
 private class Submission(val job_id: String, val status: String, val access_token: String)
@@ -50,6 +57,19 @@ internal class ImageApi(shared: OkHttpClient, base: String, private val key: () 
     }.followRedirects(false).retryOnConnectionFailure(false).build()
     private val origin = httpsOrigin(base)
     private val jobId = Regex("[a-zA-Z0-9_-]{1,128}")
+
+    suspend fun enhance(prompt: String, ratio: String): String {
+        require(origin != null && prompt.isNotBlank() && prompt.length <= 4000)
+        val args = ImageRequest(prompt.trim(), aspectRatio = ratio)
+        val body = HavenJson.encodeToString(ImageRequest.serializer(), args)
+            .toRequestBody("application/json".toMediaType()).singleSubmission()
+        val request = Request.Builder().url("$origin/api/comfy/enhance").post(body).build()
+        return http.newBuilder().readTimeout(50, TimeUnit.SECONDS).build().studioRequest(request, 50) {
+            HavenJson.decodeFromString<Suggestion>(it.limitedText()).prompt.trim().also { text ->
+                require(text.isNotEmpty() && text.length <= 4000)
+            }
+        }
+    }
 
     suspend fun submit(args: ImageRequest): ImageGrant {
         require(args.prompt.isNotBlank() && origin != null)

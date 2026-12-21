@@ -61,14 +61,14 @@ internal abstract class MediaStudio(
     val supported = service != "comfy" || ai.havencore.companion.pairing.httpsOrigin(url) != null
     val health = HomeSource(viewModelScope) {
         try {
-            destination?.takeIf { supported }?.let { StudioApi(app.http, it).healthy(service).takeIf { ok -> ok } }
+            destination?.takeIf { supported }?.let { StudioApi(app.http, it).capabilities(service) }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             null
         }
     }
-    val ready get() = health.value == true && !health.failed && !health.refreshing
+    val ready get() = health.value != null && !health.failed && !health.refreshing
 
     protected suspend fun checkDestination() {
         check(destination != null && app.settings.configFlow.first().baseUrl == url &&

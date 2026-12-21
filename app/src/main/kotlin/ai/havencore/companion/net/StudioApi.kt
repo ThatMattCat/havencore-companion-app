@@ -38,7 +38,13 @@ internal data class VoiceList(
     val playable get() = capabilities.previewFormats.filter { it in formats && it in listOf("wav", "flac", "opus") }
 }
 
-@Serializable internal data class ServiceStatus(val status: String, val job_grants: Boolean = false)
+@Serializable
+internal data class ServiceStatus(
+    val status: String,
+    val job_grants: Boolean = false,
+    val aspect_ratios: List<ImageSize> = emptyList(),
+    val enhance: Boolean = false,
+)
 
 /** Explicit studio requests have their own cancellation and timeout policy. No redirects,
  * retries, chat credentials, original file names or server error bodies. */
@@ -52,10 +58,12 @@ internal class StudioApi(shared: OkHttpClient, url: String) {
             HavenJson.decodeFromString<T>(it.limitedText())
         }
 
-    suspend fun healthy(service: String): Boolean =
-        get<ServiceStatus>("$service/health").let {
+    suspend fun capabilities(service: String): ServiceStatus? =
+        get<ServiceStatus>("$service/health").takeIf {
             it.status in listOf("healthy", "ok") && (service != "comfy" || it.job_grants)
         }
+
+    suspend fun healthy(service: String): Boolean = capabilities(service) != null
 
     suspend fun voices(): VoiceList = get<VoiceList>("tts/voices").also {
         require(!it.fallback && it.playable.isNotEmpty() && it.voices.any { v -> v.id == it.default })

@@ -140,7 +140,8 @@ still needs authorized reads.
 
 | Native | Web action → phone | Contract | Access | Acceptance check |
 |---|---|---|---|---|
-| Yes | Edit prompt, expand advanced controls, set negative prompt, seed and steps → generation sheet | `POST /comfy/jobs` · Depends on default ComfyUI workflow | HTTPS | Reject empty prompt. Omit blank fields and preserve seed zero |
+| Yes | Enhance and review → editable suggestion | `GET /comfy/health`, `POST /comfy/enhance` | HTTPS | Preserve the original on failure or discard. Accept, undo and retry without submitting an image |
+| Yes | Edit prompt, pick aspect ratio, set seed and steps → generation sheet | `POST /comfy/jobs` · Qwen-Image 2.1 | HTTPS | Reject empty prompt. Omit blank fields and preserve seed zero |
 | Yes | Submit once, monitor queue, elapsed time and errors → job detail | `GET /comfy/jobs/{job_id}` · Depends on in-memory job registry | Job grant | Resume polling by ID, handle 404 after eviction/restart without resubmitting. No percent or cancel API |
 | Yes | Browse results and open full size → viewer | `GET /comfy/jobs/{job_id}/outputs/{index}` | Job grant | Bind to origin and job, reject redirects and public URLs, preserve selection on close |
 | Extra | Compare, save or share selected image → viewer | Local PNG | Export | Save and share only the selected result with a temporary read grant |

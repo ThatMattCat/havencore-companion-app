@@ -719,8 +719,8 @@ WAV, so the response header is the source of truth, not the requested
 
 ### Image jobs
 
-Use an HTTPS origin trusted by Android. Forward `/api/comfy/health`
-and `/api/comfy/jobs` including subpaths through a proxy that overwrites
+Use an HTTPS origin trusted by Android. Forward `/api/comfy/health`,
+`/api/comfy/enhance` and `/api/comfy/jobs` including subpaths through a proxy that overwrites
 `X-Forwarded-Proto` with the incoming scheme. Configure Uvicorn to trust
 only that proxy, as for [phone pairing](../../havencore/docs/companion-pairing.md#https-prerequisite).
 The default HTTP setup cannot enable this flow. Disable body and bearer
@@ -729,11 +729,22 @@ network. Job creation still trusts that network. ComfyUI keeps its own
 history and outputs. The agent’s access expiry does not purge those.
 
 1. Require `GET /api/comfy/health` to report healthy and
-   `job_grants: true`. An older agent or HTTP endpoint leaves the editor
-   available with generation disabled.
+   `job_grants: true`. Without HTTPS job grants only editing is available.
+   The optional `aspect_ratios` list supplies the picker with objects like
+   `{"ratio":"4:3","width":1152,"height":864}`. The [shared sizes](../../havencore/docs/services/text-to-image/README.md#aspect-ratios)
+   are 1:1, 4:3, 3:4, 3:2, 2:3, 16:9 and 9:16. Omit `aspect_ratio`
+   for the square default, including on older agents. If a restored ratio
+   is unavailable, require a fresh choice before submitting.
+   When `enhance: true`, the optional `POST /api/comfy/enhance` takes
+   `prompt` (1–4,000 characters) and optional `aspect_ratio`. Send no bearer
+   or generation settings. The response contains only an editable `prompt`.
+   Accepting or discarding it never queues an image. On error or cancellation
+   keep the original. An unknown ratio returns 422 on either POST.
 2. `POST /api/comfy/jobs` takes a required `prompt` and optional
-   `negative_prompt`, `seed` and `steps`. The agent uses the dashboard’s
-   default workflow. A 202 returns `job_id`, `status` pending and a
+   `aspect_ratio`, `seed` and `steps` (1–100). The agent uses the same Qwen-Image 2.1
+   workflow as chat and the dashboard, with a random seed and 25 steps
+   by default. The server still accepts `negative_prompt` from older
+   apps but it has no effect. A 202 returns `job_id`, `status` pending and a
    single-job `access_token`. The phone encrypts the token with an
    Android Keystore key and binds it to origin and job ID. This grant
    is independent of device pairing. Never replay a submission.

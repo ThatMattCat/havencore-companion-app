@@ -57,6 +57,18 @@ class MediaStudioTest {
     private val paths = ConcurrentLinkedQueue<String>()
     @Volatile private var stage = "done"
     @Volatile private var offline = false
+    @Volatile private var enhanced = false
+    @Volatile private var rewrite = "A watercolor landscape with paper hills in the last warm light of day. " +
+        "Thin sheets of green paper overlap in the foreground, each edge picked out in gold. " +
+        "On the right, the slope curls into a narrow ribbon and casts a shadow on the valley below. " +
+        "The sun hangs just above the ridge, with a halo of pale peach fading into the blue sky. " +
+        "The visible grain of the paper softens the silhouettes of the distant peaks. " +
+        "The contrast between cool shadows and warm highlights gives the simple composition a quiet sense of depth."
+    private val imageCapabilities = """{"status":"healthy","job_grants":true,"enhance":true,
+        "aspect_ratios":[{"ratio":"1:1","width":1024,"height":1024},
+        {"ratio":"4:3","width":1152,"height":864},{"ratio":"3:4","width":864,"height":1152},
+        {"ratio":"3:2","width":1248,"height":832},{"ratio":"2:3","width":832,"height":1248},
+        {"ratio":"16:9","width":1536,"height":864},{"ratio":"9:16","width":864,"height":1536}]}"""
     @Volatile private var fail = false
     @Volatile private var delayAnswer = false
     private val gate = CountDownLatch(1)
@@ -118,7 +130,9 @@ class MediaStudioTest {
                 return when (path) {
                     "/api/comfy/health", "/api/vision/health", "/api/stt/health" ->
                         if (offline && path.contains("comfy")) MockResponse().setResponseCode(502)
+                        else if (enhanced && path.contains("comfy")) MockResponse().setBody(imageCapabilities)
                         else MockResponse().setBody("""{"status":"healthy","job_grants":true}""")
+                    "/api/comfy/enhance" -> MockResponse().setBody("""{"prompt":"$rewrite"}""")
                     "/api/comfy/jobs" -> MockResponse().setBody("""{"job_id":"job-1","status":"pending","access_token":"$token"}""")
                     "/api/comfy/jobs/job-1" -> when (val state = stage) {
                         "denied" -> MockResponse().setResponseCode(401)
@@ -185,11 +199,13 @@ class MediaStudioTest {
     }
 
     @Test fun controlsPollingAndSelectedExport() = open(true) {
+        ui.onNodeWithText("Enhance").assertDoesNotExist()
+        ui.onNodeWithText("Aspect ratio").assertDoesNotExist()
         ui.onNodeWithText("Generate").assertIsNotEnabled()
         edit("Paper hills at sunset, fading into a blue sky.")
         tap("Generation settings")
-        await("Negative prompt")
-        ui.onNodeWithText("Negative prompt").performTextReplacement("  haze ")
+        await("Seed")
+        ui.onNodeWithText("Negative prompt").assertDoesNotExist()
         ui.onNodeWithText("Seed").performTextReplacement("0")
         ui.onNodeWithText("Steps").performTextReplacement("0")
         ui.onNodeWithText("Apply settings").assertIsNotEnabled()
@@ -213,8 +229,10 @@ class MediaStudioTest {
         tap("Retry")
         await("Save")
         assertEquals(1, posts.size)
-        val json = HavenJson.decodeFromString<ImageRequest>(posts.single().body.readUtf8())
-        assertEquals(ImageRequest("Paper hills at sunset, fading into a blue sky.", "haze", 0, 24), json)
+        val body = posts.single().body.readUtf8()
+        assertFalse(body.contains("negative_prompt"))
+        assertEquals(ImageRequest("Paper hills at sunset, fading into a blue sky.", 0, 24),
+            HavenJson.decodeFromString<ImageRequest>(body))
         render("result")
         ui.onNodeWithContentDescription("Image 1 of 2").performClick()
         await("Image 1 of 2")
@@ -514,13 +532,118 @@ class MediaStudioTest {
         assertFalse(paths.any { it.contains("/outputs/") })
     }
 
+    @Test fun ratioAndEditableEnhancementSurviveRotation() {
+        enhanced = true
+        open(true) {
+            await("1:1 · 1024 × 1024")
+            ui.onNodeWithText("Enhance").assertIsNotEnabled()
+            edit("Paper hills")
+            tap("Aspect ratio")
+            await("4:3 · 1152 × 864")
+            renderWindow("ratios", ui.onNodeWithText("4:3 · 1152 × 864"))
+            tap("4:3 · 1152 × 864")
+            await("Enhance")
+            render("enhance-editor")
+            tap("Enhance")
+            await("Use enhanced prompt")
+            val request = posts.single()
+            assertEquals("/api/comfy/enhance", request.path)
+            assertNull(request.getHeader("Authorization"))
+            assertEquals(ImageRequest("Paper hills", aspectRatio = "4:3"),
+                HavenJson.decodeFromString<ImageRequest>(request.body.readUtf8()))
+            renderWindow("enhance-preview", ui.onNodeWithText("Use enhanced prompt"))
+            ui.onNodeWithText("Enhanced prompt").performTextReplacement("Blue paper hills")
+            recreate()
+            await("Blue paper hills")
+            tap("Use enhanced prompt")
+            await("Undo")
+            tap("Undo")
+            await("Paper hills")
+            assertEquals(1, posts.size)
+            tap("Enhance")
+            await("Try again")
+            rewrite = "Sunlight catches the folded edges of paper hills."
+            ui.onNodeWithText("Try again").assertIsEnabled()
+            tap("Try again")
+            await(rewrite)
+            await("Use enhanced prompt")
+            tap("Discard")
+            await("Paper hills")
+            tap("Enhance")
+            await("Use enhanced prompt")
+            ui.onNodeWithText("Enhanced prompt").performTextReplacement("Final paper hills")
+            tap("Use enhanced prompt")
+            await("Undo")
+            tap("Generate")
+            await("Save")
+            val job = posts.single { it.path == "/api/comfy/jobs" }
+            assertEquals(ImageRequest("Final paper hills", aspectRatio = "4:3"),
+                HavenJson.decodeFromString<ImageRequest>(job.body.readUtf8()))
+        }
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w320dp-h680dp-night-mdpi", fontScale = 1.3f)
+    fun enhancementFailureAndSupersededAnswer() {
+        enhanced = true
+        open(true) {
+            edit("Paper hills")
+            fail = true
+            tap("Enhance")
+            await(app.getString(R.string.image_enhance_error))
+            render("enhance-error")
+            ui.onNodeWithText("Generate").assertIsEnabled()
+            fail = false
+            delayAnswer = true
+            tap("Enhance")
+            await("Cancel")
+            ui.waitUntil(5000) { posts.size == 2 }
+            edit("New prompt")
+            gate.countDown()
+            await("New prompt")
+            ui.onNodeWithText("Use enhanced prompt").assertDoesNotExist()
+            tap("Enhance")
+            await("Use enhanced prompt")
+            renderWindow("enhance-narrow", ui.onNodeWithText("Use enhanced prompt"))
+            tap("Discard")
+            await("New prompt")
+            tap("Aspect ratio")
+            await("9:16 · 864 × 1536")
+            ui.onNodeWithText("9:16 · 864 × 1536").performScrollTo().assertIsDisplayed().performClick()
+            await("9:16 · 864 × 1536")
+            render("ratio-narrow")
+            assertTrue(posts.all { it.path == "/api/comfy/enhance" })
+        }
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w900dp-h700dp-mdpi")
+    fun ratioUnavailableAfterServerDowngrade() {
+        enhanced = true
+        runBlocking { app.container.settings.setDynamicColor(true) }
+        open(true) {
+            edit("Folded paper")
+            tap("Aspect ratio")
+            await("3:4 · 864 × 1152")
+            tap("3:4 · 864 × 1152")
+            await("Enhance")
+            render("enhance-tablet")
+            enhanced = false
+            icon(app.getString(R.string.today_refresh))
+            await("Use square")
+            ui.onNodeWithText("Generate").assertIsNotEnabled()
+            tap("Use square")
+            tap("Generate")
+            await("Save")
+            assertEquals("""{"prompt":"Folded paper"}""", posts.single().body.readUtf8())
+        }
+    }
+
     @Test fun restoredJobDoesNotPost() {
         val state = SavedStateHandle()
         val grant = runBlocking { ImageApi(app.container.http, url, app.container.imageKey).submit(ImageRequest("Example")) }
         assertFalse(grant.sealedToken.contains(token))
         posts.clear()
         paths.clear()
-        val data = ImageDraft("Example", ImageOptions(seed = "0"), pending = grant)
+        val data = ImageDraft("Example", ImageOptions(seed = "0"), aspectRatio = "3:4", pending = grant)
         state["editor"] = androidx.core.os.bundleOf("json" to HavenJson.encodeToString(ImageDraft.serializer(), data))
         val vm = ImageViewModel(app.container, url, state)
         val restored = ImageViewModel(app.container, url, SavedStateHandle.createHandle(
@@ -536,6 +659,7 @@ class MediaStudioTest {
         val api = ImageApi(app.container.http, url, app.container.imageKey)
         val cleartext = ImageApi(app.container.http, url.replace("https:", "http:"), app.container.imageKey)
         assertTrue(runCatching { runBlocking { cleartext.submit(ImageRequest("Test")) } }.isFailure)
+        assertTrue(runCatching { runBlocking { cleartext.enhance("Test", "1:1") } }.isFailure)
         assertTrue(paths.isEmpty())
         val grant = runBlocking { api.submit(ImageRequest("Test")) }
         assertTrue(runCatching { runBlocking { api.status(grant.copy(id = "other")) } }.isFailure)

@@ -374,9 +374,17 @@ marked devices before tapping to confirm.
 
 ### Generate an image
 
-Open **Create → Generate image**. Enter a prompt. **Generation settings**
-lets you describe what to avoid, repeat a seed (including zero), or set
-1 to 100 steps. Blank fields use the workflow defaults and a random seed.
+Open **Create → Generate image**. Describe the scene and put any lettering
+in double quotes. **Aspect ratio** starts at 1:1. Choose a different frame
+before using **Enhance** so the local AI can compose for that shape.
+
+**Enhance** sends the draft to your HavenCore server and opens a suggestion
+you can edit, retry or discard. **Use enhanced prompt** accepts your edits.
+Tap **Undo** to restore the original. On older servers you can still generate
+square images without these controls.
+
+**Generation settings** lets you repeat a seed (including zero) or set
+1 to 100 steps. Blank fields use 25 steps and a random seed.
 
 **Generate** sends your prompt and settings to the displayed server. You
 can return to the editor later to check progress. **Retry** on a status

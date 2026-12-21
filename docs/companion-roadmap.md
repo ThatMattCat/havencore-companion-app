@@ -23,6 +23,36 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **Image ratios and Enhance, 2026-12-21 UTC.** [Create](mobile-design.md#image-generation-and-vision)
+  discovers seven sizes and optional prompt rewriting over [HTTPS](wire-protocol.md#image-jobs).
+  The server keeps square as the default. Editors support review, retry,
+  discard and Undo before a separate generation request. Older agents
+  with job grants keep square generation.
+  - Debug build and lint passed with 47 warnings and no errors. All 363
+    simulated tests passed on rerun after a speaker timeout. The 14 media
+    tests include delayed replies, edits, rotation, server downgrade and
+    job recovery. Reviewed Android 35 Robolectric renders with synthetic
+    data on a 390 dp phone, a 320 dp night layout with 130% text and a
+    900 dp tablet with dynamic color.
+  - Installed the signed debug APK in place on the Android 17 phone and
+    Android 16 tablet. Both installed APK hashes matched the build, the
+    original install dates remained unchanged and both devices resolved
+    the launcher and text and JPEG share targets.
+  - Live HTTPS verification used a synthetic prompt. Enhance preserved
+    the lettering and a 4:3 mobile job produced a 1152 × 864 PNG with
+    the requested title. Verified grant enforcement and release. Neither
+    app was in the foreground. Create interaction, keyboard, TalkBack and
+    spoken requests remain hardware checks.
+
+- **Qwen-Image 2.1, 2026-12-21 UTC** — [Create](mobile-design.md#image-generation-and-vision)
+  uses the agent’s shared workflow. The sheet keeps seed and steps and
+  removes the ineffective negative prompt. Older installations receive
+  Qwen with the server update. See [image jobs](wire-protocol.md#image-jobs).
+  - Debug build and lint passed with 47 warnings and no errors. All 11
+    media tests passed with simulated Android 35 and HTTPS, including
+    seed zero, step selection, job recovery and export. Reviewed the
+    updated settings render. No app installation or phone test.
+
 - **Camera sound, 2026-12-21 UTC** — The [paired stream](wire-protocol.md#playing-a-visible-tile)
   supports AVC or HEVC video with optional AAC-LC in the same fragments.
   [Live tiles](kiosk-design.md#live-camera-tiles) start muted, including

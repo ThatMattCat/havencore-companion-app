@@ -15,7 +15,7 @@ import kotlinx.coroutines.*
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal data class ImageOptions(val negative: String = "", val seed: String = "", val steps: String = "") {
+internal data class ImageOptions(val seed: String = "", val steps: String = "") {
     val validSeed get() = seed.isEmpty() || (seed.toLongOrNull() ?: -1) >= 0
     val validSteps get() = steps.isEmpty() || (steps.toIntOrNull() ?: 0) in 1..100
     val valid get() = validSeed && validSteps
@@ -33,6 +33,9 @@ internal data class Artwork(
 internal data class ImageDraft(
     val prompt: String = "",
     val options: ImageOptions = ImageOptions(),
+    val aspectRatio: String = "1:1",
+    val suggestion: String? = null,
+    val undo: String? = null,
     val pending: ImageGrant? = null,
     val results: List<Artwork> = emptyList(),
     val selected: Int = 0,
@@ -54,16 +57,79 @@ internal class ImageViewModel(app: AppContainer, url: String, saved: SavedStateH
     var saving by mutableStateOf(false)
         private set
     var exportFeedback by mutableStateOf<Int?>(null)
+    private var rewrite: Job? = null
+    var enhancing by mutableStateOf(false)
+        private set
+    var enhanceFailed by mutableStateOf(false)
+        private set
+    val sizes get() = health.value?.aspect_ratios.orEmpty()
+    val supportsEnhance get() = health.value?.enhance == true
+    val supportedRatio get() = draft.aspectRatio == "1:1" || sizes.any { it.ratio == draft.aspectRatio }
     val busy get() = submitting || draft.pending != null
-    val canSubmit get() = !busy && ready && draft.prompt.isNotBlank() && draft.options.valid
+    val canEnhance get() = !busy && !enhancing && ready && supportsEnhance &&
+        supportedRatio && draft.prompt.isNotBlank()
+    val canSubmit get() = !busy && !enhancing && draft.suggestion == null && ready &&
+        supportedRatio && draft.prompt.isNotBlank() && draft.options.valid
 
-    fun edit(prompt: String = draft.prompt, options: ImageOptions = draft.options) {
+    fun edit(prompt: String = draft.prompt, options: ImageOptions = draft.options, ratio: String = draft.aspectRatio) {
         if (busy || prompt.length > 4000) return
-        draft = draft.copy(prompt = prompt, options = options)
+        val changed = prompt != draft.prompt
+        if (changed || ratio != draft.aspectRatio) discard()
+        draft = draft.copy(prompt = prompt, options = options, aspectRatio = ratio,
+            undo = if (changed) null else draft.undo)
+    }
+
+    fun enhance() {
+        if (!canEnhance || draft.viewing) return
+        val source = draft
+        enhanceFailed = false
+        enhancing = true
+        rewrite = viewModelScope.launch {
+            try {
+                checkDestination()
+                val result = api.enhance(source.prompt, source.aspectRatio)
+                checkDestination()
+                ensureActive()
+                draft = draft.copy(suggestion = result)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                enhanceFailed = true
+            } finally {
+                if (isActive) enhancing = false
+            }
+        }
+    }
+
+    fun discard() {
+        rewrite?.cancel()
+        enhancing = false
+        enhanceFailed = false
+        draft = draft.copy(suggestion = null)
+    }
+
+    fun revise(text: String) {
+        if (!enhancing && draft.suggestion != null && text.length <= 4000) {
+            draft = draft.copy(suggestion = text)
+        }
+    }
+
+    fun accept() {
+        val text = draft.suggestion?.trim()?.takeIf { it.isNotEmpty() } ?: return
+        if (enhancing || busy) return
+        enhanceFailed = false
+        draft = draft.copy(prompt = text, undo = draft.prompt, suggestion = null)
+    }
+
+    fun undo() {
+        if (busy || enhancing) return
+        val original = draft.undo ?: return
+        discard()
+        draft = draft.copy(prompt = original, undo = null)
     }
 
     fun view(show: Boolean, index: Int = draft.selected) {
-        if (saving || busy || index !in draft.results.indices) return
+        if (saving || busy || enhancing || index !in draft.results.indices) return
         exportFeedback = null
         draft = draft.copy(viewing = show, selected = index)
     }
@@ -71,8 +137,8 @@ internal class ImageViewModel(app: AppContainer, url: String, saved: SavedStateH
     fun submit() {
         if (!canSubmit || draft.viewing) return
         val options = draft.options
-        val args = ImageRequest(draft.prompt.trim(), options.negative.trim().ifEmpty { null },
-            options.seed.toLongOrNull(), options.steps.toIntOrNull())
+        val args = ImageRequest(draft.prompt.trim(), options.seed.toLongOrNull(), options.steps.toIntOrNull(),
+            draft.aspectRatio)
         submitting = true
         error = null
         elapsed = 0L

@@ -288,6 +288,16 @@ death on hardware. Live provider checks require an updated agent.
 rows now lead to Android editors. Both appear in More and can be pinned
 on Home. The wall display keeps History.
 
+Choose **Aspect ratio** to see the shapes and dimensions the server offers.
+New drafts start square. **Enhance** asks HavenCore’s local model for a
+suggestion based on the current shape. The review sheet keeps the original
+visible while you edit. Try again, discard or accept the change. Undo
+restores the previous prompt. Generation is always a separate action.
+
+| Choose a frame | Review a suggestion |
+|---|---|
+| ![Seven ratios with square selected](mobile-design/image-ratios.png) | ![Original and editable suggested prompt with review controls](mobile-design/image-enhance.png) |
+
 | Refine a prompt | Choose the image to export |
 |---|---|
 | ![Generation settings sheet with seed zero and 24 steps](mobile-design/hc11-settings.png) | ![Two synthetic landscapes with a check on the selected sunset](mobile-design/hc11-compare.png) |

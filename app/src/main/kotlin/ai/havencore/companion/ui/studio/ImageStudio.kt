@@ -70,6 +70,7 @@ internal fun ColumnScope.ImageStudio(vm: ImageViewModel) {
         if (vm.busy) {
             Text(label(S.image_wait_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
+            ImageControls(vm)
             Row(Modifier.fillMaxWidth().clickable { settings = true }.minimumInteractiveComponentSize(),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
                 AccentDisc(Icons.Rounded.Tune, MaterialTheme.colorScheme.secondaryContainer,
@@ -103,7 +104,9 @@ internal fun ColumnScope.ImageStudio(vm: ImageViewModel) {
             TextButton(vm::stopTracking, Modifier.align(Alignment.CenterHorizontally)) { Text(label(S.image_stop)) }
         }
         else -> StudioAction(label(S.image_submit), vm.canSubmit,
-            vm.destination?.takeIf { vm.supported }?.let { label(S.image_privacy, it) }, vm::submit)
+            vm.destination?.takeIf { vm.supported }?.let {
+                label(if (vm.supportsEnhance) S.image_enhance_privacy else S.image_privacy, it)
+            }, vm::submit)
     }
     if (settings) SettingsSheet(draft.options, { settings = false }) {
         vm.edit(options = it)
@@ -114,18 +117,14 @@ internal fun ColumnScope.ImageStudio(vm: ImageViewModel) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingsSheet(initial: ImageOptions, dismiss: () -> Unit, apply: (ImageOptions) -> Unit) {
-    var negative by rememberSaveable { mutableStateOf(initial.negative) }
     var seed by rememberSaveable { mutableStateOf(initial.seed) }
     var steps by rememberSaveable { mutableStateOf(initial.steps) }
-    val options = ImageOptions(negative, seed, steps)
+    val options = ImageOptions(seed, steps)
     ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = Space.xl).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(Space.md)) {
             Text(label(S.image_options), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             Text(label(S.image_optional), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedTextField(negative, { if (it.length <= 2000) negative = it }, Modifier.fillMaxWidth(),
-                minLines = 2, maxLines = 4, label = { Text(label(S.image_negative)) },
-                placeholder = { Text(label(S.image_avoid)) })
             val numbers = KeyboardOptions(keyboardType = KeyboardType.Number)
             OutlinedTextField(seed, { if (it.length <= 20) seed = it }, Modifier.fillMaxWidth(),
                 singleLine = true, keyboardOptions = numbers, label = { Text(label(S.image_seed)) },
