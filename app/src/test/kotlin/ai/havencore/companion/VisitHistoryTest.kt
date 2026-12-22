@@ -104,6 +104,22 @@ class VisitHistoryTest {
         "links":[$link],"evidence":[
         {"evidence_id":"$clip","member_id":"$member","kind":"clip","start_at":"$start","end_at":"$last","expires_at":"2099-01-01T00:00:00Z"},
         {"evidence_id":"$photo","member_id":"$member","observation_id":"$first","kind":"thumbnail","expires_at":"2099-01-01T00:00:00Z"}]}"""
+    private val healthPath = "$root/health?camera=entry"
+    @Volatile private var healthMode = "full"
+    private fun healthReport(): String {
+        val at = Instant.now().minusMillis(if (healthMode == "stale") 6000 else 50)
+        val time = """"observed_at":"$at","expires_at":"${at.plusSeconds(5)}""""
+        val scope = """"schema_version":1,"camera":"entry",$time"""
+        if (healthMode == "missing") return """{$scope,"status":"missing"}"""
+        if (healthMode == "partial") return """{$scope,"status":"stalled","stream":{"gaps":7}}"""
+        return """{$scope,"status":"running","last_sample":"$at","last_scan":"$at",
+            "started_at":"${at.minusSeconds(3600)}","backend":"cpu","reason":"worker_lost",
+            "stream":{"preferred":"coral_usb","samples":156,"scans":70,"mean_scan_ms":42,"lag_ms":24,
+            "gaps":3,"repeated":0,"pending":1,"overwritten":2,"rate_limited":2,"timeouts":1,"target_fps":5},
+            "recognition":{"identified":4,"unknown":2,"no_face":3,"no_frames":1,"failed":0,
+            "rejections":{"blur":2,"too_small":1}},"sensor_inputs":3,"sensor_dropped":0,
+            "sensor_offline":1,"audio":{"status":"off","dropped":0}}"""
+    }
     private val recapPath = "$root/recap?camera=entry"
     private val previewPath = "$root/$visit/wildlife/$first?camera=entry"
     private val frame = """"visit_id":"$visit","observation_id":"$first","observed_at":"$start""""
@@ -179,6 +195,11 @@ class VisitHistoryTest {
                 }
                 val json = when (path) {
                     "$root/access" -> permissions
+                    healthPath -> {
+                        if (hold) gate.await(15, TimeUnit.SECONDS)
+                        if (healthMode == "offline") return MockResponse().setResponseCode(503)
+                        healthReport()
+                    }
                     recapPath -> gallery
                     "$recapPath&until=2026-12-20T00%3A00%3A00Z" -> quiet
                     previewPath -> {
@@ -453,6 +474,91 @@ class VisitHistoryTest {
             cleared()
             assertEquals(1, paths.count { it == item })
         }
+    }
+
+    private fun refreshHealth(mode: String) {
+        healthMode = mode
+        ui.onAllNodesWithContentDescription("Refresh").onLast().performClick()
+    }
+
+    @Test fun healthHandlesExpiryMissingMetricsAndServiceRecovery() = open {
+        await(title)
+        assertFalse(healthPath in paths)
+        healthMode = "stale"
+        tap("Camera health")
+        await(app.getString(R.string.ch_expired))
+        ui.onNodeWithText("Receiving frames").assertDoesNotExist()
+        render("health-stale")
+        refreshHealth("offline")
+        await(app.getString(R.string.ch_offline))
+        refreshHealth("missing")
+        await(app.getString(R.string.ch_missing))
+        refreshHealth("full")
+        await("Receiving frames")
+        render("health")
+        scrollTo("Repeated frames")
+        ui.onAllNodesWithText("0").onFirst().assertExists()
+        scrollTo("CPU fallback")
+        render("health-load")
+        scrollTo("Blurred image")
+        render("health-faces")
+        scrollTo("Audio reports dropped")
+        moveToState(Lifecycle.State.STARTED)
+        moveToState(Lifecycle.State.RESUMED)
+        await(title)
+        ui.onNodeWithText("Receiving frames").assertDoesNotExist()
+        assertEquals(4, paths.count { it == healthPath })
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w320dp-h680dp-night-mdpi", fontScale = 1.5f)
+    fun healthLargeTextMissingSampleAndNoPeopleAccess() {
+        permissions = access.replace("true", "false")
+        healthMode = "partial"
+        open {
+            tap("Camera health")
+            await("Stream stalled")
+            render("health-narrow")
+            scrollTo("Scan gaps")
+            ui.onNodeWithText("7").assertExists()
+            render("health-gaps")
+            scrollTo("Inputs")
+            ui.onNodeWithText("Recognition").assertDoesNotExist()
+            ui.onAllNodes(hasScrollToIndexAction()).onLast().performScrollToIndex(0)
+            tap("Back to visits")
+            await("Camera health")
+        }
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w800dp-h1024dp-mdpi")
+    fun healthGrantLostWhileRefreshing() {
+        runBlocking { settings.setDynamicColor(true) }
+        open {
+            tap("Camera health")
+            await("Receiving frames")
+            render("health-tablet")
+            hold = true
+            refreshHealth("full")
+            ui.waitUntil(8000) { shadowOf(Looper.getMainLooper()).idle(); paths.count { it == healthPath } == 2 }
+            permissions = access.replace("true", "false")
+            gate.countDown()
+            await(app.getString(R.string.visit_changed))
+            ui.onNodeWithText("Receiving frames").assertDoesNotExist()
+        }
+    }
+
+    @Test fun healthRejectsCrossCameraAndHiddenMetrics() = runBlocking {
+        val current = api.access()
+        val row = api.health(current, "entry")
+        val now = Instant.parse(row.observed_at)
+        assertTrue(row.current(now))
+        assertFalse(row.current(now.plusSeconds(5)))
+        assertFalse(row.current(now.minusMillis(1)))
+        assertEquals("stale", row.checked(current, "entry", now.plusSeconds(6)).status)
+        assertTrue(runCatching { row.checked(current, "drive", now) }.isFailure)
+        assertTrue(runCatching { api.health(current.copy(people = false), "entry") }.isFailure)
+        assertTrue(runCatching { api.health(current.copy(sound_cameras = emptyList()), "entry") }.isFailure)
+        assertTrue(runCatching { api.health(current, "private") }.isFailure)
+        assertFalse(paths.any { "private" in it })
     }
 
     private val recapTitle = "Wildlife and activity recap"

@@ -679,6 +679,15 @@ gallery explains uncertain sightings and links to each source visit.
 the background starts at the visit list. The recap works independently
 of private notifications.
 
+CAM-12a · Choose **Camera health** after selecting a camera. The report
+shows when the camera last sent a sample, when detection ran, load and
+any fallback. Between bursts is expected on an idle mirror. A stalled
+stream may have missed activity. **Refresh** checks again. The report
+expires after five seconds and stays readable as a past observation. A report
+that already expired before display has no readings. People access adds
+recognition counts and rejection reasons when available. Sound access
+adds microphone status. **Back to visits** reloads this camera.
+
 ### Reference coverage
 
 CAM-09b · In **More → People and profiles**, open a profile and choose

@@ -146,6 +146,11 @@ internal class VisitApi(client: OkHttpClient, private val saved: Pairing) {
         }
     }
 
+    suspend fun health(access: VisitAccess, camera: String): CameraHealth {
+        access.checkCamera(camera)
+        return read<CameraHealth>(request("/health", camera)).checked(access, camera, Instant.now())
+    }
+
     suspend fun recap(access: VisitAccess, camera: String, until: String?): VisitRecap {
         access.checkCamera(camera)
         return read<VisitRecap>(request("/recap", camera, until = until)).also {

@@ -40,6 +40,10 @@ internal class VisitSession(
         private set
     var currentAlert by mutableStateOf<CameraAlert?>(null)
         private set
+    var health by mutableStateOf<CameraHealth?>(null)
+        private set
+    var healthExpired by mutableStateOf(false)
+        private set
     var recap by mutableStateOf<VisitRecap?>(null)
         private set
     var frame by mutableStateOf<WildlifeFrame?>(null)
@@ -83,6 +87,8 @@ internal class VisitSession(
         close()
         monitor?.cancel()
         page = null
+        health = null
+        healthExpired = false
         recap = null
         currentAlert = null
         alerts = emptyList()
@@ -149,6 +155,7 @@ internal class VisitSession(
                 while (isActive) {
                     delay(500)
                     guard()
+                    if (!healthExpired && health?.current(Instant.now()) == false) healthExpired = true
                     if (alerts.isNotEmpty()) alerts = alerts.filter { it.current(Instant.now()) }
                     if (image?.expires?.isAfter(Instant.now()) == false) hidePreview()
                     if (selection?.expired == true) closeMedia(S.visit_media_missing)
@@ -203,6 +210,7 @@ internal class VisitSession(
     }
 
     fun refresh() {
+        if (health != null) return showHealth()
         if (recap != null) return showRecap()
         if (delivery == null) return load(camera)
         clear()
@@ -238,6 +246,25 @@ internal class VisitSession(
             page = result
             cursors = history
             refreshAlerts(current)
+        }
+    }
+
+    fun showHealth() {
+        val selected = camera ?: return
+        val expected = access ?: return
+        clear()
+        watch()
+        read(expected) { api, current ->
+            val result = try {
+                api.health(current, selected)
+            } catch (error: StudioHttpError) {
+                if (error.code !in listOf(404, 502, 503, 504)) throw error
+                null
+            }
+            grants(api, current)
+            access = current
+            camera = selected
+            health = result?.checked(current, selected, Instant.now()) ?: CameraHealth(1, selected, "offline")
         }
     }
 

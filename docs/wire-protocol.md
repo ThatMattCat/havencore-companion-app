@@ -450,6 +450,7 @@ All paths below are relative to `/api/companion/pairing/visits`. Require
 |---|---|
 | `/access` | `visit_cameras`, `clip_cameras` and `sound_cameras` are exact camera service ID lists. `people` controls identity details in authorized visits. HA still IDs are separate. |
 | `?camera={id}&limit=50` | `items` newest first with `visit_id`, `camera`, `started_at`, `last_at` and `labels`. Use the opaque `next` UUID as `after` until null. Limit 1–100. Ignore null dashboard fields. |
+| `/health?camera={id}` | [Camera health](../../havencore/docs/api-reference.md#camera-health) for one history grant. No shared display, setup or snapshot authority. |
 | `/recap?camera={id}` | [Activity and wildlife](../../havencore/docs/api-reference.md#wildlife-and-activity-recap). Read `since`, `until`, `partial`, `visits`, visible `by_label` counts, `gaps` and `encounters`. Pass the previous `since` as exclusive `until` for earlier activity. Use `sources` for fresh detail. Show a tentative `species` only for `possible`. Keep sensor-only, conflicting and insufficient sightings uncertain. |
 | `/{visit_id}/wildlife/{observation_id}?camera={id}` | Only on tap with clip access and a matching encounter `preview`. Verify camera, visit, observation, `observed_at`, `expires_at` and grants before displaying the base64 `png` in memory. Maximum 640 pixels per side. Discard on expiry, grant change, lock or pause. |
 | `/{visit_id}?camera={id}` | Summary, ordered `observations` with `member_id` for grouping, `links` and `evidence`. Optional fields can be absent. Only enabled direct links with both camera grants appear. Independent matches need people access. Refetch before following a link. |
@@ -476,6 +477,24 @@ The foreground view checks access around list, detail and evidence reads,
 and every ten seconds while idle. A changed grant drops the whole view.
 Each page closes after two minutes. A selected file can expire earlier.
 Resume fetches the first page again without restoring the selected file.
+
+### Camera health
+
+CAM-12a uses the personal visit client. Check the echoed camera, current
+grants and version again after the read. `status` can be `missing`, `stale`,
+`paused`, `stopped`, `waiting`, `running`, `idle`, `stalled`, `ended` or
+`sensor_only`. Accept readings only from `observed_at` until `expires_at`
+exclusive, at most five seconds. Mark an open report as expired when
+the interval ends. Discard the view on pause, lock or changed access.
+
+[Health models](../app/src/main/kotlin/ai/havencore/companion/pairing/CameraHealth.kt)
+accept optional `started_at`, `last_sample`, `last_scan`, `stream`,
+`backend`, `reason` and sensor counts. Missing readings remain unknown.
+A CPU fallback needs preferred USB Coral. Require `people` for
+`recognition` and this ID in `sound_cameras` for `audio`. Shared
+storage, broker diagnostics, names, frames and recordings stay outside
+this response. An older server may return 404 or 422. Use the existing
+paired route on retry.
 
 ### Private history questions
 

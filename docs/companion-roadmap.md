@@ -5,7 +5,7 @@ the [HC-38 rollout](../../havencore/docs/havencore-project.md#deployment-and-har
 to the server, phone and tablet. The server includes the lights and fans
 fix and the Permissions page for managing paired devices and roles.
 The [current inventory](mobile-coverage.md) covers 20 dashboard pages.
-Of 121 phone action groups, 86 are native, 15 partial and 20 open. Nine
+Of 122 phone action groups, 87 are native, 15 partial and 20 open. Nine
 additional groups cover administration, discovery, camera recipients and visit grouping. Dated milestone
 counts below reflect the original audits. See [phone coverage](mobile-coverage.md),
 [room displays](kiosk-design.md) and the [device trial](kiosk-design.md#extended-device-trial)
@@ -26,6 +26,19 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **CAM-12a, 2026-12-22 UTC.** Open Camera health in [Camera visits](mobile-design.md#camera-visits)
+  for the selected camera. The [report](wire-protocol.md#camera-health)
+  distinguishes missing readings, past observations and a current zero.
+  People and sound grants control their own readings.
+  - Debug assembly, lint (zero errors and 11 existing warnings) and all
+    449 Android tests passed. [Visit tests](../app/src/test/kotlin/ai/havencore/companion/VisitHistoryTest.kt)
+    exercised HTTPS, grant changes, backgrounding, expiry and recovery.
+    The compiled client decoded full, limited and expired synthetic agent
+    reports. Coverage passed for 20 pages, 131 groups and 178 route references.
+  - Compared Android 35 Robolectric renders in `app/build/reports/visits/`
+    at 390 dp light, 320 dp dark with 150% text and 800 dp dynamic color.
+    Physical navigation, TalkBack, lock behavior and timing await a device
+    trial. No installation, deployment, household capture or real delivery.
 - **CAM-11d, 2026-12-22 UTC.** [Camera visits](mobile-design.md#camera-visits)
   adds a private activity recap and a wildlife gallery. Browse earlier
   periods, check uncertain sightings and open source visits. Clip frames

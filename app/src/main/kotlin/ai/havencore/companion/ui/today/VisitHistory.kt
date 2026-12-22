@@ -39,6 +39,10 @@ internal fun VisitHistory(session: VisitSession, open: (CameraAlert) -> Unit) {
         }
         return
     }
+    session.health?.let {
+        HealthPanel(session, it)
+        return
+    }
     val recap = session.recap
     if (recap != null) {
         WildlifeGallery(session, recap)
@@ -75,6 +79,10 @@ internal fun VisitHistory(session: VisitSession, open: (CameraAlert) -> Unit) {
             TextButton({ session.showRecap() }, Modifier.fillMaxWidth().heightIn(min = Layout.TouchTarget)) {
                 Icon(Icons.Rounded.Pets, null)
                 Text(label(S.recap_title), Modifier.padding(start = Space.sm))
+            }
+            TextButton(session::showHealth, Modifier.fillMaxWidth().heightIn(min = Layout.TouchTarget)) {
+                Icon(Icons.Rounded.MonitorHeart, null)
+                Text(label(S.ch_title), Modifier.padding(start = Space.sm))
             }
             if (session.hasNewer) TextButton(session::newer, Modifier.fillMaxWidth()) { Text(label(S.visit_newer)) }
         }
