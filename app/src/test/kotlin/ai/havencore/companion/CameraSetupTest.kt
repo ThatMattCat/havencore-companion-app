@@ -62,6 +62,7 @@ class CameraSetupTest {
     private val back = "Back to draft"
     private val confirm = "Confirm and publish"
     private val saved = "Saved and verified against the active revision."
+    @Volatile private var adapter = "fixture"
     @Volatile private var revision = 3
     @Volatile private var denied = false
     @Volatile private var revokeOnPreview = false
@@ -89,8 +90,8 @@ class CameraSetupTest {
                     "$root/access" -> """{"schema_version":1,"config_cameras":["porch"]}"""
                     "$root?camera=porch" -> """{"schema_version":1,"revision":$revision,"history":[2,1],
                         "profiles":["entry","driveway"],"camera":{"id":"${if (mismatched) "other" else "porch"}",
-                        "adapter":"fixture","video":true,"main":true,"max_fps":10,"microphone":true,
-                        "inputs":[{"id":"bell","label":"doorbell"}],"sounds":["knock","bark"],
+                        "adapter":"$adapter","video":true,"main":true,"max_fps":10,"microphone":true,
+                        "inputs":[{"id":"bell","label":"doorbell"},{"id":"indicator","label":"main"}],"sounds":["knock","bark"],
                         "host_masks":[[[0,0],[0.1,0],[0,0.2]]],"projected":false,
                         "effective":${if (paused) effective.replace("true","false") else effective},"draft":$lastDraft}}"""
                     root -> {
@@ -104,7 +105,7 @@ class CameraSetupTest {
                                     "review":${if (blocked) "null" else "\"$proof\""},"replay":{"before":$sample,"after":$sample},
                                     "previous_examples":["person at 55%","vehicle at 82%"],"examples":["person at 55%","vehicle at 82%"]}"""
                             }
-                            "test" -> """{"schema_version":1,"camera":"porch","role":"main","width":640,"height":480}"""
+                            "test" -> """{"schema_version":1,"camera":"porch","role":${body.getValue("role")},"width":640,"height":480}"""
                             else -> {
                                 if (writeStatus != 200) return MockResponse().setResponseCode(writeStatus).addHeader("Retry-After", "0")
                                 paused = body.getValue("action").jsonPrimitive.content == "pause"
@@ -251,6 +252,32 @@ class CameraSetupTest {
         val mask = sent.getValue("draft").jsonObject.getValue("geometry").jsonObject
             .getValue("masks").jsonArray.single().jsonObject
         assertEquals("0.21", mask.getValue("polygon").jsonArray.first().jsonArray.first().toString())
+    }
+
+    @Test fun privateStreamProbeKeepsHaLabelsSeparate() {
+        adapter = "rtsp"
+        open {
+            tap("Streams and sensors")
+            ui.onNodeWithText("even while paused", substring = true).assertExists()
+            ui.onNodeWithText("report availability only", substring = true).assertExists()
+            tap("Test sub stream")
+            ui.awaitContent("sub · Pixels 640 × 480")
+            render("rtsp-probe")
+            tap("Swap main and sub streams")
+            ui.onNodeWithText("sub · Pixels 640 × 480").assertDoesNotExist()
+            tap("Test main stream")
+            ui.awaitContent("main · Pixels 640 × 480")
+            val change = changes.last()
+            assertEquals("main", change.getValue("role").jsonPrimitive.content)
+            assertTrue(change.getValue("draft").jsonObject.getValue("reverse_streams").jsonPrimitive.boolean)
+            assertTrue(change.getValue("draft").jsonObject.getValue("ha_inputs").jsonArray.isEmpty())
+            assertFalse(change.toString().contains("endpoint"))
+            tap(back)
+            preview()
+            ui.awaitContent(confirm)
+            ui.onNodeWithText("Publishing opens the private RTSP preview", substring = true).assertExists()
+            render("rtsp-preview")
+        }
     }
 
     @Test fun changingDraftExitsReviewAndStreamTestOnlyReturnsDimensions() = open {

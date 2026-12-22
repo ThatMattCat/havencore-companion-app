@@ -114,7 +114,7 @@ internal class SetupSession(
         }
     }
 
-    private fun request(writing: Boolean = false, block: suspend (CameraSetupApi) -> Unit) {
+    private fun request(writing: Boolean = false, rejected: Int = S.setup_rejected, block: suspend (CameraSetupApi) -> Unit) {
         if (!resumed || busy) return
         busy = true
         discardReview()
@@ -126,7 +126,7 @@ internal class SetupSession(
             } catch (e: Exception) {
                 ensureActive()
                 if (!writing && settings != null && (e as? StudioHttpError)?.code == 422) {
-                    notice = S.setup_rejected
+                    notice = rejected
                     busy = false
                 } else fail(e, writing)
             }
@@ -154,7 +154,7 @@ internal class SetupSession(
     fun inspect(change: SetupChange) {
         val current = settings ?: return
         if (current.camera.id != change.camera || current.revision != change.expected) return
-        request { api ->
+        request(rejected = if (change.action == "test") S.setup_test_failed else S.setup_rejected) { api ->
             when (change.action) {
                 "test" -> {
                     val result = api.test(change)

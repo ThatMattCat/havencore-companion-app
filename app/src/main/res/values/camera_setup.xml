@@ -29,7 +29,7 @@
     <string name="setup_earlier">Compare with</string>
     <string name="setup_from">Revision %1$d</string>
     <string name="setup_edit">Current draft</string>
-    <string name="setup_pause_hint">Stop this shadow worker and empty its buffers now. Unsaved changes will be discarded.</string>
+    <string name="setup_pause_hint">Stop this shadow worker and clear its buffers. Other cameras, face routines and displays keep running. Unsaved changes will be discarded.</string>
     <string name="setup_stop">Confirm pause</string>
     <string name="setup_cancel">Cancel</string>
     <string name="setup_return">Back to draft</string>
@@ -56,7 +56,11 @@
     <string name="setup_test_main">Test main stream</string>
     <string name="setup_test_sub">Test sub stream</string>
     <string name="setup_size">%1$s · Pixels %2$d × %3$d</string>
-    <string name="setup_no_files">No local files available for testing.</string>
+    <string name="setup_no_streams">No continuous video source to test.</string>
+    <string name="setup_rtsp_test">A test briefly opens the selected RTSP stream, even while paused. Only dimensions are returned.</string>
+    <string name="setup_rtsp_publish">Publishing opens the private RTSP preview. Positive pre-roll also opens the main stream for buffering in memory.</string>
+    <string name="setup_ha_status">Home Assistant main and sub labels report availability only. Changing them leaves the video source unchanged.</string>
+    <string name="setup_test_failed">Stream test failed. Check the selected role and the source on the server.</string>
     <string name="setup_listen">Analyze microphone sounds</string>
     <string name="setup_sound_hint">Only selected sounds are classified. Audio is never saved.</string>
     <string name="setup_no_mic">No microphone assigned.</string>

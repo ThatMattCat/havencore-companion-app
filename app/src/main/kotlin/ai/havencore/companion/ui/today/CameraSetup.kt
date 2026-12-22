@@ -260,7 +260,8 @@ private fun Profile(form: Form) {
 private fun Inputs(form: Form, session: SetupSession) {
     val row = form.row
     val draft = form.draft
-    if (row.adapter == "fixture") {
+    if (row.adapter == "fixture" || row.adapter == "rtsp") {
+        if (row.adapter == "rtsp") Caption(label(S.setup_rtsp_test))
         if (row.main) SetupCheck(label(S.setup_swap), draft.reverse_streams) {
             session.discardReview()
             form.draft = draft.copy(reverse_streams = it)
@@ -271,7 +272,8 @@ private fun Inputs(form: Form, session: SetupSession) {
             }, Modifier.fillMaxWidth()) { Text(label(if (role == "main") S.setup_test_main else S.setup_test_sub)) }
         }
         session.tested?.let { Banner(BannerSeverity.Info, label(S.setup_size, it.role, it.width, it.height)) }
-    } else Caption(label(S.setup_no_files))
+    } else Caption(label(S.setup_no_streams))
+    if (row.inputs.any { it.label == "main" || it.label == "sub" }) Caption(label(S.setup_ha_status))
     for (input in row.inputs) {
         val roles = listOf("main", "sub")
         val selected = draft.ha_inputs.find { it.id == input.id }?.label
@@ -318,6 +320,9 @@ private fun Review(form: Form, preview: SetupPreview, session: SetupSession) {
         else -> S.setup_restart
     }
     Banner(BannerSeverity.Info, label(impact))
+    if (form.row.adapter == "rtsp" && preview.after.enabled && !preview.keep_readers) {
+        Caption(label(S.setup_rtsp_publish))
+    }
     if (preview.may_uncover) Banner(BannerSeverity.Warning, label(S.setup_exposed))
     if (preview.mask_changed) Banner(BannerSeverity.Warning, label(S.setup_mask_changed))
     if (preview.after.listen) Banner(BannerSeverity.Warning, label(S.setup_listening))

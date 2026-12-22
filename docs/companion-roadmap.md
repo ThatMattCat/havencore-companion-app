@@ -27,6 +27,17 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **CAM-14a, 2026-12-22 UTC.** [Camera setup](mobile-design.md#camera-setup)
+  now tests approved private RTSP roles and explains the effect of
+  swapping, publishing and pausing. HA availability remains independent.
+  The [paired contract](wire-protocol.md#paired-camera-setup) returns
+  dimensions only. No new grant or route. See the [isolated server check](../../havencore/docs/services/camera/verification.md#private-rtsp-shadow-inputs).
+  - Offline debug assembly, lint with 11 existing warnings and 460 Android
+    tests passed. All 17 [setup tests](../app/src/test/kotlin/ai/havencore/companion/CameraSetupTest.kt)
+    passed again with the new Android 35 renders. Mock HTTPS checked
+    role selection, clearing old dimensions and the publish warning.
+    Coverage remains 20 pages and 179 route references. No device access,
+    installation, household video, deployment or real delivery.
 - **CAM-13b, 2026-12-22 UTC.** The [owner review](../../havencore/docs/services/camera/owner-review.md)
   compares setup, zones, visits, face review, health and policy examples
   on the dashboard and personal phone. The [phone guide](mobile-design.md#reproduce-the-camera-and-people-review)

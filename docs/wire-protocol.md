@@ -420,7 +420,15 @@ overrides, nullable scores and the complete [geometry](../../havencore/docs/api-
 Never submit host masks. Check access before commands and after responses.
 
 POST to the base route with `camera`, `expected`, version and action.
-Use `test` for one file role and `preview` for a named draft or restore.
+For `adapter: fixture` or `adapter: rtsp`, use `test` with `role: sub`
+or, when `camera.main` is true, `role: main`. Send the draft to honor
+`reverse_streams`. The supervisor may briefly open this input even
+while paused. Require the matching role and positive `width` and `height`.
+Discard previous dimensions on a swap or failed request. Both role
+references, endpoints and their timing stay on the worker. HA main
+and sub labels report availability independently. No video is transferred.
+
+Use `preview` for a named draft or restore.
 Read the effective before and after values, examples, optional synthetic
 walk and mask warnings. A blocked restore has no proof. A publish repeats
 the exact preview with action `publish` and its single-use `review`.

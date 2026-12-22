@@ -648,8 +648,12 @@ approved inputs or retention. Blank capture fields inherit. A new profile
 becomes reusable on the dashboard. A new draft can resume a paused camera.
 
 “Active” currently refers to shadow processing. **Test main stream** and
-**Test sub stream** return dimensions from approved local files. Pausing
-stops this worker. The original face service, routines and kiosk streams
+**Test sub stream** briefly open the selected file or private RTSP
+feed, even while paused. Only dimensions return. Home Assistant main
+and sub labels report availability independently. Swapping the video
+roles moves their timing with them. Publishing a new RTSP session opens
+the preview. Positive pre-roll also buffers main video in memory.
+Pausing stops this worker. The original face service, routines and kiosk streams
 can continue. Keep [agent camera alerts](../../havencore/docs/companion-pairing.md#camera-alerts)
 off for shadow sources.
 
@@ -723,6 +727,9 @@ include `coverage.png`, `guide.png`, `capture.png`, `suggestion.png` and
 ./gradlew :app:testDebugUnitTest --tests '*VisitorsTest' --tests '*VisitHistoryTest' \
   --tests '*CameraSetupTest' --tests '*CameraRulesTest' --rerun-tasks
 ```
+
+For CAM-14a, `app/build/reports/camera-setup/rtsp-probe.png` and
+`rtsp-preview.png` show the synthetic probe and publication review.
 
 For [CAM-13b](../../havencore/docs/services/camera/owner-review.md#repeat-the-review),
 compare `narrow-*.png` and `wide-*.png` in `app/build/reports/` under
