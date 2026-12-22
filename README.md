@@ -864,14 +864,16 @@ in `../havencore/docs/havencore-project.md`. Each checkout has an
 | Where | Command or message | Result |
 |---|---|---|
 | Linux terminal | `haven-next` | Start a new interactive Codex chat with both repositories writable and work on one step. |
-| Linux terminal | `haven-next --show` | Preview the next step without starting Codex. |
+| Linux terminal | `haven-next --show` | Preview the full handoff without starting Codex. |
 | Codex in either checkout | `next` | Work through one step in the current chat, verify it and update the board. |
 | Codex with new-thread support | `fresh next` | Request a separate chat to do that work. |
 
 The chat messages are project conventions. On a new Linux host with
 Codex installed, run `./scripts/haven-next` or link that script into a
-directory on your `PATH`. The launcher reads the first unchecked item
-under **Next steps**. It keeps normal Codex approval settings and
+directory on your `PATH`. The launcher and `fresh next` use the server's
+`python3 scripts/next-step.py` to pass the first unchecked coding item,
+its description and section guidance to the new chat.
+The launcher keeps normal Codex approval settings and
 opens a single session when work is queued. An empty queue ends the
 launcher without starting a chat. Let the current step finish before starting another.
 

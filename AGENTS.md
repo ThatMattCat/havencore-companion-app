@@ -19,8 +19,12 @@ in this conversation, then update the board. The user can also say
 `fresh next` to explicitly request a new chat for that step. Follow
 the board's handoff instructions for that request.
 
-HC-01 through HC-38 are complete on the shared board. Read its current
-queue before starting. When the queue is empty, report that. Keep the
+HC-01 through HC-38 are complete on the shared board. For `next` and
+`fresh next`, run `python3 ../havencore/scripts/next-step.py` for the
+current item and section guidance. Read the board selectively and skip
+completed items and deployment history unless needed. For `fresh next`,
+pass the full freshly generated request to the new chat. When the
+queue is empty, report that. Keep the
 [extended tablet trial](docs/kiosk-design.md#extended-device-trial) and
 [dashboard gaps](docs/mobile-coverage.md#remaining-work) separate.
 A coding step alone does not request an install, deployment, device
