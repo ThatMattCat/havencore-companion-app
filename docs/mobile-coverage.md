@@ -1,6 +1,6 @@
 # Dashboard coverage on Android
 
-Updated 2026-12-22 for the CAM-14e2 visit review.
+Updated 2026-12-22 for the CAM-14h rule comparison.
 The 20 dashboard pages cover 133 action groups. The phone comparison
 covers 123 groups with 88 native, 15 partial and 20 open. There are 10 dashboard-only groups.
 Count the 8 Android extras and 9 companion settings separately. Each row describes an action group, which
@@ -306,7 +306,7 @@ action group to the comparison and gives ordinary chat no visit access.
 | Web | Discover HA devices and inspect operator bindings across cameras | `GET /camera-setup` | Dashboard | No registry IDs, secrets, raw states or device writes |
 | Yes | Test approved files or private RTSP streams, tune a camera, preview and save a profile, compare, restore or pause → [Camera setup](mobile-design.md#camera-setup) | `GET /companion/pairing/camera-setup/access`, `GET /companion/pairing/camera-setup`, `POST /companion/pairing/camera-setup`. Dashboard uses `POST /camera-setup` | Change | Require exact configuration grants, fresh preview and expected revision. Read back after a save. No kiosk or automatic retry |
 | Yes | Draw and edit zones, privacy exclusions and directional lines → Camera setup | Same paired setup routes | Change | Named vertex lists, nudges and undo. Keep host masks fixed. Compare synthetic walks and flag exposed areas before confirmation |
-| Yes | Edit activity rules, schedules and quiet hours and compare a dry run → [Camera rules](mobile-design.md#camera-rules) | `GET /companion/pairing/camera-rules/access`, `GET /companion/pairing/camera-rules`, `POST /companion/pairing/camera-rules` | Change | Require setup and explicit editor selection for this camera. Check mode, suppression and current revision before confirming. Verify the saved policy |
+| Yes | Edit activity rules, schedules and quiet hours and compare a dry run → [Camera rules](mobile-design.md#camera-rules) | `GET /companion/pairing/camera-rules/access`, `GET /companion/pairing/camera-rules`, `POST /companion/pairing/camera-rules` | Change | Require setup and explicit editor selection for this camera. Check mode, supported camera inputs, quiet hours and the effective example outcome before confirming. Verify the saved policy revision |
 | Web | Choose private recipients, public room assignments and phone editors | `GET /camera-rules`, `POST /camera-rules` | Dashboard | Recheck pairing, exact grants and assignment. No phone roster access or implied acceptance |
 | Extra | Accept or withdraw private alerts for this phone → Camera rules | Same paired rules routes | Change | Require a current invitation and visit history. Confirm separately |
 | Extra | Open private alerts and digests → Camera visits or notification | [Camera pickup](wire-protocol.md#camera-alerts) and paired visits | Recipient + Read, optional Notify | Fresh delivery and visit checks. Lock, expiry or grant loss closes the view |

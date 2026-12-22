@@ -345,8 +345,16 @@ eligible pairings separately from history and setup permissions.
   (offset-aware `at` and optional draft `rule` ID). Compare the six
   `cases` for home, away, sleeping, missing, conflict and stale inputs.
   Each includes before and after facts, household, outcome, effective
-  outcome after quiet hours and ordered checks. After confirmation repeat
-  the same request as `save` with the five-minute `review` proof.
+  outcome and ordered checks. CAM-14h adds a read-only `unsupported` map
+  from proposed rule IDs to the first missing input. An empty map means
+  configured. Missing or null leaves support unverified. See the
+  [reason codes](../../havencore/docs/api-reference.md#camera-rules-and-recipients).
+  Each result can include `facts_blocked`. Blocked inputs and quiet
+  hours (policy or default) hold alert outcomes in history. Show the effective
+  outcome and keep the two causes distinct. The check reveals no private
+  worker inventory. After confirmation repeat the same request as `save`
+  with the five-minute `review` proof. A change to the checked capabilities
+  invalidates the proof. Never echo the check results or infer activation.
 - An invited phone sends `consent` separately with `opted_in` true or
   false. Other fields are absent or null. Never send recipient lists.
   Both writes return version, camera and next revision. Recheck access
@@ -363,7 +371,10 @@ CAM-10d uses the [paired inboxes](../../havencore/docs/api-reference.md#camera-a
 introduced in CAM-10c. The policy editor, `/me` scopes, HA household
 alerts and reminder registration have separate contracts.
 All paths below are relative to `/api/companion/pairing`. Use the
-role-specific HTTPS bearer and disable caches.
+role-specific HTTPS bearer and disable caches. The updated agent requires
+a compatible reviewed policy and current healthy production authority
+throughout pickup. [Switchback or degraded health](../../havencore/docs/services/camera/verification.md#policy-activation)
+can leave either inbox empty while visit history remains available.
 
 - With notifications enabled and `can_register: true` on the phone
   snapshot (false if omitted), `POST camera-alerts` with `endpoint` set to an

@@ -70,10 +70,12 @@ internal data class RuleChange(
 @Serializable internal class RuleResult(
     val household: RuleHome, val facts: RuleFacts, val delivery: String, val rule_id: String? = null,
     val outcome: String, val effective: String, val quiet: Boolean, val checks: List<RuleCheck>,
+    val facts_blocked: Boolean = false,
 )
 @Serializable internal class RuleCase(val case: String, val before: RuleResult, val after: RuleResult)
 @Serializable internal class RuleReview(val schema_version: Int, val camera: String, val revision: Long,
-                                        val review: String, val cases: List<RuleCase>)
+                                        val review: String, val cases: List<RuleCase>,
+                                        val unsupported: Map<String, String>? = null)
 
 internal class CameraRulesApi(
     client: OkHttpClient, private val saved: Pairing, private val oneShot: (String) -> RequestBody,
@@ -127,7 +129,13 @@ internal class CameraRulesApi(
             require(r.schema_version == 1 && r.camera == change.camera && r.revision == change.expected)
             require(Regex("[0-9]{10}[.][0-9a-f]{64}").matches(r.review))
             require(r.cases.map { it.case } == listOf("home","away","sleeping","missing","conflict","stale"))
+            r.unsupported?.let { missing ->
+                val ids = change.settings!!.rules.map { it.id }
+                require(missing.keys.all { it in ids })
+                if (missing.isNotEmpty()) require(r.cases.all { it.after.facts_blocked })
+            }
             for (row in r.cases) for (result in listOf(row.before, row.after)) {
+                if (result.facts_blocked) require(result.effective !in listOf("notify", "priority", "digest"))
                 require(result.delivery == "dry_run" && result.facts.camera == r.camera && result.checks.size <= 128)
             }
         }

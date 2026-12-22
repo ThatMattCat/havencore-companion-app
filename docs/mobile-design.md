@@ -617,9 +617,13 @@ open one to edit it. Use published zone and line IDs. Return to the draft
 and choose the example rule and UTC time. **Compare dry run** uses
 synthetic observations. Expand an example to see both local times,
 presence, winning rule, alternatives and quiet-hour suppression.
-Read the summary for the effective result. Priority held by quiet hours
-stays in History. The example assumes that the required sensor and
-movement facts exist. It cannot verify that the camera generates them.
+The summary and expanded result show the effective outcome. Priority
+held by quiet hours stays in History. If the camera lacks a requested
+input, check the rule ID and condition. A dwell time needs an exact
+timer for that zone and class. A failed check or unavailable camera
+report still allows a dry-run save. Compare and save again with verified
+inputs before server activation. The example cannot prove that a person
+was detected or that any device received an alert.
 Confirm the change or return to edit. Changing cameras, leaving, rotating
 or locking clears private drafts. If the result is uncertain, refresh
 and check the policy number before another edit.

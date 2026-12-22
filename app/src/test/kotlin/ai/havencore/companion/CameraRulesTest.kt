@@ -59,6 +59,7 @@ class CameraRulesTest {
     @Volatile private var conflict = false
     @Volatile private var wrong = false
     @Volatile private var camera = "porch"
+    @Volatile private var unsupported: String? = "{}"
 
     private fun cases() = listOf("home","away","sleeping","missing","conflict","stale").joinToString(",") { name ->
         val mode = if (name in listOf("home","away","sleeping")) name else "unknown"
@@ -69,7 +70,8 @@ class CameraRulesTest {
         val after = if (name == "away" || name == "sleeping")
             """{$facts,"quiet":true,"effective":"history","outcome":"priority","rule_id":"person_1",
             "checks":[{"rule_id":"person_1","rank":0,"reason":"matched","remaining_s":0,"cooldown_s":60}]}""" else result
-        """{"case":"$name","before":$result,"after":$after}"""
+        val blocked = unsupported != null && unsupported != "{}"
+        """{"case":"$name","before":$result,"after":{"facts_blocked":$blocked,${after.drop(1)}}"""
     }
 
     @Before fun prepare() {
@@ -94,7 +96,7 @@ class CameraRulesTest {
                         changes.add(body)
                         val action = body.getValue("action").jsonPrimitive.content
                         if (action == "preview") {
-                            """{$target,"revision":$revision,"review":"$proof","cases":[${cases()}]}"""
+                            """{$target,"revision":$revision,"review":"$proof","unsupported":$unsupported,"cases":[${cases()}]}"""
                         } else {
                             if (conflict) return MockResponse().setResponseCode(409)
                             if (action == "consent") opted = body.getValue("opted_in").jsonPrimitive.boolean
@@ -179,7 +181,7 @@ class CameraRulesTest {
         away.performScrollTo().assert(hasText("held by quiet hours", substring = true))
         render("$size-comparison")
         away.cameraEnter()
-        ui.onNodeWithText("Proposed · person_1 · Priority").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Proposed · person_1 · History (Priority held by quiet hours)").performScrollTo().assertIsDisplayed()
         render("$size-explanation")
         assertEquals("preview", changes.single().getValue("action").jsonPrimitive.content)
         assertFalse(opted)
@@ -204,7 +206,7 @@ class CameraRulesTest {
         ui.awaitContent(confirm)
         render("review")
         tap("Away")
-        ui.onNodeWithText("Proposed · person_1 · Priority").performScrollTo()
+        ui.onNodeWithText("Proposed · person_1 · History (Priority held by quiet hours)").performScrollTo()
         render("explanation")
         tap(confirm)
         ui.awaitContent(saved)
@@ -243,6 +245,25 @@ class CameraRulesTest {
             assertFalse(opted)
             assertEquals(2, changes.size)
             assertTrue(changes.all { it["settings"] == JsonNull && "targets" !in it })
+        }
+    }
+
+    @Test fun unsupportedTimerAndMissingCameraStayExamples() {
+        policy = policy.replace("[]", """[{"camera":"porch","id":"person_1","zone":"path",
+            "when":{"class":"person","dwell_s":3},"action":{"kind":"notify","priority":"high"}}]""")
+        unsupported = """{"person_1":"dwell"}"""
+        open {
+            tap(compare)
+            ui.awaitContent(confirm)
+            ui.onNodeWithText("person_1 · Unsupported condition · path · Dwell 3 s").performScrollTo().assertIsDisplayed()
+            tap("Away")
+            ui.onNodeWithText("Proposed · person_1 · History (camera inputs unverified)").performScrollTo().assertIsDisplayed()
+            ui.onNodeWithText(app.getString(R.string.rules_draft_only)).performScrollTo().assertIsDisplayed()
+            tap(back)
+            unsupported = null
+            tap(compare)
+            ui.awaitContent(app.getString(R.string.rules_unchecked))
+            assertTrue(changes.all { it.getValue("action").jsonPrimitive.content == "preview" })
         }
     }
 

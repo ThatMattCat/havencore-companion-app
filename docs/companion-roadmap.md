@@ -5,7 +5,7 @@ the [HC-38 rollout](../../havencore/docs/havencore-project.md#deployment-and-har
 to the server, phone and tablet. The server includes the lights and fans
 fix and the Permissions page for managing paired devices and roles.
 The [current inventory](mobile-coverage.md) covers 20 dashboard pages.
-Of 122 phone action groups, 87 are native, 15 partial and 20 open. Ten
+Of 123 phone action groups, 88 are native, 15 partial and 20 open. Ten
 additional groups cover administration, discovery, camera recipients,
 visit grouping and the dashboard calibration simulator. Dated milestone
 counts below reflect the original audits. See [phone coverage](mobile-coverage.md),
@@ -27,6 +27,20 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **CAM-14h, 2026-12-22 UTC.** [Camera rules](mobile-design.md#camera-rules)
+  shows unavailable camera inputs, the affected rule and the effective
+  example outcome. Retain the warning before confirmation. Saving a
+  [dry run](wire-protocol.md#camera-rules-and-consent) cannot opt in or
+  activate a camera. No inbox format or device grant changed.
+  - [Generated pilot verification](../../havencore/docs/services/camera/verification.md#policy-activation)
+    passed with the compiled rule, phone inbox and display clients using
+    intercepted agent responses. Debug assembly, lint with 11 existing
+    warnings and coverage for 20 pages and 181 route references passed.
+  - All 468 simulated tests passed on repeat, including 10 rule, 48 visit
+    and 18 room alert tests. The first full run missed the wall listener
+    stop intent at `CompanionNavigationTest.kt:201`. It passed alone and
+    on the full rerun without edits. Keep the CAM-15a recheck. No device,
+    installation, TalkBack, deployment or real alert trial.
 - **CAM-14g2, 2026-12-22 UTC.** The [visit analysis contract](wire-protocol.md#paired-visit-history-cam-08a)
   is available to an authorized personal phone on explicit request.
   [Synthetic verification](../../havencore/docs/services/camera/verification.md#selected-visit-analysis)

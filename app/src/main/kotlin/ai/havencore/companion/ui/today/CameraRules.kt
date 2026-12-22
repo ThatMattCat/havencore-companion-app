@@ -37,6 +37,7 @@ private val terms = mapOf(
     "matched" to S.rules_match, "lower_rank" to S.rules_lower, "lower_urgency" to S.rules_urgency,
     "later_rule" to S.rules_later, "mode" to S.rules_modes, "presence" to S.rules_presence,
     "count" to S.rules_count, "identity" to S.rules_identity, "zone" to S.rules_zone,
+    "line" to S.rules_line, "object" to S.rules_class, "sound" to S.rules_sound, "sensor" to S.rules_sensor,
     "class" to S.rules_class, "contact" to S.visit_contact, "schedule" to S.rules_when,
 )
 
@@ -96,7 +97,7 @@ internal fun CameraRules(session: RuleSession) {
                     Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
             when {
-                review != null -> ReviewCases(review, session)
+                review != null && policy != null -> ReviewCases(review, policy, session)
                 form.panel == RulesPanel.Consent -> {
                     Banner(BannerSeverity.Warning, label(S.rules_confirm, current.camera))
                     Button(session::consent, Modifier.fillMaxWidth()) {
@@ -270,11 +271,29 @@ private fun EditRule(form: RulesDraft, p: RulePolicy) {
 @Composable
 private fun outcomeLabel(result: RuleResult) =
     if (result.effective == result.outcome) term(result.effective)
+    else if (result.facts_blocked) label(S.rules_no_facts, term(result.effective))
     else label(S.rules_held, term(result.effective), term(result.outcome))
 
 @Composable
-private fun ReviewCases(review: RuleReview, session: RuleSession) {
+private fun ReviewCases(review: RuleReview, policy: RulePolicy, session: RuleSession) {
     SectionTitle(S.rules_review)
+    val missing = review.unsupported
+    if (missing == null) {
+        Banner(BannerSeverity.Warning, label(S.rules_unchecked))
+    } else if (missing.isNotEmpty()) {
+        Banner(BannerSeverity.Warning, label(S.rules_blocked))
+        policy.rules.forEach { rule ->
+            missing[rule.id]?.let { reason ->
+                val detail = when (reason) {
+                    "dwell" -> label(S.rules_timer, rule.zone.orEmpty(), rule.conditions.dwell_s ?: 0)
+                    "zone" -> rule.zone.orEmpty()
+                    "line" -> rule.conditions.line.orEmpty()
+                    else -> term(reason)
+                }
+                Caption(label(S.rules_unsupported, rule.id, detail))
+            }
+        }
+    }
     var expanded by remember { mutableStateOf<String?>(null) }
     review.cases.forEach { row ->
         Link(term(row.case), Icons.Rounded.Timeline,
@@ -282,6 +301,7 @@ private fun ReviewCases(review: RuleReview, session: RuleSession) {
             expanded = row.case.takeUnless { expanded == row.case }
         }
         if (expanded == row.case) {
+            Caption(label(S.rules_example, outcomeLabel(row.after)))
             val facts = row.after.facts
             Caption(label(S.rules_facts, label(visitLabel(facts.label)), facts.count?.toString() ?: label(S.setup_none),
                 facts.identity?.let { term(it) } ?: label(S.setup_none), term(facts.contact)))
@@ -290,7 +310,7 @@ private fun ReviewCases(review: RuleReview, session: RuleSession) {
                     f.duration_ms?.let { label(S.rules_duration, it / 1000) }).joinToString(" · "))
             }
             for ((title, result) in listOf(S.setup_before to row.before, S.setup_after to row.after)) {
-                Text(label(title) + " · " + (result.rule_id ?: label(S.rules_default)) + " · " + term(result.outcome),
+                Text(label(title) + " · " + (result.rule_id ?: label(S.rules_default)) + " · " + outcomeLabel(result),
                     style = MaterialTheme.typography.titleMedium)
                 Caption(label(S.rules_context, result.household.local, term(result.household.mode),
                     term(result.household.presence)))
@@ -304,5 +324,9 @@ private fun ReviewCases(review: RuleReview, session: RuleSession) {
         }
         HorizontalDivider()
     }
+    review.cases.firstOrNull { it.case == expanded }?.let {
+        Caption(label(S.rules_example, outcomeLabel(it.after)))
+    }
+    Caption(label(if (missing?.isEmpty() == true) S.rules_activation else S.rules_draft_only))
     Button({ session.confirm() }, Modifier.fillMaxWidth().heightIn(min = Layout.TouchTarget)) { Text(label(S.rules_save)) }
 }
