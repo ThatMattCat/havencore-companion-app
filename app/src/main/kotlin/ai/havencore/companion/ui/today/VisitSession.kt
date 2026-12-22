@@ -40,6 +40,14 @@ internal class VisitSession(
         private set
     var currentAlert by mutableStateOf<CameraAlert?>(null)
         private set
+    var recap by mutableStateOf<VisitRecap?>(null)
+        private set
+    var frame by mutableStateOf<WildlifeFrame?>(null)
+        private set
+    var image by mutableStateOf<WildlifeImage?>(null)
+        private set
+    var frameUnavailable by mutableStateOf(false)
+        private set
     private var cursors by mutableStateOf(emptyList<String>())
     val hasNewer get() = cursors.isNotEmpty()
     private var request: Job? = null
@@ -66,6 +74,7 @@ internal class VisitSession(
     fun close() {
         request?.cancel()
         closeMedia()
+        hidePreview()
         detail = null
         opening = false
     }
@@ -74,6 +83,7 @@ internal class VisitSession(
         close()
         monitor?.cancel()
         page = null
+        recap = null
         currentAlert = null
         alerts = emptyList()
         alertsUnavailable = false
@@ -140,6 +150,7 @@ internal class VisitSession(
                     delay(500)
                     guard()
                     if (alerts.isNotEmpty()) alerts = alerts.filter { it.current(Instant.now()) }
+                    if (image?.expires?.isAfter(Instant.now()) == false) hidePreview()
                     if (selection?.expired == true) closeMedia(S.visit_media_missing)
                 }
             }
@@ -192,6 +203,7 @@ internal class VisitSession(
     }
 
     fun refresh() {
+        if (recap != null) return showRecap()
         if (delivery == null) return load(camera)
         clear()
         if (!active) return
@@ -226,6 +238,53 @@ internal class VisitSession(
             page = result
             cursors = history
             refreshAlerts(current)
+        }
+    }
+
+    fun showRecap(until: String? = null) {
+        val selected = camera ?: return
+        val expected = access ?: return
+        clear()
+        watch()
+        read(expected) { api, current ->
+            val result = api.recap(current, selected, until)
+            grants(api, current)
+            access = current
+            camera = selected
+            recap = result
+        }
+    }
+
+    fun timeline() = load(camera, expected = access)
+
+    fun open(source: EncounterSource) {
+        val result = recap ?: return
+        if (result.encounters.none { source in it.sources }) return
+        inspect(result.camera, source.visit_id)
+    }
+
+    fun hidePreview() {
+        if (frame != null) request?.cancel()
+        frame = null
+        image = null
+        frameUnavailable = false
+    }
+
+    fun preview(target: WildlifeFrame) {
+        val result = recap ?: return
+        if (result.encounters.none { it.preview == target }) return
+        hidePreview()
+        frame = target
+        read(access) { api, current ->
+            val loaded = try {
+                api.preview(current, result.camera, target)
+            } catch (e: StudioHttpError) {
+                if (e.code !in listOf(404, 503)) throw e
+                null
+            }
+            grants(api, current)
+            if (loaded == null || !loaded.expires.isAfter(Instant.now())) frameUnavailable = true
+            else image = loaded
         }
     }
 

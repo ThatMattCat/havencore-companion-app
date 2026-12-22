@@ -669,6 +669,16 @@ Closing the sheet returns to the same page. Locking the phone or leaving
 the app closes the private view. See [paired history](wire-protocol.md#paired-visit-history-cam-08a)
 for scope changes and expiry.
 
+CAM-11d · Tap **Wildlife and activity recap** for the selected camera.
+Each label counts visits that included it. A single visit may include
+several labels. **Earlier activity** steps back from the displayed start.
+**Latest 24 hours** returns to the current window. Check the partial
+window and coverage messages before interpreting counts. The wildlife
+gallery explains uncertain sightings and links to each source visit.
+**Show clip frame** loads one authorized view on demand. Returning from
+the background starts at the visit list. The recap works independently
+of private notifications.
+
 ### Reference coverage
 
 CAM-09b · In **More → People and profiles**, open a profile and choose

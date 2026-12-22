@@ -5,7 +5,7 @@ the [HC-38 rollout](../../havencore/docs/havencore-project.md#deployment-and-har
 to the server, phone and tablet. The server includes the lights and fans
 fix and the Permissions page for managing paired devices and roles.
 The [current inventory](mobile-coverage.md) covers 20 dashboard pages.
-Of 120 phone action groups, 85 are native, 15 partial and 20 open. Nine
+Of 121 phone action groups, 86 are native, 15 partial and 20 open. Nine
 additional groups cover administration, discovery, camera recipients and visit grouping. Dated milestone
 counts below reflect the original audits. See [phone coverage](mobile-coverage.md),
 [room displays](kiosk-design.md) and the [device trial](kiosk-design.md#extended-device-trial)
@@ -26,6 +26,22 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **CAM-11d, 2026-12-22 UTC.** [Camera visits](mobile-design.md#camera-visits)
+  adds a private activity recap and a wildlife gallery. Browse earlier
+  periods, check uncertain sightings and open source visits. Clip frames
+  load only on request with separate permission.
+  - Debug assembly, lint (zero errors and 11 existing warnings) and all
+    445 Android tests passed. Five new [visit tests](../app/src/test/kotlin/ai/havencore/companion/VisitHistoryTest.kt)
+    exercised MockWebServer HTTPS, a missing frame, grant changes during
+    a read, interruption and invalid responses. Compiled Android models
+    also decoded synthetic agent recap and frame JSON. Coverage passed
+    for 20 pages, 130 action groups and 175 route references.
+  - Compared Android 35 Robolectric renders under `app/build/reports/visits/`
+    for the existing list, new gallery, open frame, uncertain species
+    and busy period. Checked 390 dp light, 320 dp dark with 150% text
+    and 800 dp dynamic color. Physical navigation, TalkBack, lock
+    behavior and performance await a device trial. No installation,
+    deployment, household capture or real delivery.
 - **CAM-10d, 2026-12-22 UTC.** [Phone alerts](mobile-design.md#camera-alerts)
   open an unlocked visit with separately checked media. [Public camera
   activity](kiosk-design.md#public-camera-activity) uses the assigned

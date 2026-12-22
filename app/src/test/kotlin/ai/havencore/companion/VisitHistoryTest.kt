@@ -104,6 +104,19 @@ class VisitHistoryTest {
         "links":[$link],"evidence":[
         {"evidence_id":"$clip","member_id":"$member","kind":"clip","start_at":"$start","end_at":"$last","expires_at":"2099-01-01T00:00:00Z"},
         {"evidence_id":"$photo","member_id":"$member","observation_id":"$first","kind":"thumbnail","expires_at":"2099-01-01T00:00:00Z"}]}"""
+    private val recapPath = "$root/recap?camera=entry"
+    private val previewPath = "$root/$visit/wildlife/$first?camera=entry"
+    private val frame = """"visit_id":"$visit","observation_id":"$first","observed_at":"$start""""
+    private val since = "2026-12-20T00:00:00Z"
+    private val recap = """{"schema_version":1,"camera":"entry","since":"$since","until":"2026-12-21T00:00:00Z",
+        "partial":false,"visits":3,"by_label":{"animal":2,"vehicle":1,"knock":1},"gaps":0,"encounters":[
+        {"started_at":"$start","last_at":"$last","sightings":3,"assessment":"possible","species":"cat",
+         "sources":[{"visit_id":"$visit","observed_at":"$start"}],"preview":{$frame}},
+        {"started_at":"$since","last_at":"$since","sightings":1,"assessment":"sensor_only","species":null,
+         "sources":[{"visit_id":"$peer","observed_at":"$since"}],"preview":null}]}"""
+    private val quiet = """{"schema_version":1,"camera":"entry","since":"2026-12-19T00:00:00Z","until":"$since",
+        "partial":false,"visits":0,"by_label":{},"gaps":0,"encounters":[]}"""
+    @Volatile private var gallery = recap
     private val mp4 by lazy { javaClass.getResourceAsStream("/visit.mp4")!!.use { it.readBytes() } }
     @Volatile private var permissions = access
     @Volatile private var timeline = entry
@@ -142,6 +155,8 @@ class VisitHistoryTest {
         val bytes = syntheticDoorway()
         val png = Buffer()
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size).compress(Bitmap.CompressFormat.PNG, 100, png.outputStream())
+        val wildlife = javaClass.getResourceAsStream("/wildlife.png")!!.use { it.readBytes() }
+        val encoded = java.util.Base64.getEncoder().encodeToString(wildlife)
         server.useHttps(host.sslSocketFactory(), false)
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
@@ -164,6 +179,13 @@ class VisitHistoryTest {
                 }
                 val json = when (path) {
                     "$root/access" -> permissions
+                    recapPath -> gallery
+                    "$recapPath&until=2026-12-20T00%3A00%3A00Z" -> quiet
+                    previewPath -> {
+                        if (hold) gate.await(15, TimeUnit.SECONDS)
+                        if (mediaStatus != 200) return MockResponse().setResponseCode(mediaStatus)
+                        """{"schema_version":1,"camera":"entry",$frame,"png":"$encoded","expires_at":"2099-01-01T00:00:00Z"}"""
+                    }
                     list -> timeline
                     "$list&after=$cursor" -> if (stale) return MockResponse().setResponseCode(400) else older
                     "$root?camera=drive&limit=50", "$root?camera=$long&limit=50" -> empty
@@ -431,6 +453,99 @@ class VisitHistoryTest {
             cleared()
             assertEquals(1, paths.count { it == item })
         }
+    }
+
+    private val recapTitle = "Wildlife and activity recap"
+    private fun scrollTo(text: String) {
+        ui.onAllNodes(hasScrollToIndexAction()).onLast().performScrollToNode(hasText(text, substring = true))
+    }
+
+    @Test fun wildlifeGalleryBrowsesEarlierPeriodsOpensSourceAndClearsFrame() = open {
+        tap(recapTitle)
+        await("Possible cat")
+        render("recap")
+        assertTrue(paths.none { it == item || it == previewPath })
+        tap("Show clip frame")
+        ui.waitUntil(8000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            ui.onAllNodes(hasContentDescription("Wildlife frame", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
+        scrollTo("Close media")
+        render("wildlife")
+        tap("Close media")
+        scrollTo("Open visit")
+        ui.onAllNodes(hasText("Open visit", substring = true)).onFirst().performClick()
+        await("Visit details")
+        ui.onAllNodesWithContentDescription("Close").onLast().performClick()
+        scrollTo("Species uncertain · Sensor only")
+        render("uncertain")
+        scrollTo("Earlier activity")
+        tap("Earlier activity")
+        await("No animal sightings in this period")
+        tap("Latest 24 hours")
+        await("Possible cat")
+        tap("Back to visits")
+        await(title)
+        assertEquals(1, paths.count { it == previewPath })
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w320dp-h680dp-night-mdpi", fontScale = 1.5f)
+    fun wildlifeLargeTextAndWithdrawnClip() = open {
+        gallery = recap.replace("false", "true").replace("""gaps":0""", """gaps":1""")
+        tap(recapTitle)
+        await("3 visits")
+        render("recap-narrow")
+        scrollTo("Show clip frame")
+        mediaStatus = 404
+        tap("Show clip frame")
+        await(app.getString(R.string.visit_media_missing))
+        render("missing-frame")
+        scrollTo("Species uncertain")
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w800dp-h1024dp-mdpi")
+    fun wildlifeGrantLostDuringFrameRead() {
+        runBlocking { settings.setDynamicColor(true) }
+        open {
+            tap(recapTitle)
+            await("Possible cat")
+            render("recap-tablet")
+            hold = true
+            tap("Show clip frame")
+            ui.waitUntil(8000) { shadowOf(Looper.getMainLooper()).idle(); previewPath in paths }
+            permissions = access.replace(""""clip_cameras":["entry"]""", """"clip_cameras":[]""")
+            gate.countDown()
+            await(app.getString(R.string.visit_changed))
+            ui.onNodeWithText("Possible cat").assertDoesNotExist()
+            ui.onNodeWithText("Close media").assertDoesNotExist()
+        }
+    }
+
+    @Test fun wildlifeInterruptedReadReturnsToTimelineWithoutReplay() = open {
+        tap(recapTitle)
+        await("Possible cat")
+        hold = true
+        tap("Show clip frame")
+        ui.waitUntil(8000) { shadowOf(Looper.getMainLooper()).idle(); previewPath in paths }
+        moveToState(Lifecycle.State.STARTED)
+        gate.countDown()
+        moveToState(Lifecycle.State.RESUMED)
+        await(title)
+        ui.onNodeWithText("Possible cat").assertDoesNotExist()
+        assertEquals(1, paths.count { it == previewPath })
+    }
+
+    @Test fun wildlifeRejectsOutOfScopeOrInconsistentData() = runBlocking {
+        val current = api.access()
+        for (limited in listOf(current.copy(clip_cameras = emptyList()), current.copy(sound_cameras = emptyList()))) {
+            assertTrue(runCatching { api.recap(limited, "entry", null) }.isFailure)
+        }
+        for (bad in listOf(recap.replace("entry", "drive"), recap.replace("cat", "secret"),
+            recap.replace("possible", "conflicting"), recap.replace(first, "../other"))) {
+            gallery = bad
+            assertTrue(runCatching { api.recap(current, "entry", null) }.isFailure)
+        }
+        assertTrue(paths.none { it == previewPath })
     }
 
     @Test fun pagesAreBoundToTheSelectedCamera() = open {

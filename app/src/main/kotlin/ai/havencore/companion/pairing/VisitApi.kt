@@ -4,6 +4,8 @@ import ai.havencore.companion.net.StudioHttpError
 import ai.havencore.companion.net.studioRequest
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -104,11 +106,14 @@ internal class VisitApi(client: OkHttpClient, private val saved: Pairing) {
             response
         }.build()
 
-    private fun request(path: String, camera: String? = null, after: String? = null): Request {
+    private fun request(
+        path: String, camera: String? = null, after: String? = null, until: String? = null,
+    ): Request {
         require(httpsOrigin(saved.origin) == saved.origin)
         val url = "${saved.origin}/api/companion/pairing/visits$path".toHttpUrl().newBuilder()
         camera?.let { url.addQueryParameter("camera", it) }
         if (path.isEmpty()) url.addQueryParameter("limit", "50")
+        until?.let { url.addQueryParameter("until", it) }
         after?.let { url.addQueryParameter("after", uuid(it)) }
         return Request.Builder().url(url.build())
             .header("Authorization", "Bearer ${saved.credential}").header("Cache-Control", "no-store").build()
@@ -138,6 +143,23 @@ internal class VisitApi(client: OkHttpClient, private val saved: Pairing) {
                 require(it.camera == camera && Instant.parse(it.started_at) <= Instant.parse(it.last_at))
                 access.checkLabels(camera, it.labels)
             }
+        }
+    }
+
+    suspend fun recap(access: VisitAccess, camera: String, until: String?): VisitRecap {
+        access.checkCamera(camera)
+        return read<VisitRecap>(request("/recap", camera, until = until)).also {
+            it.validate(access, camera, until)
+        }
+    }
+
+    suspend fun preview(access: VisitAccess, camera: String, frame: WildlifeFrame): WildlifeImage {
+        access.checkCamera(camera)
+        require(camera in access.clip_cameras)
+        val path = "/${uuid(frame.visit_id)}/wildlife/${uuid(frame.observation_id)}"
+        val response = read<WildlifeResponse>(request(path, camera))
+        return withContext(Dispatchers.Default) {
+            response.decode(camera, frame)
         }
     }
 

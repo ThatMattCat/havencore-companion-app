@@ -39,6 +39,12 @@ internal fun VisitHistory(session: VisitSession, open: (CameraAlert) -> Unit) {
         }
         return
     }
+    val recap = session.recap
+    if (recap != null) {
+        WildlifeGallery(session, recap)
+        VisitSheet(session)
+        return
+    }
     if (page == null || camera == null) return LoadingState()
 
     var choosing by remember(page) { mutableStateOf(false) }
@@ -65,6 +71,10 @@ internal fun VisitHistory(session: VisitSession, open: (CameraAlert) -> Unit) {
                     }
                 } else Text(camera, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 RefreshButton(false, session::refresh)
+            }
+            TextButton({ session.showRecap() }, Modifier.fillMaxWidth().heightIn(min = Layout.TouchTarget)) {
+                Icon(Icons.Rounded.Pets, null)
+                Text(label(S.recap_title), Modifier.padding(start = Space.sm))
             }
             if (session.hasNewer) TextButton(session::newer, Modifier.fillMaxWidth()) { Text(label(S.visit_newer)) }
         }
@@ -95,6 +105,11 @@ internal fun VisitHistory(session: VisitSession, open: (CameraAlert) -> Unit) {
             }
         }
     }
+    VisitSheet(session)
+}
+
+@Composable
+private fun VisitSheet(session: VisitSession) {
     val detail = session.detail
     if (session.opening || detail != null) DetailSheet(session::close) {
         Column {
@@ -277,11 +292,11 @@ private fun FaceResult(face: VisitFace) {
     if (scores.isNotEmpty()) Caption(scores.joinToString(" · "))
 }
 
-private fun timestamp(iso: String) = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
+internal fun timestamp(iso: String) = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
     .format(Instant.parse(iso).atZone(ZoneId.systemDefault()))
 
 @Composable
-private fun interval(from: String, to: String): String {
+internal fun interval(from: String, to: String): String {
     val ms = Duration.between(Instant.parse(from), Instant.parse(to)).toMillis()
     val span = when {
         ms == 0L -> label(S.visit_instant)

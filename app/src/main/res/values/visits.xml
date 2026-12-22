@@ -1,6 +1,6 @@
 <resources>
     <string name="visit_title">Camera visits</string>
-    <string name="visit_search">History, evidence, routes, video clips, sounds</string>
+    <string name="visit_search">History, evidence, routes, video clips, sounds, wildlife, recap</string>
     <string name="visit_tab">Visits</string>
     <string name="visit_locked">Unlock your phone and refresh to see visits.</string>
     <string name="visit_denied">Ask the owner to grant visit history for individual cameras to this phone.</string>
@@ -69,4 +69,34 @@
     <string name="visit_media_missing">Media unavailable or expired. Refresh to check again.</string>
     <string name="visit_unsupported">This phone could not play the clip. You can still read the sequence.</string>
     <string name="visit_preparing">Preparing silent clip…</string>
+    <string name="recap_title">Wildlife and activity recap</string>
+    <string name="recap_history">Back to visits</string>
+    <string name="recap_range">%1$s to %2$s</string>
+    <string name="recap_count">%1$s · %2$d</string>
+    <string name="recap_partial">Busy period. Only the latest observations are included. Browse earlier activity for more.</string>
+    <string name="recap_gaps">Coverage gaps recorded · %1$d</string>
+    <string name="recap_wildlife">Wildlife gallery</string>
+    <string name="recap_grouped">Sightings up to five minutes apart are grouped. An encounter can include several animals.</string>
+    <string name="recap_empty">No animal sightings in this period</string>
+    <string name="recap_possible">Possible %1$s</string>
+    <string name="recap_sensor">Species uncertain · Sensor only</string>
+    <string name="recap_conflict">Species uncertain · Conflicting views</string>
+    <string name="recap_weak">Species uncertain · Too little evidence</string>
+    <string name="recap_source">Open visit · %1$s</string>
+    <string name="recap_preview">Show clip frame</string>
+    <string name="recap_image">Wildlife frame at %1$s</string>
+    <string name="recap_earlier">Earlier activity</string>
+    <string name="recap_latest">Latest 24 hours</string>
+    <plurals name="recap_visits">
+        <item quantity="one">%1$d visit</item>
+        <item quantity="other">%1$d visits</item>
+    </plurals>
+    <plurals name="recap_encounters">
+        <item quantity="one">%1$d encounter</item>
+        <item quantity="other">%1$d encounters</item>
+    </plurals>
+    <plurals name="recap_sightings">
+        <item quantity="one">%1$d sighting</item>
+        <item quantity="other">%1$d sightings</item>
+    </plurals>
 </resources>
