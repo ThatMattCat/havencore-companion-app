@@ -128,7 +128,8 @@ private fun DashboardScreen(
                                     Destination.Transcribe -> Transcribe(studioModel(data.url), onDraft) {
                                         open(Destination.Speech)
                                     }
-                                    Destination.Cameras, Destination.People, Destination.Detections, Destination.Unknowns ->
+                                    Destination.Cameras, Destination.Visits, Destination.People,
+                                    Destination.Detections, Destination.Unknowns ->
                                         Visitors(data.url, page, onSettings) { next -> details = details.dropLast(1) + next }
                                     Destination.Devices -> Devices(data.url, data.devices, ::open)
                                     Destination.System -> SystemHealthPage(data, ::open, onSettings)

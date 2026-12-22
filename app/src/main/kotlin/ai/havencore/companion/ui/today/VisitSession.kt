@@ -1,0 +1,225 @@
+package ai.havencore.companion.ui.today
+
+import ai.havencore.companion.R.string as S
+import ai.havencore.companion.net.StudioHttpError
+import ai.havencore.companion.pairing.*
+import androidx.compose.runtime.*
+import kotlinx.coroutines.*
+
+/** One resumed personal view. The only retained navigation state outside
+ * this object is the public name of the Visits tab. */
+internal class VisitSession(
+    private val scope: CoroutineScope,
+    private val unlocked: () -> Boolean,
+    private val client: suspend () -> VisitApi,
+) {
+    var access by mutableStateOf<VisitAccess?>(null)
+        private set
+    var camera by mutableStateOf<String?>(null)
+        private set
+    var page by mutableStateOf<VisitPage?>(null)
+        private set
+    var detail by mutableStateOf<VisitDetail?>(null)
+        private set
+    var opening by mutableStateOf(false)
+        private set
+    var failure by mutableStateOf<Int?>(null)
+        private set
+    var selection by mutableStateOf<VisitEvidence?>(null)
+        private set
+    var media by mutableStateOf<VisitMedia?>(null)
+        private set
+    var mediaError by mutableStateOf<Int?>(null)
+        private set
+    private var cursors by mutableStateOf(emptyList<String>())
+    val hasNewer get() = cursors.isNotEmpty()
+    private var request: Job? = null
+    private var monitor: Job? = null
+    private var active = false
+
+    fun start() {
+        active = true
+        load()
+    }
+
+    fun stop() {
+        active = false
+        clear()
+    }
+
+    fun closeMedia(error: Int? = null) {
+        if (selection != null) request?.cancel()
+        media = null
+        selection = null
+        mediaError = error
+    }
+
+    fun close() {
+        request?.cancel()
+        closeMedia()
+        detail = null
+        opening = false
+    }
+
+    private fun clear(error: Int? = null) {
+        close()
+        monitor?.cancel()
+        page = null
+        camera = null
+        cursors = emptyList()
+        access = null
+        failure = error
+    }
+
+    private suspend fun guard() {
+        currentCoroutineContext().ensureActive()
+        if (!active || !unlocked()) {
+            clear(S.visit_locked)
+            throw CancellationException()
+        }
+    }
+
+    private suspend fun grants(api: VisitApi, expected: VisitAccess?): VisitAccess {
+        guard()
+        val fresh = api.access()
+        guard()
+        if (expected != null && expected != fresh) {
+            clear(S.visit_changed)
+            throw CancellationException()
+        }
+        return fresh
+    }
+
+    private fun failed(error: Exception) {
+        clear(when ((error as? StudioHttpError)?.code ?: (error as? RoomError)?.status) {
+            401 -> S.room_revoked
+            403 -> S.visit_denied
+            400 -> S.visit_changed
+            404, 410 -> S.visit_missing
+            else -> S.vis_offline
+        })
+    }
+
+    // Continue checking access even while a still or paused video is on screen.
+    private fun watch() {
+        monitor = scope.launch {
+            launch {
+                delay(120_000)
+                clear(S.vis_expired)
+            }
+            launch {
+                while (isActive) {
+                    delay(500)
+                    guard()
+                    if (selection?.expired == true) closeMedia(S.visit_media_missing)
+                }
+            }
+            while (isActive) {
+                delay(10_000)
+                val expected = access ?: continue
+                try {
+                    grants(client(), expected)
+                } catch (e: Exception) {
+                    ensureActive()
+                    failed(e)
+                }
+            }
+        }
+    }
+
+    private fun read(expected: VisitAccess?, block: suspend (VisitApi, VisitAccess) -> Unit) {
+        if (!active) return
+        request?.cancel()
+        request = scope.launch(Dispatchers.Main.immediate) {
+            try {
+                guard()
+                val api = client()
+                block(api, grants(api, expected))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ensureActive()
+                failed(e)
+            }
+        }
+    }
+
+    fun refresh() = load(camera)
+    fun select(camera: String) = load(camera, expected = access)
+    fun older() {
+        val next = page?.next ?: return
+        if (next in cursors) return clear(S.visit_changed)
+        load(camera, cursors + next, access)
+    }
+    fun newer() = load(camera, cursors.dropLast(1), access)
+
+    private fun load(target: String? = null, history: List<String> = emptyList(), expected: VisitAccess? = null) {
+        clear()
+        if (!active) return
+        watch()
+        read(expected) { api, current ->
+            val chosen = target?.takeIf { it in current.visit_cameras } ?: current.visit_cameras.firstOrNull()
+            if (chosen == null) throw RoomError(403)
+            val result = api.page(current, chosen, history.lastOrNull())
+            grants(api, current)
+            access = current
+            camera = chosen
+            page = result
+            cursors = history
+        }
+    }
+
+    fun open(row: VisitRow) {
+        if (row !in page?.items.orEmpty()) return
+        inspect(row.camera, row.visit_id)
+    }
+
+    fun follow(link: VisitLink) {
+        val source = detail ?: return
+        if (link !in source.links) return
+        val peer = link.peer(source)
+        inspect(peer.camera, peer.visit_id, source, link)
+    }
+
+    private fun inspect(camera: String, id: String, source: VisitDetail? = null, link: VisitLink? = null) {
+        close()
+        opening = true
+        read(access) { api, current ->
+            if (source != null) {
+                val latest = api.detail(current, source.camera, source.visit_id)
+                if (link !in latest.links) throw RoomError(404)
+                guard()
+            }
+            val result = api.detail(current, camera, id)
+            if (link != null && link !in result.links) throw RoomError(404)
+            grants(api, current)
+            detail = result
+            opening = false
+        }
+    }
+
+    fun view(item: VisitEvidence) {
+        val visit = detail ?: return
+        if (item !in visit.evidence) return
+        closeMedia()
+        if (item.expired) return closeMedia(S.visit_media_missing)
+        selection = item
+        read(access) { api, current ->
+            val result = try {
+                api.evidence(current, visit, item)
+            } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()
+                if ((e as? StudioHttpError)?.code in listOf(401, 403)) throw e
+                // A missing file can also mean a withdrawn visit. Re-read
+                // the sequence before leaving it available without media.
+                val fresh = api.detail(current, visit.camera, visit.visit_id)
+                grants(api, current)
+                detail = fresh
+                closeMedia(S.visit_media_missing)
+                return@read
+            }
+            grants(api, current)
+            if (item.expired) closeMedia(S.visit_media_missing) else media = result
+        }
+    }
+}

@@ -4,9 +4,9 @@ The [shared board](../../havencore/docs/havencore-project.md) records
 the [HC-38 rollout](../../havencore/docs/havencore-project.md#deployment-and-hardware-evidence)
 to the server, phone and tablet. The server includes the lights and fans
 fix and the Permissions page for managing paired devices and roles.
-The [current inventory](mobile-coverage.md) covers 19 dashboard pages.
-Of 110 phone action groups, 76 are native, 14 partial and 20 open. Six
-additional groups cover dashboard administration. Dated milestone
+The [current inventory](mobile-coverage.md) covers 20 dashboard pages.
+Of 112 phone action groups, 77 are native, 15 partial and 20 open. Seven
+additional groups cover dashboard administration and visit grouping. Dated milestone
 counts below reflect the original audits. See [phone coverage](mobile-coverage.md),
 [room displays](kiosk-design.md) and the [device trial](kiosk-design.md#extended-device-trial)
 for remaining checks. The [original proposal](#product-direction) was
@@ -25,6 +25,22 @@ video. Track native work below and keep the shared board as the only queue.
 The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
+
+- **CAM-08c, 2026-12-22 UTC.** [Camera visits](mobile-design.md#camera-visits)
+  adds camera selection, paged history, linked observations, face evidence
+  and silent clips on unlocked personal phones. Other dashboard filters
+  remain outside the [paired API](wire-protocol.md#paired-visit-history-cam-08a).
+  - Debug build, lint (11 warnings, zero errors), 144 route references
+    and all 395 simulated tests passed. The 20 new tests cover mock HTTPS,
+    permissions, stale routes, lock, rotation, interrupted playback and
+    clearing a visible still after revocation. Media3 parsed the synthetic
+    AVC file. The test device lacked a decoder. A simulated first frame
+    verified controls and release separately.
+  - Compared Android 35 Robolectric renders with the earlier camera tabs.
+    Reviewed light and dark at 390 dp, 150% text at 320 dp, dynamic color
+    and a long camera ID at 480 dp, and an 800 dp personal tablet.
+    Check real RGB playback, color, TalkBack, insets, touch reach and lock
+    transitions on hardware. No install, live capture or notifications.
 
 - **CAM-03d, 2026-12-22 UTC.** [Review face](mobile-design.md#cameras-and-people)
   shows the selected crop before a label, correction, dismissal or

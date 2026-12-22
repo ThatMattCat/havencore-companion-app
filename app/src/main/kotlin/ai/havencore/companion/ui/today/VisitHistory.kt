@@ -1,0 +1,294 @@
+package ai.havencore.companion.ui.today
+
+import ai.havencore.companion.R.string as S
+import ai.havencore.companion.pairing.*
+import ai.havencore.companion.ui.components.*
+import ai.havencore.companion.ui.theme.HavenTokens.Layout
+import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.stringResource as label
+import androidx.compose.ui.semantics.*
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+
+@Composable
+internal fun VisitHistory(session: VisitSession) {
+    val error = session.failure
+    val page = session.page
+    val camera = session.camera
+    val cameras = session.access?.visit_cameras.orEmpty()
+    if (error != null) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            ErrorState(label(S.visit_title), label(error), session::refresh, Icons.Rounded.Lock, label(S.today_refresh))
+        }
+        return
+    }
+    if (page == null || camera == null) return LoadingState()
+
+    var choosing by remember(page) { mutableStateOf(false) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Space.lg)) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                if (cameras.size > 1) {
+                    FilledTonalButton({ choosing = true }, Modifier.weight(1f).heightIn(min = Layout.TouchTarget)) {
+                        Icon(Icons.Rounded.Videocam, null)
+                        Text(camera, Modifier.weight(1f).padding(horizontal = Space.sm))
+                        Icon(Icons.Rounded.ExpandMore, label(S.visit_choose))
+                    }
+                } else Text(camera, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                RefreshButton(false, session::refresh)
+            }
+            if (session.hasNewer) TextButton(session::newer, Modifier.fillMaxWidth()) { Text(label(S.visit_newer)) }
+        }
+        if (page.items.isEmpty()) item { EmptyState(Icons.Rounded.Timeline, label(S.visit_empty)) }
+        items(page.items) { row ->
+            val names = row.labels.map { label(visitLabel(it)) }
+            Link(names.joinToString(" · ").ifEmpty { label(S.visit_detail) }, visitIcon(row.labels.firstOrNull { it != "coverage" } ?: "coverage"),
+                interval(row.started_at, row.last_at)) { session.open(row) }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        }
+        if (page.next != null) item {
+            OutlinedButton(session::older, Modifier.fillMaxWidth().padding(top = Space.md)) {
+                Text(label(S.visit_older))
+            }
+        }
+    }
+
+    if (choosing) DetailSheet({ choosing = false }) {
+        Column {
+            RoutineTitle(label(S.visit_choose)) { choosing = false }
+            LazyColumn {
+                items(cameras) { name ->
+                    Link(name, if (name == camera) Icons.Rounded.Check else Icons.Rounded.Videocam) {
+                        choosing = false
+                        if (name != camera) session.select(name)
+                    }
+                }
+            }
+        }
+    }
+    val detail = session.detail
+    if (session.opening || detail != null) DetailSheet(session::close) {
+        Column {
+            RoutineTitle(label(S.visit_detail), session::close)
+            if (detail == null) Banner(BannerSeverity.Progress, label(S.vis_loading))
+            else key(detail) { Sequence(session, detail) }
+        }
+    }
+}
+
+@Composable
+private fun Sequence(session: VisitSession, visit: VisitDetail) {
+    // Keep member numbers local to this visit. A route does not carry identity.
+    val numbers = remember(visit) {
+        val counts = mutableMapOf<String, Int>()
+        val result = mutableMapOf<String, Int>()
+        for (row in visit.observations) result.getOrPut(row.member_id) {
+            val next = counts.getOrDefault(row.label, 0) + 1
+            counts[row.label] = next
+            next
+        }
+        result
+    }
+    val rows = remember(visit) { visit.observations.associateBy { it.id } }
+    val members = remember(visit) { visit.observations.associateBy { it.member_id } }
+    @Composable fun caption(item: VisitEvidence): String {
+        val member = members.getValue(item.member_id)
+        val subject = label(S.visit_member, label(visitLabel(member.label)), numbers.getValue(item.member_id))
+        val time = if (item.clip) interval(item.start_at!!, item.end_at!!)
+            else timestamp(rows.getValue(item.observation_id!!).observed_at)
+        return "$subject · $time"
+    }
+    val scroll = remember { LazyListState() }
+    val selected = session.selection
+    LaunchedEffect(selected, session.mediaError) {
+        if (selected != null || session.mediaError != null) scroll.scrollToItem(0)
+    }
+    LazyColumn(state = scroll, verticalArrangement = Arrangement.spacedBy(Space.md)) {
+        item {
+            Text(visit.camera, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            Caption(interval(visit.started_at, visit.last_at))
+        }
+        if (selected != null) item {
+            EvidenceViewer(session, selected, caption(selected))
+        }
+        session.mediaError?.let { issue ->
+            item {
+                Banner(BannerSeverity.Info, label(issue), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    Icons.Rounded.HideImage)
+            }
+        }
+        item {
+            SectionTitle(S.visit_evidence)
+            if (visit.evidence.isEmpty()) Caption(label(S.visit_no_media))
+        }
+        items(visit.evidence) { item ->
+            Link(label(item.action()), if (item.clip) Icons.Rounded.PlayCircle else Icons.Rounded.Photo,
+                caption(item)) { session.view(item) }
+        }
+        if (visit.links.isNotEmpty()) item { SectionTitle(S.visit_routes) }
+        items(visit.links) { link ->
+            Link(label(S.visit_route, link.peer(visit).camera, link.route_id), Icons.Rounded.Route,
+                label(S.visit_trip, link.departure.camera, link.arrival.camera,
+                    link.travel_ms / 1000.0, link.uncertainty_ms / 1000.0)) { session.follow(link) }
+        }
+        item {
+            SectionTitle(S.visit_sequence)
+            if (visit.observations.isEmpty()) Caption(label(S.visit_no_sequence))
+        }
+        items(visit.observations) { row -> Observation(row, numbers.getValue(row.member_id)) }
+    }
+}
+
+private fun VisitEvidence.action() = when (kind) {
+    "clip" -> S.visit_play
+    "thumbnail" -> S.visit_show_thumb
+    else -> S.visit_show_face
+}
+
+@Composable
+private fun EvidenceViewer(session: VisitSession, selected: VisitEvidence, caption: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+        when (val media = session.media) {
+            null -> Banner(BannerSeverity.Progress, label(S.vis_loading))
+            is VisitMedia.Still -> Image(media.bitmap.asImageBitmap(), label(selected.action()),
+                Modifier.fillMaxWidth().heightIn(max = Layout.DetailHeight).clip(MaterialTheme.shapes.medium))
+            is VisitMedia.Clip -> key(media) {
+                VisitClip(media, dismiss = { if (session.media === media) session.closeMedia() }) {
+                    if (session.media === media) session.closeMedia(S.visit_unsupported)
+                }
+            }
+        }
+        Caption(caption)
+        Caption(label(S.visit_expires, timestamp(selected.expires_at)))
+        OutlinedButton({ session.closeMedia() }, Modifier.fillMaxWidth()) { Text(label(S.visit_hide)) }
+    }
+}
+
+@Composable
+private fun Observation(row: VisitObservation, number: Int) {
+    val colors = MaterialTheme.colorScheme
+    val gap = row.kind == "gap"
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(Space.md)) {
+        AccentDisc(visitIcon(row.label), if (gap) colors.tertiaryContainer else colors.secondaryContainer,
+            if (gap) colors.onTertiaryContainer else colors.onSecondaryContainer)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+            val name = label(visitLabel(row.label))
+            val subject = label(S.visit_member, name, number)
+            Text(when (row.kind) {
+                "gap" -> label(S.visit_gap)
+                "sound" -> label(S.visit_sound, name)
+                "ha" -> label(S.visit_sensor, name)
+                else -> subject
+            }, style = MaterialTheme.typography.titleMedium)
+            Caption(timestamp(row.observed_at))
+            if (gap) Caption(label(S.visit_gap_detail))
+            if (row.validity == "late") Caption(label(S.visit_late))
+            when (row.ha_state) {
+                "ring" -> Caption(label(S.visit_ring))
+                "on" -> Caption(label(S.visit_on))
+                "off" -> Caption(label(S.visit_off))
+            }
+            row.score?.let { Caption(label(S.visit_score, it)) }
+            row.face?.let { FaceResult(it) }
+            row.spatial.forEach { fact ->
+                val action = when (fact.kind) {
+                    "entry" -> S.visit_enter
+                    "exit" -> S.visit_exit
+                    "dwell" -> S.visit_dwell
+                    "stop" -> S.visit_stop
+                    "crossing" -> S.visit_cross
+                    else -> return@forEach
+                }
+                val direction = when (fact.direction) {
+                    "negative_to_positive" -> label(S.visit_positive)
+                    "positive_to_negative" -> label(S.visit_negative)
+                    else -> null
+                }
+                Caption(listOfNotNull(label(action), fact.zone ?: fact.line, direction,
+                    fact.duration_ms?.let { label(S.visit_duration, it / 1000.0) }).joinToString(" · "))
+            }
+        }
+    }
+}
+
+@Composable
+private fun FaceResult(face: VisitFace) {
+    val status = when (face.outcome) {
+        "identified" -> S.visit_identified
+        "unmatched" -> S.vis_unknown
+        "no_face" -> S.vis_no_usable_face
+        else -> S.vis_unclear
+    }
+    val reason = when (face.reason) {
+        "conflicting_views" -> S.visit_conflict
+        "ambiguous_identity" -> S.visit_ambiguous
+        "below_quality_floor" -> S.vis_low_quality
+        "not_detected" -> S.vis_no_face
+        else -> null
+    }
+    Text(listOfNotNull(label(status), reason?.let { label(it) },
+        face.person_id?.let { label(S.visit_profile, it.take(8)) }).joinToString(" · "))
+    val scores = listOfNotNull(face.quality?.let { label(S.visit_quality, it) },
+        face.similarity?.let { label(S.visit_similarity, it) })
+    if (scores.isNotEmpty()) Caption(scores.joinToString(" · "))
+}
+
+private fun timestamp(iso: String) = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
+    .format(Instant.parse(iso).atZone(ZoneId.systemDefault()))
+
+@Composable
+private fun interval(from: String, to: String): String {
+    val ms = Duration.between(Instant.parse(from), Instant.parse(to)).toMillis()
+    val span = when {
+        ms == 0L -> label(S.visit_instant)
+        ms < 60_000 -> label(S.visit_duration, ms / 1000.0)
+        else -> label(S.visit_minutes, ms / 60_000, ms / 1000 % 60)
+    }
+    return timestamp(from) + " · " + span
+}
+
+private fun visitIcon(value: String?) = when (value) {
+    "coverage" -> Icons.Rounded.WarningAmber
+    "animal" -> Icons.Rounded.Pets
+    "vehicle" -> Icons.Rounded.DirectionsCar
+    "person" -> Icons.Rounded.Person
+    "package" -> Icons.Rounded.Inventory2
+    "motion", "contact", "doorbell" -> Icons.Rounded.Sensors
+    else -> Icons.Rounded.GraphicEq
+}
+
+private fun visitLabel(value: String) = when (value) {
+    "person" -> S.visit_person
+    "vehicle" -> S.visit_vehicle
+    "animal" -> S.visit_animal
+    "package" -> S.visit_package
+    "doorbell" -> S.visit_doorbell
+    "motion" -> S.visit_motion
+    "contact" -> S.visit_contact
+    "coverage" -> S.visit_gap
+    "knock" -> S.visit_knock
+    "bark" -> S.visit_bark
+    "impact" -> S.visit_impact
+    "alarm" -> S.visit_alarm
+    "horn" -> S.visit_horn
+    "glass_break" -> S.visit_glass
+    "loud_change" -> S.visit_loud
+    else -> S.visit_detail
+}

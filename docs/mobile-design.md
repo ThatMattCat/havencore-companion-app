@@ -587,11 +587,34 @@ For the current sheets see the synthetic renders `confirm.png`,
 |---|---|
 | ![Profiles with last detection or missing history](mobile-design/hc16-people.png) | ![Review of the selected identity, photo and recognition warning](mobile-design/hc16-confirm.png) |
 
+### Camera visits
+
+CAM-08c · Open **More → Camera visits** or choose **Visits** beside
+**Cameras**. The camera selector lists only the history grants on the
+current phone. Read newest first and choose **Older visits** for the next
+page. Open a row to see the sequence in local time. Numbers distinguish
+subjects within this visit. A possible route opens a freshly checked
+visit without transferring a name between cameras.
+
+Choose a thumbnail, face or silent clip to load just that file. Playback
+starts on a tap. Pause, resume, replay or close the clip. If playback is
+unavailable the text sequence still describes signals, sounds and gaps.
+Closing the sheet returns to the same page. Locking the phone or leaving
+the app closes the private view. See [paired history](wire-protocol.md#paired-visit-history-cam-08a)
+for scope changes and expiry.
+
 ### Reproduce the camera and people review
 
 ```bash
-./gradlew :app:testDebugUnitTest --tests '*VisitorsTest' --rerun-tasks
+./gradlew :app:testDebugUnitTest --tests '*VisitorsTest' --tests '*VisitHistoryTest' --rerun-tasks
 ```
+
+[VisitHistoryTest](../app/src/test/kotlin/ai/havencore/companion/VisitHistoryTest.kt)
+writes synthetic Android 35 activity and sheet renders to
+`app/build/reports/visits/`. The test clip `app/src/test/resources/visit.mp4`
+is a copy of [the dashboard fixture](../../havencore/services/agent/frontend/tests/synthetic.mp4).
+Check real decoder support, color, interruption and secure windows on
+a personal phone before relying on playback.
 
 [VisitorsTest](../app/src/test/kotlin/ai/havencore/companion/VisitorsTest.kt)
 draws Android 35 Robolectric activities and sheet windows into

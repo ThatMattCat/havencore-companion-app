@@ -6,6 +6,9 @@ import ai.havencore.companion.pairing.*
 import ai.havencore.companion.ui.components.*
 import ai.havencore.companion.ui.theme.HavenTokens
 import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.first
 import android.app.Activity
 import android.app.KeyguardManager
 import android.view.WindowManager
@@ -32,7 +35,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 internal val visitorPages = mapOf(
-    Destination.Cameras to S.vis_cameras, Destination.Detections to S.vis_events,
+    Destination.Cameras to S.vis_cameras, Destination.Visits to S.visit_tab,
+    Destination.Detections to S.vis_events,
     Destination.People to S.vis_people, Destination.Unknowns to S.vis_queue,
 )
 
@@ -58,6 +62,26 @@ internal fun Visitors(url: String, page: Destination, settings: () -> Unit, swit
         return
     }
     val scope = rememberCoroutineScope()
+    if (page == Destination.Visits) {
+        val visits = remember(origin, id) {
+            VisitSession(scope, { !lock.isDeviceLocked && !lock.isKeyguardLocked }) {
+                withContext(Dispatchers.IO) {
+                    if (app.settings.wallDisplayEnabledFlow.first() ||
+                        httpsOrigin(app.settings.configFlow.first().baseUrl) != origin) throw RoomError(401)
+                    app.pairing.visits(origin, id)
+                }
+            }
+        }
+        LifecycleResumeEffect(visits) {
+            visits.start()
+            onPauseOrDispose { visits.stop() }
+        }
+        Column {
+            VisitorTabs(page, switch)
+            VisitHistory(visits)
+        }
+        return
+    }
     val session = remember(origin, id, page) {
         VisitorSession(page, scope, origin, id, app.pairing, app.settings, lock)
     }
@@ -71,24 +95,8 @@ internal fun Visitors(url: String, page: Destination, settings: () -> Unit, swit
         }
     }
     if (!visible) return
-    val colors = MaterialTheme.colorScheme
-    val compact = LocalDensity.current.fontScale > 1.25f
     Column {
-        Row(Modifier.fillMaxWidth().padding(bottom = Space.md), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-            visitorPages.forEach { (item, title) ->
-                val selected = page == item
-                val foreground = if (selected) colors.onPrimaryContainer else colors.secondary
-                val name = label(title)
-                Column(Modifier.weight(1f).clip(MaterialTheme.shapes.medium)
-                    .background(if (selected) colors.primaryContainer else colors.surface)
-                    .selectable(selected, role = Role.Tab) { if (!selected) switch(item) }
-                    .heightIn(min = HavenTokens.Layout.TouchTarget).padding(vertical = Space.sm),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Icon(item.icon, if (compact) name else null, tint = foreground)
-                    if (!compact) Text(name, style = MaterialTheme.typography.labelMedium, color = foreground)
-                }
-            }
-        }
+        VisitorTabs(page, switch)
         val error = session.failure
         if (session.panel == null && error != null) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -100,6 +108,27 @@ internal fun Visitors(url: String, page: Destination, settings: () -> Unit, swit
     }
     session.panel?.let { panel ->
         DetailSheet(session::close) { VisitorDetail(session, panel) }
+    }
+}
+
+@Composable
+private fun VisitorTabs(page: Destination, switch: (Destination) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val compact = LocalDensity.current.fontScale > 1.25f
+    Row(Modifier.fillMaxWidth().padding(bottom = Space.md), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+        visitorPages.forEach { (item, title) ->
+            val selected = page == item
+            val foreground = if (selected) colors.onPrimaryContainer else colors.secondary
+            val name = label(title)
+            Column(Modifier.weight(1f).clip(MaterialTheme.shapes.medium)
+                .background(if (selected) colors.primaryContainer else colors.surface)
+                .selectable(selected, role = Role.Tab) { if (!selected) switch(item) }
+                .heightIn(min = HavenTokens.Layout.TouchTarget).padding(vertical = Space.sm),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Icon(item.icon, if (compact) name else null, tint = foreground)
+                if (!compact) Text(name, style = MaterialTheme.typography.labelMedium, color = foreground)
+            }
+        }
     }
 }
 

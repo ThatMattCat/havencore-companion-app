@@ -265,9 +265,9 @@ cannot request the crop. A missing v2 route leaves history readable.
 
 ## Paired visit history (CAM-08a)
 
-Server contract for CAM-08c. The current Android app still uses the
-[earlier camera and people APIs](#paired-cameras-and-people). Keep its
-closed `/me` scope list. Discover visit grants separately. Use only the
+CAM-08c adds [Camera visits](mobile-design.md#camera-visits) alongside the
+[earlier camera and people APIs](#paired-cameras-and-people). The closed
+`/me` scope list is unchanged. Discover visit grants separately. Use only the
 paired phone HTTPS client with the same origin and bearer on every GET,
 including each range. Displays are excluded. Never call the dashboard
 or private camera service as a fallback. CAM-08b keeps timeline search
@@ -293,6 +293,19 @@ stop playback and clear private state on lock, pause, account or origin
 change and denial. Handle 401 as invalid credentials, 403 as denied access,
 404 as unavailable and 502/503 as service failure. Reset paging after a
 grant change or invalid cursor (400).
+
+[VisitApi](../app/src/main/kotlin/ai/havencore/companion/pairing/VisitApi.kt)
+uses full GETs only. Reject partial replies, redirects, unexpected MIME
+types and media outside the agent limit of 64 MiB. Decode bounded PNG
+previews off the UI thread. Media3 receives an in-memory MP4 source with
+audio and text tracks disabled, no server URL and no platform diagnostics.
+A decoder failure leaves the sequence readable. On a missing file, fetch
+fresh detail before offering the remaining evidence.
+
+The foreground view checks access around list, detail and evidence reads,
+and every ten seconds while idle. A changed grant drops the whole view.
+Each page closes after two minutes. A selected file can expire earlier.
+Resume fetches the first page again without restoring the selected file.
 
 ## Paired routines
 
