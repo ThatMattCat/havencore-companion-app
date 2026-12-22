@@ -1,6 +1,6 @@
 # Dashboard coverage on Android
 
-Updated 2026-12-22 for CAM-03a dashboard rescans.
+Updated 2026-12-22 for the CAM-03c review contract.
 The 19 dashboard pages cover 113 action groups. The phone comparison
 covers 107 groups with 73 native, 14 partial and 20 open. There are 6 dashboard-only groups.
 Count the 6 Android extras and 9 companion settings separately. Each row describes an action group, which
@@ -298,6 +298,14 @@ metadata and bytes. Use server IDs, never display names, for existing people.
 | Yes | Inspect time, match, confidence, quality, estimates, snapshot and linked profile → event detail | `GET /companion/pairing/detections/{event}/snapshot`, `GET /companion/pairing/people/{person_id}` | Read | Count only eligible rows on this page. Preserve no-face, uncertain, ignored and confirmed history. Skip unavailable photos and restore filters |
 
 ### `/people/unknowns` · People → Needs review · HC-16, CAM-01c and CAM-03a
+
+CAM-03c adds `GET /companion/pairing/detections/{event}/review/v2` and
+`POST /companion/pairing/detections/{event}/review/v2` for review phones.
+The separate dashboard uses `GET /face/detections/{id}/review/v2` and
+`POST /face/detections/{id}/review/v2`. Both clients still use the legacy
+actions below. Count new controls when CAM-03d ships. Check the
+[wire contract](wire-protocol.md#versioned-detection-review) for selected
+crops, correction, explicit learning, undo and receipt recovery.
 
 | Native | Web action → phone | Contract | Access | Acceptance check |
 |---|---|---|---|---|

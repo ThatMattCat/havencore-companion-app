@@ -220,7 +220,8 @@ upload paths have separate access rules. No LAN fallback or image URLs.
   `POST detections/{id}/review` after explicit confirmation. Use
   `action=reject` alone, or `action=confirm` with exactly one existing
   `person_id` or new `name`. Verify event, state and identity. A false
-  `embedding_contributed` can accompany a confirmed identity. Read
+  `embedding_contributed` can accompany a confirmed identity. Legacy
+  confirm may train immediately. Read
   again after conflicts, lost responses and interrupted submissions.
 - CAM-03a rescan controls stay on the trusted dashboard. A rescan can
   confirm an open event while the phone is displaying it. Refresh after
@@ -232,6 +233,33 @@ active pairing, wall setting and origin before requests. Request
 view two minutes after a list loads. Decode JPEGs up to 8 MiB in memory,
 sampling large frames down to a 2048-pixel long edge. No file export,
 persistent cache, saved identity selection or automatic review retry.
+
+### Versioned detection review
+
+CAM-03c adds the [server contract](../../havencore/docs/services/face-recognition/README.md#versioned-detection-review).
+Client changes are scheduled for CAM-03d. Both requests require the
+existing `people_review` grant and the paired HTTPS client. Never send
+credentials to the dashboard or fall back from a label to legacy confirm.
+
+- `GET detections/{id}/review/v2` returns `id`, `revision`, `review_state`,
+  `person_id`, `person_name`, `embedding_contributed`, allowed `actions`,
+  `crop_jpeg` (base64, up to 512 pixels per side), opaque `evidence_id`
+  and optional `undo`. Display the decoded crop before acting. An undo-only
+  response can have null evidence and crop.
+- `POST detections/{id}/review/v2` takes a new UUID `request_id`, integer
+  `expected_revision` and one `action`. Send the preview's `evidence_id` for
+  `label`, `correct`, `dismiss` or `add_reference`. Label and correct take
+  exactly one existing `person_id` or new `name`. Dismiss takes neither.
+  Only add_reference trains and requires the current `person_id`.
+  For `undo` send `undo_request_id` from `undo.request_id` instead of the
+  evidence or target. Preview `undo.action`, previous `review_state`,
+  `person_id` and `person_name` before confirmation. Undo never retrains.
+- Check `id`, `request_id`, `action`, next `revision`, `review_state`,
+  `person_id`, `person_name`, `embedding_contributed`, `reference_id`,
+  `removed` (withdrawn reference count) and `undo_request_id`. Refresh on
+  409, 410 and uncertain results. Only the identical request from the
+  same phone can recover a current receipt. Never automatically resubmit.
+  Clear private state on grant loss, exit or interruption.
 
 ## Paired routines
 
