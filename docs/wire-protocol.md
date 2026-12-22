@@ -477,6 +477,21 @@ and every ten seconds while idle. A changed grant drops the whole view.
 Each page closes after two minutes. A selected file can expire earlier.
 Resume fetches the first page again without restoring the selected file.
 
+### Private history questions
+
+CAM-11e adds a server-only [question endpoint](../../havencore/docs/api-reference.md#private-camera-history-questions).
+The app has no question UI yet. `POST /api/companion/pairing/visits/ask`
+uses the same HTTPS phone bearer and visit grants. Send JSON with
+`schema_version: 1`, one `camera`, `question` and optional `zone` or
+`person_id` (people access). Keep question text out of URLs, chat,
+logs, shared screens and persisted state.
+
+Check the returned camera, version and grants. A `clarify` status has
+only guidance in `text`. An `answer` also includes the time range,
+recorded `gaps` and up to eight `sources`. Show any `partial` warning.
+Use the existing detail and evidence reads to follow a source. Apply
+the same expiry, lock, origin and revocation rules as the timeline.
+
 ## Paired routines
 
 [Owner grants and request contract](../../havencore/docs/companion-pairing.md#automation-access-hc-15)

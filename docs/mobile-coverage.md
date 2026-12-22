@@ -1,6 +1,6 @@
 # Dashboard coverage on Android
 
-Updated 2026-12-22 for the CAM-11d wildlife gallery and recap.
+Updated 2026-12-22 for the CAM-11e server question API.
 The 20 dashboard pages cover 130 action groups. The phone comparison
 covers 121 groups with 86 native, 15 partial and 20 open. There are 9 dashboard-only groups.
 Count the 8 Android extras and 9 companion settings separately. Each row describes an action group, which
@@ -278,6 +278,11 @@ routes are `GET /companion/pairing/visits/access`, `GET /companion/pairing/visit
 `GET /companion/pairing/visits/{visit_id}` and
 `GET /companion/pairing/visits/{visit_id}/evidence/{evidence_id}`.
 Grant editing remains part of Permissions. [Camera visits](mobile-design.md#camera-visits) opens the paired reads.
+
+CAM-11e adds `POST /companion/pairing/visits/ask` for
+[private history questions](wire-protocol.md#private-history-questions).
+This server feature has no Android or dashboard control. It adds no
+action group to the comparison and gives ordinary chat no visit access.
 
 ### `/activity` · Camera visits · CAM-08b, CAM-08c and CAM-11d
 
