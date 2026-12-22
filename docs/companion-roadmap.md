@@ -27,6 +27,11 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **CAM-14g2, 2026-12-22 UTC.** The [visit analysis contract](wire-protocol.md#paired-visit-history-cam-08a)
+  is available to an authorized personal phone on explicit request.
+  [Synthetic verification](../../havencore/docs/services/camera/verification.md#selected-visit-analysis)
+  covered the server only. No Android control, build, installation or
+  device trial. Keep ordinary visit reads independent of this work.
 - **CAM-14e2, 2026-12-22 UTC.** [Camera visits](mobile-design.md#camera-visits)
   uses the [paired review contract](wire-protocol.md#visit-face-review)
   on eligible full crops. Reuse the people picker and receipt checks for

@@ -464,6 +464,20 @@ All paths below are relative to `/api/companion/pairing/visits`. Require
 | `/{visit_id}?camera={id}` | Summary, ordered `observations` with `member_id` for grouping, `links` and `evidence`. Optional fields can be absent. Only enabled direct links with both camera grants appear. Independent matches need people access. Refetch before following a link. |
 | `/{visit_id}/evidence/{evidence_id}?camera={id}` | `face` and `thumbnail` are PNG and need people access. `clip` is silent MP4 with separate playback access. Expect 200 or 206 for a single valid byte range. Check Content-Range. Treat 416 as unavailable for that range. |
 
+CAM-14g2 adds an optional [analysis read](../../havencore/docs/api-reference.md#private-visit-analysis)
+at `GET /{visit_id}/analysis?camera={id}` for a closed visit. The app has
+no analysis control and never requests it on open. Use the same personal
+phone history grant and no dashboard marker. A matching server profile
+is required. Version 1 returns `camera`, `visit_id` and ordered `movement`
+findings with `kind`, `at`, `text` and `observation_ids`. Only clip access
+allows an optional `description` with `text`, `at` and `observation_id`,
+or entries in `doorstep` with `kind`, `text`, `before` and `after`.
+Both kinds of clip result include `evidence_id` and `expires_at`.
+Empty lists are valid. Keep tentative interpretations separate from
+observations. Never infer identity or trigger alerts. Discard on expiry,
+denial, lock or grant change and fetch anew before reuse. A disabled or
+stale profile returns 404.
+
 History alone excludes sound-only activity. Sound access adds labels,
 scores and times. Group IDs and sound context remain private. Do not infer
 identity from links. Never cache a route by local revision. Evidence can
