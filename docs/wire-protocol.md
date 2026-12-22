@@ -496,6 +496,11 @@ storage, broker diagnostics, names, frames and recordings stay outside
 this response. An older server may return 404 or 422. Use the existing
 paired route on retry.
 
+CAM-12b [calibration](../../havencore/docs/api-reference.md#camera-calibration-simulator)
+is a dashboard-only simulation with fake Home Assistant devices.
+No paired route or new grant exists. Keep calibration outside the
+health and setup clients.
+
 ### Private history questions
 
 CAM-11e adds a server-only [question endpoint](../../havencore/docs/api-reference.md#private-camera-history-questions).

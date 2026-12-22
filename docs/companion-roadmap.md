@@ -5,8 +5,9 @@ the [HC-38 rollout](../../havencore/docs/havencore-project.md#deployment-and-har
 to the server, phone and tablet. The server includes the lights and fans
 fix and the Permissions page for managing paired devices and roles.
 The [current inventory](mobile-coverage.md) covers 20 dashboard pages.
-Of 122 phone action groups, 87 are native, 15 partial and 20 open. Nine
-additional groups cover administration, discovery, camera recipients and visit grouping. Dated milestone
+Of 122 phone action groups, 87 are native, 15 partial and 20 open. Ten
+additional groups cover administration, discovery, camera recipients,
+visit grouping and the dashboard calibration simulator. Dated milestone
 counts below reflect the original audits. See [phone coverage](mobile-coverage.md),
 [room displays](kiosk-design.md) and the [device trial](kiosk-design.md#extended-device-trial)
 for remaining checks. The [original proposal](#product-direction) was

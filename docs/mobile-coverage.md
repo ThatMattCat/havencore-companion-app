@@ -1,8 +1,8 @@
 # Dashboard coverage on Android
 
-Updated 2026-12-22 for CAM-12a camera health.
-The 20 dashboard pages cover 131 action groups. The phone comparison
-covers 122 groups with 87 native, 15 partial and 20 open. There are 9 dashboard-only groups.
+Updated 2026-12-22 for the CAM-12b calibration simulator.
+The 20 dashboard pages cover 132 action groups. The phone comparison
+covers 122 groups with 87 native, 15 partial and 20 open. There are 10 dashboard-only groups.
 Count the 8 Android extras and 9 companion settings separately. Each row describes an action group, which
 can include several controls.
 
@@ -293,7 +293,7 @@ action group to the comparison and gives ordinary chat no visit access.
 | Yes | Inspect stills and play a silent clip → Camera visits | Paired evidence above | Read | Require people or clip access as appropriate. Start muted, release private media on interruption and recheck access |
 | Web | Split a track or signal into a new visit or merge closed visits | `POST /camera-visits/{visit_id}/move` | Dashboard | Confirm scope and revisions. Clear stale history and never retry a lost write |
 
-### `/cameras` · Devices → Cameras · HC-16, CAM-08e–g and CAM-12a
+### `/cameras` · Devices → Cameras · HC-16, CAM-08e–g and CAM-12a–b
 
 | Native | Web action → phone | Contract | Access | Acceptance check |
 |---|---|---|---|---|
@@ -301,6 +301,7 @@ action group to the comparison and gives ordinary chat no visit access.
 | Part | Inspect camera, linked sensor, availability and zone → list | `GET /companion/pairing/cameras` | Read | Unavailable and unmapped cameras are distinct. Zone suggestions stay in the dashboard |
 | Open | Assign or edit zone and optional display label → camera editor | `PUT /cameras/{entity:path}/zone` | Change | Encode entity, enable Save only for changes, refresh that mapping |
 | Open | Clear assignment by saving a blank zone → remove mapping | `DELETE /cameras/{entity:path}/zone` | Change | Confirm cleared mapping, camera survives |
+| Web | Rehearse camera sensitivity and delay changes on a simulated device | `POST /camera-calibration` | Dashboard | Synthetic examples only. Check bounds and affected automations, review change and restore separately, verify readback and stop on conflicts |
 | Web | Discover HA devices and inspect operator bindings across cameras | `GET /camera-setup` | Dashboard | No registry IDs, secrets, raw states or device writes |
 | Yes | Test approved files, tune a camera, preview and save a profile, compare, restore or pause → [Camera setup](mobile-design.md#camera-setup) | `GET /companion/pairing/camera-setup/access`, `GET /companion/pairing/camera-setup`, `POST /companion/pairing/camera-setup`. Dashboard uses `POST /camera-setup` | Change | Require exact configuration grants, fresh preview and expected revision. Read back after a save. No kiosk or automatic retry |
 | Yes | Draw and edit zones, privacy exclusions and directional lines → Camera setup | Same paired setup routes | Change | Named vertex lists, nudges and undo. Keep host masks fixed. Compare synthetic walks and flag exposed areas before confirmation |
