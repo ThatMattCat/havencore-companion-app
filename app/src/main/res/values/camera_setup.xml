@@ -109,9 +109,10 @@
     <string name="setup_add">Add shape</string>
     <string name="setup_undo">Undo</string>
     <string name="setup_projected">Zones and lines use a calibrated plane. Exclusions use the original frame, shown separately.</string>
-    <string name="setup_tap">Tap the grid to move the selected point or enter coordinates below. The origin is the top left. Dashed outlines mark exclusions.</string>
+    <string name="setup_tap">Tap the grid or enter coordinates below. The origin is the top left. Dashed outlines mark exclusions.</string>
     <string name="setup_shape_name">Shape name</string>
     <string name="setup_vertices">Ordered points</string>
+    <string name="setup_point_keys">Select a point and use the arrow keys to move by 0.01. Hold Shift to move by 0.001.</string>
     <string name="setup_point">%1$d · X %2$s · Y %3$s</string>
     <string name="setup_x">Point %1$d · X from 0 to 1</string>
     <string name="setup_y">Point %1$d · Y from 0 to 1</string>

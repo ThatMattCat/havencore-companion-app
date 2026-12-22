@@ -86,7 +86,7 @@ internal fun VisitorDetail(session: VisitorSession, panel: VisitorPanel) {
                 return@Column
             }
             if (event != null) {
-                Caption(event.camera + " · " + localTime(event.captured_at.asInstant()))
+                Caption(event.camera + " · " + faceTime(event.captured_at))
             }
             if (review != null && panel != VisitorPanel.Choose) SelectedFace(review)
             else if (review == null) PrivateImage(session)

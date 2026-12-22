@@ -1,6 +1,6 @@
 # Dashboard coverage on Android
 
-Updated 2026-12-22 for the CAM-14h rule comparison.
+Updated 2026-12-22 for the CAM-14i2 camera control checks.
 The 20 dashboard pages cover 133 action groups. The phone comparison
 covers 123 groups with 88 native, 15 partial and 20 open. There are 10 dashboard-only groups.
 Count the 8 Android extras and 9 companion settings separately. Each row describes an action group, which
@@ -290,7 +290,7 @@ action group to the comparison and gives ordinary chat no visit access.
 |---|---|---|---|---|
 | Part | Filter visits, page through history and inspect a sequence or linked visit → Camera visits | Paired access, list and detail above | Read | Camera filter only. Date, label, zone, direction, person and outcome filters remain dashboard-only. Show gaps and the last observation before media. Recheck links |
 | Yes | Browse the activity recap, wildlife encounters, clip frames and source visits → Camera visits | `GET /camera-visits/recap`, `GET /camera-visits/{visit_id}/wildlife/{observation_id}`, `GET /companion/pairing/visits/recap`, `GET /companion/pairing/visits/{visit_id}/wildlife/{observation_id}` | Read | Show uncertainty and partial windows. Respect sound and clip grants, discard stale frames and return to the timeline on resume |
-| Yes | Inspect stills and play a silent clip → Camera visits | Paired evidence above | Read | Require people or clip access as appropriate. Start muted, release private media on interruption and recheck access |
+| Yes | Inspect stills and play a silent clip → Camera visits | Paired evidence above | Read | Keep the selected media type, subject and time readable. Require people or clip access as appropriate. Start muted, release private media on interruption and recheck access |
 | Yes | Identify, correct or dismiss a face → Camera visits | `POST /camera-visits/{visit_id}/reviews/{evidence_id}`, `POST /companion/pairing/visits/{visit_id}/reviews/{evidence_id}` | Change | Require camera history and review access. Explain missing offers. Inspect the authorized full crop, confirm once, check the receipt and refresh. No gallery update |
 | Web | Split a track or signal into a new visit or merge closed visits | `POST /camera-visits/{visit_id}/move` | Dashboard | Confirm scope and revisions. Clear stale history and never retry a lost write |
 
@@ -305,7 +305,7 @@ action group to the comparison and gives ordinary chat no visit access.
 | Web | Rehearse camera sensitivity and delay changes on a simulated device | `POST /camera-calibration` | Dashboard | Synthetic examples only. Check bounds and affected automations, review change and restore separately, verify readback and stop on conflicts |
 | Web | Discover HA devices and inspect operator bindings across cameras | `GET /camera-setup` | Dashboard | No registry IDs, secrets, raw states or device writes |
 | Yes | Test approved files or private RTSP streams, tune a camera, preview and save a profile, compare, restore or pause → [Camera setup](mobile-design.md#camera-setup) | `GET /companion/pairing/camera-setup/access`, `GET /companion/pairing/camera-setup`, `POST /companion/pairing/camera-setup`. Dashboard uses `POST /camera-setup` | Change | Show source and shadow pause scope. Require exact configuration grants, fresh preview and expected revision. Read back after a save. No kiosk or automatic retry |
-| Yes | Draw and edit zones, privacy exclusions and directional lines → Camera setup | Same paired setup routes | Change | Named vertex lists, nudges and undo. Keep host masks fixed. Compare synthetic walks and flag exposed areas before confirmation |
+| Yes | Draw and edit zones, privacy exclusions and directional lines → Camera setup | Same paired setup routes | Change | Check named vertices, 0.01 arrow steps, 0.001 with Shift and undo. Keep host masks fixed. Compare synthetic walks and flag exposed areas before confirmation |
 | Yes | Edit activity rules, schedules and quiet hours and compare a dry run → [Camera rules](mobile-design.md#camera-rules) | `GET /companion/pairing/camera-rules/access`, `GET /companion/pairing/camera-rules`, `POST /companion/pairing/camera-rules` | Change | Require setup and explicit editor selection for this camera. Check mode, supported camera inputs, quiet hours and the effective example outcome before confirming. Verify the saved policy revision |
 | Web | Choose private recipients, public room assignments and phone editors | `GET /camera-rules`, `POST /camera-rules` | Dashboard | Recheck pairing, exact grants and assignment. No phone roster access or implied acceptance |
 | Extra | Accept or withdraw private alerts for this phone → Camera rules | Same paired rules routes | Change | Require a current invitation and visit history. Confirm separately |

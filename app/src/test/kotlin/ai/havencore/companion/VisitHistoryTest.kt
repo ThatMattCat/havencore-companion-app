@@ -19,7 +19,11 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Looper
 import android.view.WindowManager
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.ViewRootForTest
+import ai.havencore.companion.ui.theme.HavenTokens
+import ai.havencore.companion.ui.today.timestamp
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.lifecycle.Lifecycle
@@ -723,6 +727,30 @@ class VisitHistoryTest {
     @Test @Config(qualifiers = "en-rUS-w800dp-h1024dp-mdpi")
     fun wideVisitKeyboardDetail() = visitKeyboardDetail("wide")
 
+    @Test @Config(qualifiers = "en-rUS-w320dp-h680dp-night-mdpi", fontScale = 2f)
+    fun extraLargeVisitorTabs() = open {
+        await(title)
+        checkTabs()
+        render("extra-large-tabs")
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    private fun checkTabs() {
+        val tabs = listOf("Cameras", "Visits", "Faces", "Profiles", "Review")
+        ui.onNodeWithText(tabs.first()).focusVisibleControl()
+        val seen = mutableListOf<Rect>()
+        tabs.forEach { name ->
+            val tab = ui.onNodeWithText(name).assertIsFocused()
+            tab.assertHeightIsAtLeast(HavenTokens.Layout.TouchTarget)
+            if (name == "Visits") tab.assertIsSelected() else tab.assertIsNotSelected()
+            ui.onNodeWithText(name, useUnmergedTree = true).assertReadable(name)
+            val bounds = tab.fetchSemanticsNode().boundsInRoot
+            assertFalse(name, seen.any(bounds::overlaps))
+            seen += bounds
+            if (name != tabs.last()) tab.performKeyInput { pressKey(Key.Tab) }
+        }
+    }
+
     private fun visitKeyboardDetail(size: String) = open {
         await(title)
         ui.onNodeWithText("Camera health").cameraEnter()
@@ -730,8 +758,9 @@ class VisitHistoryTest {
         render("$size-status")
         ui.onNodeWithText("Back to visits").cameraEnter()
         await(title)
-        ui.onNodeWithText("Faces").assertIsDisplayed()
-        ui.onNodeWithText("Review").assertIsDisplayed()
+        checkTabs()
+        ui.onNodeWithText(timestamp(start), substring = true, useUnmergedTree = true)
+            .assertReadable(timestamp(start).substringAfterLast(", "))
         render("$size-feed")
         ui.onNodeWithText(title).cameraEnter()
         await(app.getString(R.string.visit_alert_unknown))
@@ -881,6 +910,38 @@ class VisitHistoryTest {
             ui.onNodeWithText("Review face").assertDoesNotExist()
             assertTrue(reviewPath !in paths)
             assertEquals(1, paths.count { it == imagePath })
+        }
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w320dp-h680dp-night-mdpi", fontScale = 1.5f)
+    fun narrowVisitKeyboardCrop() = visitKeyboardCrop("narrow")
+
+    @Test @Config(qualifiers = "en-rUS-w800dp-h1024dp-mdpi")
+    fun wideVisitKeyboardCrop() = visitKeyboardCrop("wide")
+
+    private fun visitKeyboardCrop(size: String) {
+        reviewVisit()
+        open {
+            await(title)
+            ui.onNodeWithText(title).cameraEnter()
+            await(app.getString(R.string.visit_review_offered))
+            scrollTo("Review face")
+            ui.onNodeWithText("Review face", useUnmergedTree = true).assertReadable("Review face")
+            ui.onNodeWithText("Review face").cameraEnter()
+            await("Identify person")
+            val caption = "Face crop · Person 1 · " + timestamp(start)
+            ui.onNodeWithText(caption).performScrollTo().assertReadable("Person 1", timestamp(start).substringAfterLast(", "))
+            sheet("$size-selected")
+            ui.onNodeWithText("Identify person").cameraEnter()
+            await("Taylor")
+            ui.onNodeWithText("Taylor").cameraEnter()
+            await("Save label")
+            ui.onNodeWithText("Save label").cameraFocus()
+            ui.onNodeWithText("Save label", useUnmergedTree = true).assertReadable("Save label")
+            sheet("$size-confirm")
+            ui.onNodeWithText("Cancel").cameraEnter()
+            await("Identify person")
+            assertFalse(reviewPath in paths)
         }
     }
 

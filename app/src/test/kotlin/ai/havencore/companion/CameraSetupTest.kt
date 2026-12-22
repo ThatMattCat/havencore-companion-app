@@ -204,10 +204,17 @@ class CameraSetupTest {
         point.cameraFocus()
         point.performKeyInput { pressKey(Key.DirectionRight) }
         val moved = ui.onNodeWithText("1 · X 0.21 · Y 0.2")
-        moved.assertIsFocused()
+        moved.assertIsFocused().performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.DirectionUp) } }
+        val precise = "1 · X 0.21 · Y 0.199"
+        ui.onNodeWithText(precise).assertIsFocused().performScrollTo()
+        ui.onNodeWithText(precise, useUnmergedTree = true).assertReadable("0.21", "0.199")
         render("$size-nudge")
-        moved.performKeyInput { pressKey(Key.Tab) }
-        ui.onNodeWithText("2 · X 0.8 · Y 0.2").assertIsFocused()
+        ui.onNodeWithText(precise).performKeyInput { pressKey(Key.Tab) }
+        ui.onNodeWithText("2 · X 0.8 · Y 0.2").assertIsFocused().assertIsDisplayed()
+        val y = ui.onNode(hasSetTextAction() and hasText("0.199"))
+        y.cameraFocus()
+        y.assertReadable("0.199")
+        render("$size-coordinate")
         ui.onNodeWithText("Undo").assertIsEnabled()
         ui.onNodeWithText(back).cameraEnter()
         preview()
@@ -217,7 +224,7 @@ class CameraSetupTest {
         assertEquals(listOf("test", "preview"), changes.map { it.getValue("action").jsonPrimitive.content })
         val zone = changes.last().getValue("draft").jsonObject.getValue("geometry").jsonObject
             .getValue("zones").jsonArray.single().jsonObject
-        assertEquals("0.21", zone.getValue("polygon").jsonArray.first().jsonArray.first().toString())
+        assertEquals("[0.21,0.199]", zone.getValue("polygon").jsonArray.first().toString())
     }
 
     @Test fun editsGeometryChecksPreviewAndVerifiesRevision() = open {

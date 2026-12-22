@@ -284,7 +284,12 @@ private fun EvidenceViewer(session: VisitSession, selected: VisitEvidence, capti
                 }
             }
         }
-        Caption(caption)
+        val kind = when (selected.kind) {
+            "clip" -> S.visit_clip_caption
+            "thumbnail" -> S.visit_thumb_caption
+            else -> S.visit_crop_caption
+        }
+        Caption(label(kind, caption))
         Caption(label(S.visit_expires, timestamp(selected.expires_at)))
         session.review?.let { before -> key(before) { ReviewVisit(session, before) } }
         OutlinedButton({ session.closeMedia() }, Modifier.fillMaxWidth()) { Text(label(S.visit_hide)) }
@@ -411,8 +416,19 @@ private fun FaceResult(face: VisitFace) {
     if (scores.isNotEmpty()) Caption(scores.joinToString(" · "))
 }
 
-internal fun timestamp(iso: String) = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
-    .format(Instant.parse(iso).atZone(ZoneId.systemDefault()))
+internal fun timestamp(iso: String) = cameraTimestamp(Instant.parse(iso), FormatStyle.MEDIUM)
+
+@Composable
+internal fun faceTime(iso: String) = iso.asInstant()?.let { cameraTimestamp(it, FormatStyle.SHORT) }
+    ?: label(S.today_time_unknown)
+
+internal fun cameraTimestamp(instant: Instant, style: FormatStyle): String {
+    val local = instant.atZone(ZoneId.systemDefault())
+    // Keep a day period with the clock and preserve localized date order.
+    val time = DateTimeFormatter.ofLocalizedTime(style).format(local)
+    return DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, style).format(local)
+        .replace(time, time.replace(' ', '\u00a0'))
+}
 
 @Composable
 internal fun interval(from: String, to: String): String {

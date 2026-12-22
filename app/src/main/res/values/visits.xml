@@ -59,6 +59,9 @@
     <string name="visit_evidence">Evidence</string>
     <string name="visit_no_media">No media available for this visit.</string>
     <string name="visit_show_face">View face</string>
+    <string name="visit_crop_caption">Face crop · %1$s</string>
+    <string name="visit_thumb_caption">Thumbnail · %1$s</string>
+    <string name="visit_clip_caption">Silent clip · %1$s</string>
     <string name="visit_show_thumb">View thumbnail</string>
     <string name="visit_play">Play silent clip</string>
     <string name="visit_pause">Pause clip</string>

@@ -569,8 +569,10 @@ flags. A photo can remain viewable after review closes.
 
 **Face events** and **Needs review** use the existing face service.
 **Camera visits** keeps its own history and reviews. An unmatched visit
-stays out of **Needs review**. On narrow screens or with large text, the five camera tabs
-wrap into labeled rows. **More** also lists these destinations by name.
+stays out of **Needs review**. The phone measures the labels before
+laying out **Cameras**, **Visits**, **Faces**, **Profiles** and **Review**.
+They keep this order across rows. Use Tab to move and Enter to open a
+destination. **More** also lists these destinations by name.
 
 | Current snapshot | Saved events |
 |---|---|
@@ -667,8 +669,10 @@ off for shadow sources.
 
 Select a zone, exclusion or line. Add a shape and name it. Tap the grid
 to place the selected vertex or select a numbered point and apply X and Y
-coordinates from 0 to 1. Nudge by 0.01 with buttons or arrow keys. Move
-inserted midpoints off the original edge. Undo restores the prior shape.
+coordinates from 0 to 1. Nudge by 0.01 with buttons or arrow keys.
+With the selected point focused, hold Shift and press an arrow to
+move by 0.001. Check both values in the point list or the fields below.
+Move inserted midpoints off the original edge. Undo restores the prior shape.
 Host exclusions are fixed. When calibrated, zones and lines occupy a
 separate plane from source exclusions. Choose the walk direction and offset.
 
@@ -696,7 +700,8 @@ latest visit.
 An empty or unavailable inbox leaves the decision unknown. A rule example
 cannot establish delivery.
 
-Choose a thumbnail, face or silent clip to load just that file. Playback
+Choose a thumbnail, face or silent clip to load just that file. Check the
+caption for the media type, subject number and local time. Playback
 starts on a tap. Pause, resume, replay or close the clip. The phone
 checks the selected file after loading and every ten seconds while open.
 If a mask change or deletion withdraws the file, the phone closes it and
@@ -767,7 +772,10 @@ compare `narrow-*.png` and `wide-*.png` in `app/build/reports/` under
 `camera-setup`, `visits`, `hc16` and `camera-rules`. The new keyboard
 tests use 320 × 680 dp night mode with 150% text and 800 × 1024 dp
 day mode. They scroll and focus selected controls before injecting
-keys. Inspect the first visible screen as well as the scrolled result.
+keys. Compare `*-coordinate` with `*-nudge` for a Y value of 0.199.
+Check the visit crop and profile in `*-selected` and `*-confirm`.
+At 320 dp and 200% text, `visits/extra-large-tabs.png` shows all five
+names on three rows. Inspect the first screen and the scrolled result.
 Check that the gap summary precedes the media, the face review
 explains which service supplied the crop and the effective rule
 outcome appears with the expanded example and again before saving.
@@ -787,7 +795,7 @@ the profile gallery, identity review and ignore confirmation. Compared
 390 × 840 dp light and dark, 320 × 680 dp with 130% text, 480 × 900 dp
 dynamic color and an 800 × 1024 dp personal tablet. Replaced ambiguous
 filter labels with explicit camera and status summaries. At large text
-the tabs keep their semantic names and switch to icons. Standard sheet
+the tabs retain their names and omit the decorative icons. Standard sheet
 motion and text feedback require no looping animation.
 
 Check real system and keyboard insets, TalkBack order, one-handed reach,

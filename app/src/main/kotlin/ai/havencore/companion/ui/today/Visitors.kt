@@ -33,6 +33,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource as label
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
@@ -141,9 +143,19 @@ internal fun Visitors(url: String, page: Destination, settings: () -> Unit, swit
 private fun VisitorTabs(page: Destination, switch: (Destination) -> Unit) {
     val colors = MaterialTheme.colorScheme
     BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = Space.sm)) {
-        val compact = maxWidth < HavenTokens.Layout.TouchTarget * (7 * LocalDensity.current.fontScale)
+        val measurer = rememberTextMeasurer()
+        val style = MaterialTheme.typography.labelMedium
+        val tabs = visitorPages.map { (item, title) -> item to label(title) }
+        val widest = tabs.maxOf { (_, text) -> measurer.measure(text, style).size.width }
+        val tabWidth = with(LocalDensity.current) { widest.toDp() + Space.sm }.coerceAtLeast(HavenTokens.Layout.TouchTarget)
+        fun fits(count: Int) = tabWidth * count + Space.xs * (count - 1) <= maxWidth
+        val columns = when {
+            fits(tabs.size) -> tabs.size
+            fits(3) -> 3
+            else -> 2
+        }
         Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-            visitorPages.entries.chunked(if (compact) 3 else visitorPages.size).forEach { group ->
+            tabs.chunked(columns).forEach { group ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
                     group.forEach { (item, title) ->
                         val selected = page == item
@@ -153,8 +165,8 @@ private fun VisitorTabs(page: Destination, switch: (Destination) -> Unit) {
                             .selectable(selected, role = Role.Tab) { if (!selected) switch(item) }
                             .heightIn(min = HavenTokens.Layout.TouchTarget).padding(vertical = Space.xs),
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            if (!compact) Icon(item.icon, null, tint = foreground)
-                            Text(label(title), style = MaterialTheme.typography.labelMedium, color = foreground)
+                            if (columns == tabs.size) Icon(item.icon, null, tint = foreground)
+                            Text(title, style = style, color = foreground, textAlign = TextAlign.Center)
                         }
                     }
                 }
@@ -232,7 +244,7 @@ private fun VisitorList(session: VisitorSession) {
                     val status = row.statusTitle(session)
                     val missing = session.photoUnavailable(row)
                     val details = listOfNotNull(
-                        localTime(row.captured_at.asInstant()),
+                        faceTime(row.captured_at),
                         if (queue || (missing && status == S.vis_activity_only)) null else label(status),
                         if (missing) label(S.vis_photo_missing) else null,
                     )

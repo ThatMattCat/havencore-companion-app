@@ -87,9 +87,10 @@ internal class Drawing(initial: Geometry) {
         points(vertices, vertex)
     }
 
-    fun nudge(dx: Int, dy: Int) {
+    fun nudge(dx: Int, dy: Int, fine: Boolean = false) {
         val p = selected?.vertices?.get(vertex) ?: return
-        move(round(p[0] * 10000 + dx * 100) / 10000, round(p[1] * 10000 + dy * 100) / 10000)
+        val step = if (fine) 10 else 100
+        move(round(p[0] * 10000 + dx * step) / 10000, round(p[1] * 10000 + dy * step) / 10000)
     }
 }
 
@@ -121,6 +122,7 @@ internal fun GeometryEditor(drawing: Drawing, host: List<Polygon>, projected: Bo
     val points = shape.vertices
     val vertex = drawing.vertex
     Text(label(S.setup_vertices), style = MaterialTheme.typography.titleMedium)
+    Caption(label(S.setup_point_keys))
     points.forEachIndexed { i, p ->
         val title = label(S.setup_point, i + 1, p[0].toString(), p[1].toString())
         TextButton({ drawing.choose(kind, drawing.index, i) },
@@ -128,10 +130,10 @@ internal fun GeometryEditor(drawing: Drawing, host: List<Polygon>, projected: Bo
                 .semantics { selected = i == vertex }.onPreviewKeyEvent { e ->
                     if (e.type != KeyEventType.KeyDown || i != vertex) return@onPreviewKeyEvent false
                     when (e.key) {
-                        Key.DirectionLeft -> drawing.nudge(-1, 0)
-                        Key.DirectionRight -> drawing.nudge(1, 0)
-                        Key.DirectionUp -> drawing.nudge(0, -1)
-                        Key.DirectionDown -> drawing.nudge(0, 1)
+                        Key.DirectionLeft -> drawing.nudge(-1, 0, e.isShiftPressed)
+                        Key.DirectionRight -> drawing.nudge(1, 0, e.isShiftPressed)
+                        Key.DirectionUp -> drawing.nudge(0, -1, e.isShiftPressed)
+                        Key.DirectionDown -> drawing.nudge(0, 1, e.isShiftPressed)
                         else -> return@onPreviewKeyEvent false
                     }
                     true

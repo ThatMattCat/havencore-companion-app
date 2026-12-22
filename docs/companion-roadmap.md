@@ -27,6 +27,28 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **CAM-14i2, 2026-12-22 UTC.** [Camera setup](mobile-design.md#camera-setup)
+  supports Shift+Arrow for 0.001 steps. Arrow keys alone still move by
+  0.01. The point list, field and preview agree on 0.21, 0.199.
+  [Camera visits](mobile-design.md#camera-visits) names the media type
+  beside the subject number and time. Visit and face event times keep
+  the day period with the clock. No route, grant or default changed.
+  - [Render checks](mobile-design.md#reproduce-the-camera-and-people-review)
+    used Android 35 Robolectric with synthetic HTTPS responses. Compared
+    narrow dark 150% and wide light default text for setup, time,
+    profile selection and cancellation. Inspected the 480 dp dynamic
+    palette and checked all five destination labels at 320 dp and 200%.
+    Tab moved through them in order. Enter opened Review from Faces.
+    Tests measure text lines inside the controls and check focus and
+    tab bounds. See the [dashboard comparison](../../havencore/docs/services/camera/owner-review.md#large-text-and-keyboard-focus).
+  - Debug assembly, lint with 11 existing warnings and coverage of
+    20 pages and 181 route references passed. All 131 camera tests
+    passed separately (19 setup, 55 visit, 45 people and 12 rule).
+    Two full reruns after the face time change lost the Gradle client.
+    The direct terminal run passed all 479 tests, including speaker,
+    wall mode and visit revocation. Keep the CAM-15a recheck.
+    No installation, rollout, hardware, TalkBack, real keyboard or
+    notification trial.
 - **CAM-14i, 2026-12-22 UTC.** [Camera controls](mobile-design.md#camera-setup)
   identify the input and scope a pause to shadow processing. Check
   [Camera visits](mobile-design.md#camera-visits) for gaps, the last
@@ -39,7 +61,7 @@ proposal below.
     synthetic HTTPS responses. Covered empty, offline and denied states,
     expired media, later identification, revocation, missing inputs and
     quiet hours. Narrow renders keep the destination names visible.
-    Check individual controls and focus in CAM-14i2.
+    See CAM-14i2 above for individual controls and focus.
   - Debug assembly and lint passed with 11 existing warnings. Mobile
     coverage checked 20 pages and 181 route references. The first full
     run passed 472 of 476. The wall listener start assertion at

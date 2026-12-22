@@ -1,6 +1,9 @@
 package ai.havencore.companion
 
 import ai.havencore.companion.net.TodayApi
+import ai.havencore.companion.ui.today.cameraTimestamp
+import java.time.Instant
+import java.time.format.FormatStyle
 import ai.havencore.companion.pairing.*
 import android.view.WindowManager
 import android.app.KeyguardManager
@@ -9,6 +12,7 @@ import java.io.ByteArrayOutputStream
 import org.robolectric.Shadows.shadowOf
 import androidx.lifecycle.Lifecycle
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
@@ -415,11 +419,23 @@ class VisitorsTest {
     @Test @Config(qualifiers = "en-rUS-w800dp-h1024dp-mdpi")
     fun wideReviewKeyboardCancel() = reviewKeyboardCancel("wide")
 
-    private fun reviewKeyboardCancel(size: String) = open("Needs review") {
+    @OptIn(ExperimentalTestApi::class)
+    private fun reviewKeyboardCancel(size: String) = open("Face events") {
+        await("Recent face events")
+        ui.onNodeWithText("Faces").assertIsSelected()
+        ui.onNodeWithText("Review").focusVisibleControl()
+        ui.onNodeWithText("Review").performKeyInput { pressKey(Key.Enter) }
+        await("Unmatched faces")
         await("Unmatched face")
+        ui.onNodeWithText("Review").assertIsSelected()
+        val time = cameraTimestamp(Instant.parse(now), FormatStyle.SHORT)
+        ui.onNodeWithText(time, substring = true, useUnmergedTree = true).assertReadable(time.substringAfterLast(", "))
         render("$size-inbox")
         identify()
         ui.onNodeWithContentDescription(app.getString(R.string.vis_crop)).performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Save label").cameraFocus()
+        ui.onNodeWithText("Save label", useUnmergedTree = true).assertReadable("Save label")
+        ui.onNodeWithText("Selected profile", substring = true, useUnmergedTree = true).assertReadable("Taylor")
         sheet("$size-crop", "Save label")
         ui.onNodeWithText("Cancel").cameraEnter()
         await("Identify person")
