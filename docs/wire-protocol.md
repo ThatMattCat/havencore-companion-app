@@ -291,6 +291,33 @@ no request for replay. Reopen a named event in Activity to correct it or
 add a reference. Ignored events can check for undo. Read-only phones
 cannot request the crop. A missing v2 route leaves history readable.
 
+## Paired camera setup
+
+CAM-08g uses the [phone setup API](../../havencore/docs/api-reference.md#paired-camera-setup)
+on an unlocked personal phone. Require HTTPS, the origin-bound phone bearer
+and `schema_version: 1`. Keep the closed `/me` scope list unchanged.
+The kiosk has no setup route. The dashboard setup credential, HA discovery,
+other cameras, host totals, profile directory and revision names stay private.
+
+Under `/api/companion/pairing/camera-setup`, read `GET /access` for
+`config_cameras`. Select an exact service ID for `GET ?camera={id}`.
+Check the returned `camera.id`, active `revision`, earlier revision
+numbers in `history` and available `profiles`. Preserve omitted capture
+overrides, nullable scores and the complete [geometry](../../havencore/docs/api-reference.md#camera-geometry-and-replay).
+Never submit host masks. Check access before commands and after responses.
+
+POST to the base route with `camera`, `expected`, version and action.
+Use `test` for one file role and `preview` for a named draft or restore.
+Read the effective before and after values, examples, optional synthetic
+walk and mask warnings. A blocked restore has no proof. A publish repeats
+the exact preview with action `publish` and its single-use `review`.
+A confirmed `pause` takes only version, target, revision and action.
+Every reply must match the camera. Read the active settings back at the
+returned revision. On conflict, interruption or lost reply, discard proof
+and refresh before another review. Never repeat a write automatically.
+Lock, leaving the screen, background, changed access and origin changes
+clear the editor. See [native controls](mobile-design.md#camera-setup).
+
 ## Paired visit history (CAM-08a)
 
 CAM-08c adds [Camera visits](mobile-design.md#camera-visits) alongside the
@@ -302,16 +329,6 @@ or private camera service as a fallback. CAM-08b keeps timeline search
 parameters beyond camera and paging, `edit_cameras`, `moves` and all
 split or merge actions on the dashboard. Refresh the paired list after
 a grouping change. A merged visit can disappear.
-
-CAM-08e [camera setup](../../havencore/docs/api-reference.md#dashboard-camera-setup)
-is trusted dashboard administration. No paired route, configuration grant or
-change to visit, snapshot or display access ships with this step. Keep the
-dashboard setup credential, inventory and HA discovery out of both clients.
-
-CAM-08f adds named geometry and synthetic walk comparisons to that
-dashboard draft. Host exclusions are read-only. Setup is still unavailable
-on paired clients. Camera location labels and per-visit spatial facts
-grant no editing authority.
 
 All paths below are relative to `/api/companion/pairing/visits`. Require
 `schema_version: 1` on JSON responses. See the server's [field definitions](../../havencore/docs/api-reference.md#authorized-camera-visits).

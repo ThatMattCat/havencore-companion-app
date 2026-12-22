@@ -36,6 +36,10 @@ def check_contracts():
         src = module.read_text()
         prefix = re.search(r'router = APIRouter\(prefix="([^"]+)"', src)
         prefixes = [prefix[1] if prefix else ""]
+        if module.name == "phone_setup.py":
+            pairing = (module.parent / "pairing.py").read_text()
+            base = re.search(r'router = APIRouter\(prefix="([^"]+)"', pairing)[1]
+            prefixes = [base + prefix[1]] if 'router.include_router(phone_setup.routes(' in pairing else []
         if module.name == "camera_visits.py":
             # A shared route factory binds the same GETs to two authorization dependencies.
             pairing = (module.parent / "pairing.py").read_text()

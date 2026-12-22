@@ -274,7 +274,7 @@ private fun visitIcon(value: String?) = when (value) {
     else -> Icons.Rounded.GraphicEq
 }
 
-private fun visitLabel(value: String) = when (value) {
+internal fun visitLabel(value: String) = when (value) {
     "person" -> S.visit_person
     "vehicle" -> S.visit_vehicle
     "animal" -> S.visit_animal

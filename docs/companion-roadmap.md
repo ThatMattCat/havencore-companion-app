@@ -5,8 +5,8 @@ the [HC-38 rollout](../../havencore/docs/havencore-project.md#deployment-and-har
 to the server, phone and tablet. The server includes the lights and fans
 fix and the Permissions page for managing paired devices and roles.
 The [current inventory](mobile-coverage.md) covers 20 dashboard pages.
-Of 114 phone action groups, 79 are native, 15 partial and 20 open. Seven
-additional groups cover dashboard administration and visit grouping. Dated milestone
+Of 116 phone action groups, 81 are native, 15 partial and 20 open. Eight
+additional groups cover dashboard administration, discovery and visit grouping. Dated milestone
 counts below reflect the original audits. See [phone coverage](mobile-coverage.md),
 [room displays](kiosk-design.md) and the [device trial](kiosk-design.md#extended-device-trial)
 for remaining checks. The [original proposal](#product-direction) was
@@ -26,6 +26,17 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **CAM-08g, 2026-12-22 UTC.** [Personal phone setup](mobile-design.md#camera-setup)
+  uses [separate per-camera grants](wire-protocol.md#paired-camera-setup).
+  Test approved files, edit profiles and shapes, compare a synthetic walk,
+  publish with a fresh review, restore or pause. Shared displays stay excluded.
+  - All 413 simulated Android tests passed. The 14 [setup tests](../app/src/test/kotlin/ai/havencore/companion/CameraSetupTest.kt)
+    use synthetic HTTPS, including a lost reply after commit, changed grants,
+    stale revision, mismatched geometry, rotation, lock and wall mode.
+    After adjusting two unit labels, debug assembly, lint (11 existing
+    warnings, zero errors) and the 14 setup tests passed again.
+    Reviewed Android 35 Robolectric renders at 390 dp in light mode
+    and 320 dp with 150% text in dark mode. No installation or hardware checks.
 - **CAM-08d, 2026-12-22 UTC.** [Grouped review](wire-protocol.md#grouped-face-review)
   adds best crops, optional suggestions, individual exclusions, selected
   label or dismissal, undo and cleanup counts. Permanent deletion stays

@@ -597,6 +597,28 @@ For the current sheets see the synthetic renders `confirm.png`,
 |---|---|
 | ![Profiles with last detection or missing history](mobile-design/hc16-people.png) | ![Review of the selected identity, photo and recognition warning](mobile-design/hc16-confirm.png) |
 
+### Camera setup
+
+CAM-08g · Open **More → Camera setup** on an unlocked personal phone.
+The [owner](../../havencore/docs/companion-pairing.md#phone-camera-setup)
+grants setup by camera service ID. Choose one, then adjust the profile,
+approved inputs or retention. Blank capture fields inherit. A new profile
+becomes reusable on the dashboard. A new draft can resume a paused camera.
+
+Select a zone, exclusion or line. Add a shape and name it. Tap the grid
+to place the selected vertex or select a numbered point and apply X and Y
+coordinates from 0 to 1. Nudge by 0.01 with buttons or arrow keys. Move
+inserted midpoints off the original edge. Undo restores the prior shape.
+Host exclusions are fixed. When calibrated, zones and lines occupy a
+separate plane from source exclusions. Choose the walk direction and offset.
+
+Return to the draft, name the revision and preview. Review the synthetic
+walk, possible exposure, new settings, analysis and restart impact before
+publishing. Compare and restore keeps current geometry. Pausing requires
+separate confirmation. Refresh after uncertain outcomes and compare the
+active revision before making a new change. Drafts and proofs stay in
+memory only for this resumed view. [Wire details](wire-protocol.md#paired-camera-setup).
+
 ### Camera visits
 
 CAM-08c · Open **More → Camera visits** or choose **Visits** beside

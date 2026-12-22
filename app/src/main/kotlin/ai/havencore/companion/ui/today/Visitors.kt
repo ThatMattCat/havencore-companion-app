@@ -64,6 +64,23 @@ internal fun Visitors(url: String, page: Destination, settings: () -> Unit, swit
         return
     }
     val scope = rememberCoroutineScope()
+    if (page == Destination.CameraSetup) {
+        val editor = remember(origin, id) {
+            SetupSession(scope, { !lock.isDeviceLocked && !lock.isKeyguardLocked }) {
+                withContext(Dispatchers.IO) {
+                    if (app.settings.wallDisplayEnabledFlow.first() ||
+                        httpsOrigin(app.settings.configFlow.first().baseUrl) != origin) throw RoomError(401)
+                    app.pairing.setup(origin, id)
+                }
+            }
+        }
+        LifecycleResumeEffect(editor) {
+            editor.start()
+            onPauseOrDispose { editor.stop() }
+        }
+        CameraSetup(editor)
+        return
+    }
     if (page == Destination.Visits) {
         val visits = remember(origin, id) {
             VisitSession(scope, { !lock.isDeviceLocked && !lock.isKeyguardLocked }) {
