@@ -13,6 +13,12 @@ items and deployment history. Report an empty queue. Verify one item
 in the current chat. For `fresh next`, follow the workflow to pass the
 entire freshly generated request to one new chat.
 
+For HavenCore work, the owner approves committing verified changes
+directly to local `main` in both repositories. Keep using the same branch
+across chats. If direct commits are unavailable, use the shared
+`work/havencore` fallback in the [workflow](../havencore/docs/next-steps.md#workflow).
+Do not create per-task branches or push unless specifically requested.
+
 Update affected docs in the same change. Record checks, limitations
 and doc updates under the active item and Android implementation
 evidence in `docs/companion-roadmap.md`. Consult the relevant sections
@@ -434,7 +440,7 @@ unicode.
 - **Commits**: Conventional Commits, mirroring the agent repo —
   `feat(chat):`, `fix(net):`, `docs:`, `chore:`. Keep co-author
   attribution accurate. Use the existing Claude trailer for Claude
-  contributions. Branch off `main`, squash-merge style.
+  contributions. Follow the local branch workflow above.
 - **No emojis in code or docs** unless explicitly requested.
 - **License**: LGPL-2.1, mirroring havencore. Don't change without
   asking.
