@@ -276,10 +276,12 @@ internal fun KioskScreen(
             }
         }
     }) {
-        if (alert != null) key(alert.id) {
+        if (alert != null) key(alerts, alert) {
             val speaking = turn?.takeIf { it.step == VoiceStep.Speaking && alert.kind == AlertKind.Doorbell }
             AlertPanel(checkNotNull(room).room, alert, alerts.events.size - 1,
-                camera = room.alert_camera && options.alertCamera && alert.camera, hills = options.hills,
+                camera = alert.camera && if (alert.kind == AlertKind.Camera) room.camera_previews && options.publicPreviews
+                    else room.alert_camera && options.alertCamera,
+                hills = options.hills,
                 caption = speaking?.answer?.caption, stop = { voice?.stop() },
                 fetch = { alerts.frame(alert) }, dismiss = { alerts.dismiss(alert) })
         } else if (turn != null) {

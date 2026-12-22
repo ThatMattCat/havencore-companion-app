@@ -616,6 +616,21 @@ Confirm the change or return to edit. Changing cameras, leaving, rotating
 or locking clears private drafts. If the result is uncertain, refresh
 and check the policy number before another edit.
 
+### Camera alerts
+
+An unlocked phone shows **Active alerts** above the camera filter in
+**More → Camera visits**. All authorized cameras appear here. Select a
+notice or a row to open a freshly checked visit. A digest shows the count
+and latest visit. Open stills or silent clips individually. Back returns
+to the previous screen. A priority update replaces the earlier notice.
+Expired or withdrawn deliveries have no fallback into private history.
+
+The general **Enable notifications** setting controls system notices.
+The in-app list works independently. The [paired reader](wire-protocol.md#camera-alerts)
+stores pending receipt identifiers and deadlines in encrypted local storage.
+Lock, pause, grant changes and server changes clear detail. Rotation
+rechecks access and does not resume a clip.
+
 ### Camera setup
 
 CAM-08g · Open **More → Camera setup** on an unlocked personal phone.

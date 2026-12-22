@@ -23,4 +23,20 @@
     <string name="alert_failed">Camera unavailable. Check access or try again.</string>
     <string name="alert_reply">Selene · %1$s</string>
     <string name="alert_stop">Stop reply</string>
+    <string name="camera_alert_enable">Show camera activity for this room</string>
+    <string name="camera_alert_hint">Silent alerts can wake the clock and interrupt audio. Only a general message appears.</string>
+    <string name="camera_alert_preview">Allow public camera snapshots</string>
+    <string name="camera_alert_public">Anyone here can tap to see current images from an approved public camera until the alert closes.</string>
+    <string name="camera_alert_room">Room alert</string>
+    <string name="camera_alert_title">Camera activity</string>
+    <string name="camera_alert_priority">Priority camera alert</string>
+    <string name="camera_alert_digest">Camera digest</string>
+    <string name="camera_alert_open">Open HavenCore to review privately.</string>
+    <string name="camera_alert_missing">This alert expired, changed or is no longer available.</string>
+    <string name="camera_alert_recent">Active alerts</string>
+    <string name="camera_alert_offline">Alerts unavailable. Refresh to check again.</string>
+    <plurals name="camera_alert_count">
+        <item quantity="one">%1$d event · Latest visit</item>
+        <item quantity="other">%1$d events · Latest visit</item>
+    </plurals>
 </resources>

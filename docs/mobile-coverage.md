@@ -1,9 +1,9 @@
 # Dashboard coverage on Android
 
-Updated 2026-12-22 for the CAM-10c server alert contract.
+Updated 2026-12-22 for the CAM-10d phone and Kiosk alerts.
 The 20 dashboard pages cover 129 action groups. The phone comparison
 covers 120 groups with 85 native, 15 partial and 20 open. There are 9 dashboard-only groups.
-Count the 7 Android extras and 9 companion settings separately. Each row describes an action group, which
+Count the 8 Android extras and 9 companion settings separately. Each row describes an action group, which
 can include several controls.
 
 See the [screen review](mobile-design.md) and [remaining work](#remaining-work).
@@ -21,14 +21,16 @@ live cameras and device trials. Phone management of a tablet's appearance
 and [Android audio receivers](wire-protocol.md#android-receivers) have
 separate grants.
 
-CAM-10c adds [paired alert routes](wire-protocol.md#camera-alerts) for
-CAM-10d. These server contracts add no dashboard or native controls.
+CAM-10d uses [paired alert routes](wire-protocol.md#camera-alerts)
+with separate personal and Kiosk clients.
 Personal phones have `GET /companion/pairing/camera-alerts`,
 `POST /companion/pairing/camera-alerts` and
 `DELETE /companion/pairing/camera-alerts/{delivery_id}`.
 The separate public room routes are
-`GET /companion/pairing/display/{assignment}/camera-alerts` and
-`DELETE /companion/pairing/display/{assignment}/camera-alerts/{delivery_id}`.
+`GET /companion/pairing/display/{assignment}/camera-alerts`,
+`DELETE /companion/pairing/display/{assignment}/camera-alerts/{delivery_id}` and
+`GET /companion/pairing/display/{assignment}/camera-alerts/{delivery_id}/frame`.
+The [public view](kiosk-design.md#public-camera-activity) needs independent local and server approval.
 
 ## How to read the map
 
@@ -297,7 +299,8 @@ Grant editing remains part of Permissions. [Camera visits](mobile-design.md#came
 | Yes | Draw and edit zones, privacy exclusions and directional lines → Camera setup | Same paired setup routes | Change | Named vertex lists, nudges and undo. Keep host masks fixed. Compare synthetic walks and flag exposed areas before confirmation |
 | Yes | Edit activity rules, schedules and quiet hours and compare a dry run → [Camera rules](mobile-design.md#camera-rules) | `GET /companion/pairing/camera-rules/access`, `GET /companion/pairing/camera-rules`, `POST /companion/pairing/camera-rules` | Change | Require setup and explicit editor selection for this camera. Check mode, suppression and current revision before confirming. Verify the saved policy |
 | Web | Choose private recipients, public room assignments and phone editors | `GET /camera-rules`, `POST /camera-rules` | Dashboard | Recheck pairing, exact grants and assignment. No phone roster access or implied acceptance |
-| Extra | Accept or withdraw private alerts for this phone → Camera rules | Same paired rules routes | Change | Require a current invitation and visit history. Confirm separately. Native pickup is pending CAM-10d |
+| Extra | Accept or withdraw private alerts for this phone → Camera rules | Same paired rules routes | Change | Require a current invitation and visit history. Confirm separately |
+| Extra | Open private alerts and digests → Camera visits or notification | [Camera pickup](wire-protocol.md#camera-alerts) and paired visits | Recipient + Read, optional Notify | Fresh delivery and visit checks. Lock, expiry or grant loss closes the view |
 | Extra | Open current camera view (implemented) | `GET /companion/pairing/cameras/{entity}/snapshot` | Read | Show receipt age and unknown capture time. Clear on pause and never substitute an event photo |
 
 ### `/people` · More → People · HC-16

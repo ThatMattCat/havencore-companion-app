@@ -11,7 +11,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.time.Instant
 
-private val serviceId = Regex("[a-z][a-z0-9_]{0,47}")
+internal val serviceId = Regex("[a-z][a-z0-9_]{0,47}")
 private val sounds = setOf("knock", "bark", "impact", "alarm", "horn", "glass_break", "loud_change")
 
 @Serializable

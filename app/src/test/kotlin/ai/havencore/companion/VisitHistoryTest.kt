@@ -4,6 +4,12 @@ import ai.havencore.companion.net.TodayApi
 import ai.havencore.companion.pairing.*
 import ai.havencore.companion.ui.today.prepareVisit
 import ai.havencore.companion.ui.today.VisitClip
+import ai.havencore.companion.ui.today.CameraAlertActivity
+import ai.havencore.companion.push.CameraNotifications
+import android.Manifest
+import android.app.NotificationManager
+import java.time.Instant
+import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.media3.common.Player
@@ -110,6 +116,24 @@ class VisitHistoryTest {
     private val gate = CountDownLatch(1)
     private lateinit var api: VisitApi
 
+    private val inboxPath = "/api/companion/pairing/camera-alerts"
+    private val manager get() = app.getSystemService(NotificationManager::class.java)
+    private val display = MutableStateFlow(false)
+    private lateinit var receipts: ProtectedFile
+    private fun inbox() = CameraInbox(app.container.pairing, settings, display,
+        CameraNotifications(app) { !display.value }, receipts)
+    @Volatile private var snapshot: String? = null
+    @Volatile private var lost = false
+    @Volatile private var withdraw = false
+    private fun feed(delivery: String = id(21), outcome: String = "notify", posted: Boolean = false,
+                     ttl: Long = 299, phone: String = id(99)): String {
+        val time = Instant.now()
+        return """{"schema_version":1,"pairing_id":"$phone","can_register":true,"items":[{
+            "id":"${id(20)}","delivery_id":"$delivery","visit_id":"$visit","label":"person",
+            "camera":"entry","outcome":"$outcome","posted":$posted,"count":${if (outcome == "digest") 3 else 1},
+            "observed_at":"${time.minusSeconds(1)}","expires_at":"${time.plusSeconds(ttl)}"}]}"""
+    }
+
     @Before fun setup() {
         val cert = HeldCertificate.Builder().addSubjectAlternativeName("localhost").build()
         val host = HandshakeCertificates.Builder().heldCertificate(cert).build()
@@ -123,6 +147,13 @@ class VisitHistoryTest {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 requests.add(request)
                 val path = request.path!!
+                if (path.startsWith(inboxPath)) {
+                    if (request.method == "GET") return snapshot?.let { MockResponse().setBody(it) }
+                        ?: MockResponse().setResponseCode(404)
+                    if (lost && request.method == "DELETE") return MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
+                    return MockResponse().setResponseCode(204)
+                }
+                if (path == item && withdraw) snapshot = feed(id(22), "priority")
                 if (!path.startsWith(root)) return MockResponse().setResponseCode(404)
                 if (revoke != 0) return MockResponse().setResponseCode(revoke)
                 if (path == imagePath || path == clipPath) {
@@ -145,6 +176,7 @@ class VisitHistoryTest {
         }
         server.start()
         val key = KeyGenerator.getInstance("AES").generateKey()
+        receipts = ProtectedFile(folder.root.resolve("receipts")) { key }
         val store = PairingStore(folder.root) { key }
         val saved = Pairing(url, id(99), "Phone", "synthetic")
         store.save(saved)
@@ -166,6 +198,10 @@ class VisitHistoryTest {
         server.shutdown()
         assertTrue(requests.none { it.path == "/leak" || it.path!!.contains("camera-visits") ||
             it.path!!.contains("/pairing/display") || it.path!!.contains("/pairing/detections") })
+        assertTrue(requests.filter { it.path!!.startsWith(inboxPath) }.all {
+            it.requestUrl!!.isHttps && it.getHeader("Authorization") == "Bearer synthetic" &&
+                it.getHeader("Cache-Control") == "no-store"
+        })
         assertTrue(requests.filter { it.path!!.startsWith(root) }.all {
             it.method == "GET" && it.requestUrl!!.isHttps && it.getHeader("Authorization") == "Bearer synthetic" &&
                 it.getHeader("Cache-Control") == "no-store" && it.getHeader("Range") == null
@@ -222,6 +258,179 @@ class VisitHistoryTest {
         ui.onNodeWithContentDescription("View thumbnail").assertDoesNotExist()
         for (text in listOf("View thumbnail", "Visit details", "entry", title, "Close media"))
             ui.onNodeWithText(text).assertDoesNotExist()
+    }
+
+    private fun alert(walk: ActivityScenario<CameraAlertActivity>.() -> Unit) {
+        val intent = CameraAlertActivity.intent(app, id(99), id(21))
+        ActivityScenario.launch<CameraAlertActivity>(intent).use { it.walk() }
+    }
+
+    @Test fun cameraNoticeReplacesByIdAndRetriesOnlyReceiptAfterRestart() = runBlocking {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        settings.setPushEnabled(true)
+        settings.setPushEndpoint("https://ntfy.example.invalid/topic")
+        snapshot = feed()
+        lost = true
+        inbox().sync()
+        val first = manager.activeNotifications.single()
+        assertEquals("camera/${id(20)}", first.tag)
+        val notice = first.notification
+        assertEquals(android.app.Notification.VISIBILITY_SECRET, notice.visibility)
+        assertTrue(notice.timeoutAfter in 1..300_000 && notice.contentIntent.isImmutable)
+        assertTrue(notice.flags and android.app.Notification.FLAG_LOCAL_ONLY != 0)
+        assertFalse(notice.extras.toString().contains("entry"))
+        val intent = shadowOf(notice.contentIntent).savedIntent
+        assertEquals(CameraAlertActivity::class.java.name, intent.component!!.className)
+        assertEquals(id(21), intent.identifier)
+        assertEquals(setOf("phone"), intent.extras!!.keySet())
+        assertEquals("""{"endpoint":"https://ntfy.example.invalid/topic"}""",
+            requests.first { it.method == "POST" }.body.readUtf8())
+        manager.cancel(first.tag, first.id)
+        lost = false
+        inbox().sync()
+        assertTrue(manager.activeNotifications.isEmpty())
+        assertEquals(2, requests.count { it.method == "DELETE" && it.path == "$inboxPath/${id(21)}" })
+        snapshot = feed(id(22), "priority")
+        inbox().sync()
+        val updated = manager.activeNotifications.single()
+        assertEquals(first.tag, updated.tag)
+        assertNotEquals(notice.contentIntent, updated.notification.contentIntent)
+        assertTrue(requests.any { it.method == "DELETE" && it.path == "$inboxPath/${id(22)}" })
+        snapshot = feed(id(23), "priority")
+        inbox().sync()
+        assertEquals(id(23), shadowOf(manager.activeNotifications.single().notification.contentIntent).savedIntent.identifier)
+        assertFalse(receipts.read()!!.contains("entry"))
+        settings.setPushEnabled(false)
+        inbox().sync()
+        assertTrue(manager.activeNotifications.isEmpty())
+        assertEquals("""{"endpoint":null}""", requests.last().body.readUtf8())
+    }
+
+    @Test fun postedExpiredForeignMutedAndUnpairedNeverPostOrAcknowledge() = runBlocking {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        settings.setPushEnabled(true)
+        val reader = inbox()
+        for (sample in listOf(feed(posted = true), feed(ttl = 0), feed(phone = id(80)),
+                feed().replace("schema_version", "unknown"), feed(ttl = 600))) {
+            snapshot = sample
+            reader.sync()
+        }
+        snapshot = feed()
+        shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        reader.sync()
+        assertTrue(manager.activeNotifications.isEmpty())
+        assertTrue(requests.all { it.method == "GET" })
+        assertTrue(requests.isNotEmpty())
+        val count = requests.size
+        display.value = true
+        reader.sync()
+        display.value = false
+        settings.setWallDisplayEnabled(true)
+        reader.sync()
+        settings.setWallDisplayEnabled(false)
+        settings.update("https://other.invalid", "Phone")
+        reader.sync()
+        assertEquals(count, requests.size)
+    }
+
+    @Test fun activeDigestInHistoryOpensThroughExactDeliveryOnly() {
+        snapshot = feed(outcome = "digest")
+        open {
+            await("Active alerts")
+            render("alerts")
+            tap("Camera digest")
+            onActivity {
+                val intent = shadowOf(it).nextStartedActivity
+                assertEquals(id(21), intent.identifier)
+                assertEquals(CameraAlertActivity::class.java.name, intent.component!!.className)
+            }
+        }
+    }
+
+    @Test fun privateAlertChecksLockAndDropsEvidenceOnRevocation() {
+        snapshot = feed(outcome = "digest", posted = true)
+        lock.setKeyguardLocked(true)
+        alert {
+            await(app.getString(R.string.visit_locked))
+            assertTrue(requests.isEmpty())
+            lock.setKeyguardLocked(false)
+            tap("Refresh")
+            await("3 events · Latest visit")
+            await("View thumbnail")
+            onActivity {
+                assertTrue(it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
+                renderScreen("digest", it, "visits")
+            }
+            assertTrue(item in paths && list !in paths && imagePath !in paths && clipPath !in paths)
+            tap("View thumbnail")
+            await("Close media")
+            lock.setKeyguardLocked(true)
+            ui.mainClock.advanceTimeBy(650)
+            await(app.getString(R.string.visit_locked))
+            cleared()
+            lock.setKeyguardLocked(false)
+            tap("Refresh")
+            await("View thumbnail")
+            snapshot = feed(id(22), "priority")
+            ui.mainClock.advanceTimeBy(11_000)
+            await(app.getString(R.string.camera_alert_missing))
+            cleared()
+        }
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w480dp-h900dp-mdpi")
+    fun privateAlertPausesDuringMediaReadAndRechecksAccessOnResume() {
+        runBlocking { settings.setDynamicColor(true) }
+        snapshot = feed()
+        alert {
+            await("Play silent clip")
+            onActivity { renderScreen("camera-alert", it, "visits") }
+            hold = true
+            tap("Play silent clip")
+            ui.waitUntil(5_000) { shadowOf(Looper.getMainLooper()).idle(); clipPath in paths }
+            moveToState(Lifecycle.State.CREATED)
+            gate.countDown()
+            revoke = 403
+            moveToState(Lifecycle.State.RESUMED)
+            await(app.getString(R.string.visit_denied))
+            assertEquals(1, paths.count { it == clipPath })
+            cleared()
+        }
+    }
+
+    @Test fun originChangeClosesAlertAndForbidsRequestsToReplacement() {
+        snapshot = feed()
+        alert {
+            await("Play silent clip")
+            runBlocking { settings.update("https://other.invalid", "Other") }
+            await(app.getString(R.string.camera_alert_missing))
+            cleared()
+        }
+    }
+
+    @Test fun alertSupersededDuringReadDoesNotShowDetail() {
+        snapshot = feed()
+        withdraw = true
+        alert {
+            await(app.getString(R.string.camera_alert_missing))
+            assertTrue(item in paths)
+            cleared()
+        }
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w320dp-h680dp-night-mdpi", fontScale = 1.5f)
+    fun privatePriorityAlertRotationAndExpiry() {
+        snapshot = feed(outcome = "priority")
+        alert {
+            await("Play silent clip")
+            onActivity { renderScreen("priority", it, "visits") }
+            snapshot = feed(ttl = 0)
+            recreate()
+            await(app.getString(R.string.camera_alert_missing))
+            onActivity { renderScreen("expired-alert", it, "visits") }
+            cleared()
+            assertEquals(1, paths.count { it == item })
+        }
     }
 
     @Test fun pagesAreBoundToTheSelectedCamera() = open {

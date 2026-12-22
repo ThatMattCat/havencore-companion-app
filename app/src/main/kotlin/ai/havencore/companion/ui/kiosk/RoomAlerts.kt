@@ -2,7 +2,9 @@ package ai.havencore.companion.ui.kiosk
 
 import ai.havencore.companion.net.StudioHttpError
 import ai.havencore.companion.pairing.*
+import android.app.KeyguardManager
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.*
 import java.time.Duration
@@ -15,12 +17,17 @@ internal fun List<RoomAlert>.prioritized(now: Instant, zone: ZoneId, options: Di
         compareByDescending<RoomAlert> { it.kind }.thenByDescending { it.start }.thenBy { it.id },
     )
 
-/** One foreground assignment. Keep events and camera frames out of saved state. */
-internal class RoomAlerts(private val controller: DisplayController) {
+/** One foreground assignment. A failed camera feed must not hide a doorbell. */
+internal class RoomAlerts(
+    private val controller: DisplayController,
+    private val room: Dashboard,
+    private val options: DisplayPreferences,
+    private val unlocked: () -> Boolean,
+) {
     var events by mutableStateOf(emptyList<RoomAlert>())
         private set
-    var offline by mutableStateOf(false)
-        private set
+    private val failures = mutableStateMapOf<Boolean, Boolean>()
+    val offline get() = failures.containsValue(true)
     private var api: DisplayAlertApi? = null
 
     fun dismiss(event: RoomAlert) {
@@ -29,7 +36,14 @@ internal class RoomAlerts(private val controller: DisplayController) {
         api?.let { controller.dismiss(it, event) }
     }
 
-    suspend fun frame(event: RoomAlert) = checkNotNull(api).frame(event)
+    suspend fun frame(event: RoomAlert): android.graphics.Bitmap {
+        fun allowed() = unlocked() && events.firstOrNull() == event &&
+            event.eligible(Instant.now(), ZoneId.systemDefault(), options) &&
+            if (event.kind == AlertKind.Camera) room.camera_previews && options.publicPreviews
+            else room.alert_camera && options.alertCamera
+        check(allowed())
+        return checkNotNull(api).frame(event).also { check(allowed()) }
+    }
 
     fun clear() {
         events = emptyList()
@@ -40,23 +54,41 @@ internal class RoomAlerts(private val controller: DisplayController) {
         events = events - event
     }
 
-    suspend fun run(room: Dashboard, options: DisplayPreferences) {
+    private suspend fun poll(camera: Boolean) {
         while (currentCoroutineContext().isActive) {
-            try {
+            val fresh = try {
                 val service = api ?: withContext(Dispatchers.IO) { controller.alerts(room) }
                 api = service
-                val fresh = service.poll()
+                val result = if (camera) service.cameraAlerts() else service.poll()
                 currentCoroutineContext().ensureActive()
-                events = fresh.prioritized(Instant.now(), ZoneId.systemDefault(), options)
-                    .filterNot(controller::isDismissed)
-                offline = false
+                failures[camera] = false
+                result
             } catch (e: Exception) {
                 currentCoroutineContext().ensureActive()
-                clear()
-                offline = true
-                if ((e as? StudioHttpError)?.code in listOf(401, 403, 409)) controller.refresh()
+                failures[camera] = true
+                if ((e as? StudioHttpError)?.code in listOf(401, 403, 409)) {
+                    clear()
+                    controller.refresh()
+                }
+                emptyList()
             }
-            delay(if (offline) 5_000 else 2_000)
+            val other = events.filter { (it.kind == AlertKind.Camera) != camera }
+            events = if (!unlocked()) emptyList() else (other + fresh)
+                .prioritized(Instant.now(), ZoneId.systemDefault(), options).filterNot(controller::isDismissed)
+            delay(if (failures[camera] == true) 5_000 else 2_000)
+        }
+    }
+
+    suspend fun run() = coroutineScope {
+        if (!unlocked()) return@coroutineScope
+        if (room.alerts && options.alerts) launch { poll(false) }
+        if (room.camera_alerts && options.cameraAlerts) launch { poll(true) }
+        while (isActive) {
+            delay(500)
+            if (!unlocked()) {
+                clear()
+                cancel()
+            }
         }
     }
 }
@@ -65,14 +97,19 @@ internal class RoomAlerts(private val controller: DisplayController) {
 internal fun rememberRoomAlerts(controller: DisplayController, now: ZonedDateTime): RoomAlerts? {
     val room = controller.state.room ?: return null
     val options = controller.state.preferences
-    if (!room.alerts || !options.allowAlerts(now.hour)) return null
+    if (!(room.alerts && options.alerts || room.camera_alerts && options.cameraAlerts) ||
+        !options.allowAlerts(now.hour)) return null
     val session = controller.session
-    val alerts = remember(controller, session, room.pairing_id, room.assignment, options.dayStart, options.nightStart,
-        options.quietAlerts, options.alertCamera, now.zone) { RoomAlerts(controller) }
+    val lock = LocalContext.current.getSystemService(KeyguardManager::class.java)
+    val alerts = remember(controller, session, room.pairing_id, room.assignment, room.alerts, room.alert_camera,
+        room.camera_alerts, room.camera_previews, options.alerts, options.alertCamera, options.cameraAlerts,
+        options.publicPreviews, options.quietAlerts, options.dayStart, options.nightStart, now.zone) {
+        RoomAlerts(controller, room, options) { !lock.isDeviceLocked && !lock.isKeyguardLocked }
+    }
     val scope = rememberCoroutineScope()
     LifecycleResumeEffect(alerts) {
         val job = scope.launch {
-            if (controller.session === session) alerts.run(room, options)
+            if (controller.session === session) alerts.run()
         }
         onPauseOrDispose {
             job.cancel()
@@ -80,7 +117,7 @@ internal fun rememberRoomAlerts(controller: DisplayController, now: ZonedDateTim
         }
     }
     // A hanging poll must not extend any occurrence, including a queued one.
-    for (event in alerts.events) key(event.id) {
+    for (event in alerts.events) key(event.receipt) {
         LaunchedEffect(event) {
             delay(Duration.between(Instant.now(), event.end).toMillis().coerceIn(0, 45_000))
             alerts.expire(event)

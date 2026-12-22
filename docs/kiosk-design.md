@@ -486,12 +486,25 @@ has no personal inbox, profile, recognition or conversation access.
 | ![Doorbell with another alert waiting and a choice to view the camera](mobile-design/hc24-bell.png) | ![Synthetic entry view alongside Selene’s temperature reply and Stop reply](mobile-design/hc24-reply.png) |
 | ![Security alert ahead of two other events](mobile-design/hc24-security.png) | ![Nighttime camera with no active voice reply](mobile-design/hc24-night.png) |
 
+### Public camera activity
+
+CAM-10d adds a separate [camera feed](wire-protocol.md#camera-alerts).
+In **Owner settings → Display and screensaver**, enable room camera
+activity and, separately, public snapshots. Both start off. Night hours
+apply to both feeds. Only “Camera activity” appears, with **View camera**
+when a [public snapshot](../../havencore/docs/companion-pairing.md#public-camera-snapshots)
+has been approved on both sides. The current view can differ from the event.
+There is no audio. The alert expires 45 seconds after observation. Leaving
+the foreground, locking or losing access clears the image. A replacement
+needs a fresh tap.
+
 ### What takes priority
 
 | Event | While the room is busy |
 |---|---|
 | Security | Stop any turn and room clip. Replace the current preview immediately. |
 | Doorbell | Stop room audio, recording and follow-up. Let a simple spoken answer finish with its caption and **Stop reply**. Close pending light choices without sending them. |
+| Camera activity | Stop room audio and voice. Wait behind security alerts and doorbells. |
 | Reminder | Wait for voice, playback and pending controls to finish. Skip the reminder if it expires first. |
 
 A new event never opens the camera. Tap **View camera** to start an

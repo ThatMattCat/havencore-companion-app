@@ -107,18 +107,21 @@ internal class DisplayStore(
             check(preferences.managementGrant == null || preferences.managementGrant == room.management)
             check(!preferences.alerts || room.alerts)
             check(!preferences.alertCamera || room.alert_camera)
+            check(!preferences.cameraAlerts || room.camera_alerts)
+            check(!preferences.publicPreviews || room.camera_previews)
             check(room.cameraIds.containsAll(preferences.liveCameras))
             check(preferences.motion == null || preferences.motion == record.preferences.motion ||
                 room.entities.any { it.motionSource && it.entity_id == preferences.motion })
             check(preferences.doorbell == null || preferences.doorbell == record.preferences.doorbell ||
                 room.entities.any { it.doorbellSource && it.entity_id == preferences.doorbell })
         }
-        if (!sameAssignment || order != null || record.revision != room.revision) {
-            val options = if (!sameAssignment) DisplayPreferences() else preferences ?: record.preferences
+        val options = if (!sameAssignment) DisplayPreferences() else preferences ?: record.preferences
+        val retained = options.retainCameras(room, record.revision)
+        if (!sameAssignment || order != null || record.revision != room.revision || retained != options) {
             // A removed camera must not inherit consent if it is later selected again.
             save(record.copy(assignment = room.assignment, revision = room.revision,
-                favorites = order.takeIf { room.dashboard == null },
-                preferences = options.retainCameras(room, record.revision)))
+                favorites = (order ?: previous).takeIf { room.dashboard == null },
+                preferences = retained))
         }
         return if (room.dashboard != null) ids else (order ?: previous ?: ids).filter { it in ids }
     }

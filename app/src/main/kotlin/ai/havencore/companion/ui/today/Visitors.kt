@@ -66,7 +66,7 @@ internal fun Visitors(url: String, page: Destination, settings: () -> Unit, swit
     val scope = rememberCoroutineScope()
     if (page == Destination.CameraRules) {
         val editor = remember(origin, id) {
-            RuleSession(scope, { !lock.isDeviceLocked && !lock.isKeyguardLocked }) {
+            RuleSession(scope, { !lock.isDeviceLocked && !lock.isKeyguardLocked }, app.cameraInbox::refresh) {
                 withContext(Dispatchers.IO) {
                     if (app.settings.wallDisplayEnabledFlow.first() ||
                         httpsOrigin(app.settings.configFlow.first().baseUrl) != origin) throw RoomError(401)
@@ -99,22 +99,12 @@ internal fun Visitors(url: String, page: Destination, settings: () -> Unit, swit
         return
     }
     if (page == Destination.Visits) {
-        val visits = remember(origin, id) {
-            VisitSession(scope, { !lock.isDeviceLocked && !lock.isKeyguardLocked }) {
-                withContext(Dispatchers.IO) {
-                    if (app.settings.wallDisplayEnabledFlow.first() ||
-                        httpsOrigin(app.settings.configFlow.first().baseUrl) != origin) throw RoomError(401)
-                    app.pairing.visits(origin, id)
-                }
-            }
-        }
-        LifecycleResumeEffect(visits) {
-            visits.start()
-            onPauseOrDispose { visits.stop() }
-        }
+        val visits = rememberVisits(app, origin, id)
         Column {
             VisitorTabs(page, switch)
-            VisitHistory(visits)
+            VisitHistory(visits) { alert ->
+                activity.startActivity(CameraAlertActivity.intent(activity, id, alert.delivery_id))
+            }
         }
         return
     }

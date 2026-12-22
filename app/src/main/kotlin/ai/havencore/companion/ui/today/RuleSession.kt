@@ -9,6 +9,7 @@ import kotlinx.coroutines.*
 /** One unlocked personal session. Reviews, settings and opt-ins never enter saved state. */
 internal class RuleSession(
     private val scope: CoroutineScope, private val unlocked: () -> Boolean,
+    private val consentChanged: () -> Unit = {},
     private val client: suspend () -> CameraRulesApi,
 ) {
     var access by mutableStateOf<RuleAccess?>(null)
@@ -166,6 +167,7 @@ internal class RuleSession(
         val s = current ?: return
         request(writing = true) { api ->
             api.save(change)
+            if (change.action == "consent") consentChanged()
             guard()
             read(api, s.camera, s.copy(revision = s.revision + 1,
                 settings = change.settings ?: s.settings, opted_in = change.opted_in ?: s.opted_in))

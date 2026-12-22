@@ -2,7 +2,7 @@
     <string name="rules_title">Camera rules</string>
     <string name="rules_search">Private alerts, recipients, opt in, quiet hours, dry run</string>
     <string name="rules_denied">Ask the owner to select this phone under Rules and recipients for a camera.</string>
-    <string name="rules_dry">Dry run only. No alerts will be sent. Leaving clears your draft.</string>
+    <string name="rules_dry">Comparisons send no alerts. Delivery needs separate server activation. Leaving clears your draft.</string>
     <string name="rules_invalid">Check unique rule IDs, the time zone, times, days and conditions. Select at least one mode.</string>
     <string name="rules_header">%1$s · Policy %2$d</string>
     <string name="rules_invite">Private alerts on this phone</string>
@@ -10,7 +10,7 @@
     <string name="rules_on">Opted in · Applies only to this camera.</string>
     <string name="rules_accept">Opt in to alerts</string>
     <string name="rules_decline">Opt out of alerts</string>
-    <string name="rules_confirm">Change future private alerts for %1$s on this phone? This saves your choice separately and clears unsaved edits.</string>
+    <string name="rules_confirm">Change private alerts for %1$s on this phone? This saves your choice separately and clears unsaved edits.</string>
     <string name="rules_timing">Household timing</string>
     <string name="rules_time_help">Sleep changes home to sleeping. Quiet hours keep even priority alerts and digests in history. Use 24-hour times and select the days each window starts.</string>
     <string name="rules_tz">IANA time zone</string>
@@ -77,5 +77,5 @@
     <string name="rules_duration">%1$d s</string>
     <string name="rules_held">%1$s (%2$s held by quiet hours)</string>
     <string name="rules_context">%1$s · Mode %2$s · Presence %3$s</string>
-    <string name="rules_consent_only">Save your preference for future alerts. Delivery is off.</string>
+    <string name="rules_consent_only">Active alerts appear in Camera visits. Enable notifications in Settings for private notices. Delivery needs separate server activation.</string>
 </resources>

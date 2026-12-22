@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource as label
 import androidx.compose.ui.semantics.*
 import java.time.Duration
@@ -27,7 +28,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @Composable
-internal fun VisitHistory(session: VisitSession) {
+internal fun VisitHistory(session: VisitSession, open: (CameraAlert) -> Unit) {
     val error = session.failure
     val page = session.page
     val camera = session.camera
@@ -42,6 +43,18 @@ internal fun VisitHistory(session: VisitSession) {
 
     var choosing by remember(page) { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Space.lg)) {
+        if (session.alertsUnavailable) item {
+            Banner(BannerSeverity.Info, label(S.camera_alert_offline), Modifier.padding(bottom = Space.md))
+        }
+        if (session.alerts.isNotEmpty()) {
+            item { SectionTitle(S.camera_alert_recent) }
+            items(session.alerts) { alert ->
+                Link(label(alert.title()), Icons.Rounded.Notifications,
+                    "${alert.camera} · ${alert.description()} · ${timestamp(alert.observed_at)}") { open(alert) }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+            item { SectionTitle(S.visit_tab, Modifier.padding(top = Space.lg, bottom = Space.sm)) }
+        }
         item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                 if (cameras.size > 1) {
@@ -92,8 +105,19 @@ internal fun VisitHistory(session: VisitSession) {
     }
 }
 
+internal fun CameraAlert.title() = when (outcome) {
+    "priority" -> S.camera_alert_priority
+    "digest" -> S.camera_alert_digest
+    else -> S.camera_alert_title
+}
+
 @Composable
-private fun Sequence(session: VisitSession, visit: VisitDetail) {
+private fun CameraAlert.description() = if (outcome == "digest")
+    pluralStringResource(ai.havencore.companion.R.plurals.camera_alert_count, count, count)
+else label(visitLabel(label))
+
+@Composable
+internal fun Sequence(session: VisitSession, visit: VisitDetail) {
     // Keep member numbers local to this visit. A route does not carry identity.
     val numbers = remember(visit) {
         val counts = mutableMapOf<String, Int>()
@@ -120,6 +144,9 @@ private fun Sequence(session: VisitSession, visit: VisitDetail) {
         if (selected != null || session.mediaError != null) scroll.scrollToItem(0)
     }
     LazyColumn(state = scroll, verticalArrangement = Arrangement.spacedBy(Space.md)) {
+        session.currentAlert?.takeIf { it.visit_id == visit.visit_id }?.let { alert ->
+            item { Banner(BannerSeverity.Info, alert.description(), icon = Icons.Rounded.Notifications) }
+        }
         item {
             Text(visit.camera, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             Caption(interval(visit.started_at, visit.last_at))

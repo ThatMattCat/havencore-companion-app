@@ -44,6 +44,7 @@ internal fun AlertPanel(
     val security = event.kind == AlertKind.Security
     val (icon, title) = when (event.kind) {
         AlertKind.Doorbell -> Icons.Rounded.Doorbell to S.alert_door
+        AlertKind.Camera -> Icons.Rounded.Videocam to S.camera_alert_room
         AlertKind.Security -> Icons.Rounded.Shield to S.alert_security
         AlertKind.Reminder -> Icons.Rounded.Notifications to S.alert_reminder
     }
@@ -115,6 +116,7 @@ internal fun AlertPanel(
                             color = colors.secondary, textAlign = TextAlign.Center)
                         if (!open) {
                             val (disc, ink) = when (event.kind) {
+                                AlertKind.Camera -> colors.primaryContainer to colors.onPrimaryContainer
                                 AlertKind.Security -> colors.errorContainer to colors.onErrorContainer
                                 AlertKind.Doorbell -> colors.tertiaryContainer to colors.onTertiaryContainer
                                 AlertKind.Reminder -> colors.secondaryContainer to colors.onSecondaryContainer

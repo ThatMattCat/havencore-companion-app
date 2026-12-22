@@ -26,6 +26,25 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **CAM-10d, 2026-12-22 UTC.** [Phone alerts](mobile-design.md#camera-alerts)
+  open an unlocked visit with separately checked media. [Public camera
+  activity](kiosk-design.md#public-camera-activity) uses the assigned
+  display, generic text and independent owner and local snapshot consent.
+  - Debug assembly, lint (zero errors, 11 existing warnings) and all 440
+    Android tests passed. [VisitHistoryTest](../app/src/test/kotlin/ai/havencore/companion/VisitHistoryTest.kt)
+    and [RoomAlertsTest](../app/src/test/kotlin/ai/havencore/companion/RoomAlertsTest.kt)
+    covered notification replacement and receipt loss, keyguard, background,
+    muted playback, expiry, grant removal and unrelated displays. The
+    [wire contract](wire-protocol.md#camera-alerts) and coverage inventory
+    include 171 route references.
+  - Compared Android 35 Robolectric renders under
+    `app/build/reports/{visits,camera-rules,hc24}/`. Checked the list
+    with and without a digest, invitation, visit detail and expired state
+    at 320 dp dark with 150% text, 390 dp light and 480 dp dynamic color.
+    Reviewed settings, message and current snapshot at 1120 × 700 dp in
+    light, dark and dynamic color. Hardware reach, TalkBack, system bars,
+    lock screen behavior and real delivery remain separate. No installation
+    or device changes.
 - **CAM-10b, 2026-12-22 UTC.** [Camera rules](mobile-design.md#camera-rules)
   separates personal opt-in from editing. The [paired API](wire-protocol.md#camera-rules-and-consent)
   returns only this phone’s grants. Editors compare synthetic cases,

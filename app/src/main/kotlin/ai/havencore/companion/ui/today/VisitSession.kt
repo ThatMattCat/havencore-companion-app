@@ -5,12 +5,15 @@ import ai.havencore.companion.net.StudioHttpError
 import ai.havencore.companion.pairing.*
 import androidx.compose.runtime.*
 import kotlinx.coroutines.*
+import java.time.Instant
 
 /** One resumed personal view. The only retained navigation state outside
  * this object is the public name of the Visits tab. */
 internal class VisitSession(
     private val scope: CoroutineScope,
     private val unlocked: () -> Boolean,
+    private val inbox: suspend () -> CameraAlertApi,
+    private val delivery: String? = null,
     private val client: suspend () -> VisitApi,
 ) {
     var access by mutableStateOf<VisitAccess?>(null)
@@ -31,6 +34,12 @@ internal class VisitSession(
         private set
     var mediaError by mutableStateOf<Int?>(null)
         private set
+    var alerts by mutableStateOf(emptyList<CameraAlert>())
+        private set
+    var alertsUnavailable by mutableStateOf(false)
+        private set
+    var currentAlert by mutableStateOf<CameraAlert?>(null)
+        private set
     private var cursors by mutableStateOf(emptyList<String>())
     val hasNewer get() = cursors.isNotEmpty()
     private var request: Job? = null
@@ -39,7 +48,7 @@ internal class VisitSession(
 
     fun start() {
         active = true
-        load()
+        refresh()
     }
 
     fun stop() {
@@ -65,6 +74,9 @@ internal class VisitSession(
         close()
         monitor?.cancel()
         page = null
+        currentAlert = null
+        alerts = emptyList()
+        alertsUnavailable = false
         camera = null
         cursors = emptyList()
         access = null
@@ -73,12 +85,20 @@ internal class VisitSession(
 
     private suspend fun guard() {
         currentCoroutineContext().ensureActive()
+        if (currentAlert?.current(Instant.now()) == false) missingAlert()
         if (!active || !unlocked()) {
             clear(S.visit_locked)
             throw CancellationException()
         }
     }
 
+    private fun missingAlert(): Nothing {
+        clear(S.camera_alert_missing)
+        throw CancellationException()
+    }
+
+    // An intent is only a pointer. Recheck the exact delivery before and after
+    // each private read, even if the underlying visit remains authorized.
     private suspend fun grants(api: VisitApi, expected: VisitAccess?): VisitAccess {
         guard()
         val fresh = api.access()
@@ -86,6 +106,14 @@ internal class VisitSession(
         if (expected != null && expected != fresh) {
             clear(S.visit_changed)
             throw CancellationException()
+        }
+        if (delivery != null) {
+            val match = inbox().poll().active().singleOrNull { it.delivery_id == delivery } ?: missingAlert()
+            guard()
+            match.checkAccess(fresh)
+            val previous = currentAlert
+            if (previous != null && previous.copy(posted = match.posted) != match) missingAlert()
+            currentAlert = match
         }
         return fresh
     }
@@ -111,6 +139,7 @@ internal class VisitSession(
                 while (isActive) {
                     delay(500)
                     guard()
+                    if (alerts.isNotEmpty()) alerts = alerts.filter { it.current(Instant.now()) }
                     if (selection?.expired == true) closeMedia(S.visit_media_missing)
                 }
             }
@@ -119,6 +148,7 @@ internal class VisitSession(
                 val expected = access ?: continue
                 try {
                     grants(client(), expected)
+                    if (delivery == null) refreshAlerts(expected)
                 } catch (e: Exception) {
                     ensureActive()
                     failed(e)
@@ -144,7 +174,36 @@ internal class VisitSession(
         }
     }
 
-    fun refresh() = load(camera)
+    private suspend fun refreshAlerts(current: VisitAccess) {
+        try {
+            val result = inbox().poll().active()
+            guard()
+            result.forEach { it.checkAccess(current) }
+            alerts = result
+            alertsUnavailable = false
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            val status = (e as? StudioHttpError)?.code ?: (e as? RoomError)?.status
+            if (status in listOf(401, 403)) throw e
+            alerts = emptyList()
+            // Older agents do not advertise camera alerts.
+            alertsUnavailable = status != 404
+        }
+    }
+
+    fun refresh() {
+        if (delivery == null) return load(camera)
+        clear()
+        if (!active) return
+        watch()
+        read(null) { api, current ->
+            val alert = checkNotNull(currentAlert)
+            access = current
+            val result = api.detail(current, alert.camera, alert.visit_id)
+            grants(api, current)
+            detail = result
+        }
+    }
     fun select(camera: String) = load(camera, expected = access)
     fun older() {
         val next = page?.next ?: return
@@ -166,6 +225,7 @@ internal class VisitSession(
             camera = chosen
             page = result
             cursors = history
+            refreshAlerts(current)
         }
     }
 

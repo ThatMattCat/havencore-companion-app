@@ -23,17 +23,19 @@ internal data class DisplayPreferences(
     val avatar: Boolean = false,
     val alerts: Boolean = false,
     val alertCamera: Boolean = false,
+    val cameraAlerts: Boolean = false,
+    val publicPreviews: Boolean = false,
     val quietAlerts: Boolean = true,
     val managementGrant: String? = null,
     val liveCameras: Set<String> = emptySet(),
 ) {
-    fun valid() = (alerts || !alertCamera) && (voice || (!handsFree && !followUp)) && audio.limit in 1..100 &&
+    fun valid() = (alerts || !alertCamera) && (cameraAlerts || !publicPreviews) && (voice || (!handsFree && !followUp)) && audio.limit in 1..100 &&
         idleMinutes in timeouts && dayStart in 0..23 && nightStart in 0..23 && dayStart != nightStart &&
         dayLevel in 10..100 && nightLevel in 10..100
 
     private fun daytime(hour: Int) = (hour - dayStart).mod(24) < (nightStart - dayStart).mod(24)
 
-    fun allowAlerts(hour: Int) = alerts && (!quietAlerts || daytime(hour))
+    fun allowAlerts(hour: Int) = (alerts || cameraAlerts) && (!quietAlerts || daytime(hour))
 
     fun brightness(hour: Int, idle: Boolean): Float {
         val level = if (daytime(hour)) dayLevel else nightLevel
@@ -50,9 +52,11 @@ internal val Dashboard.cameraIds get() = dashboard?.tiles.orEmpty().filter {
 }.map { it.entity_id }
 
 internal fun DisplayPreferences.retainCameras(room: Dashboard, previousRevision: Long): DisplayPreferences {
-    if (liveCameras.isEmpty()) return this
+    val retained = copy(cameraAlerts = cameraAlerts && room.camera_alerts,
+        publicPreviews = publicPreviews && room.camera_alerts && room.camera_previews)
+    if (liveCameras.isEmpty()) return retained
     val selected = room.cameraIds.toSet()
-    return copy(liveCameras = liveCameras.filterTo(mutableSetOf()) { id ->
+    return retained.copy(liveCameras = liveCameras.filterTo(mutableSetOf()) { id ->
         val row = room.entities.singleOrNull { it.entity_id == id } ?: return@filterTo false
         // A skipped publication could have removed and re-added this exact ID.
         // Older agents can establish continuity only across adjacent reads.
