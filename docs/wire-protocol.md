@@ -323,6 +323,40 @@ no request for replay. Reopen a named event in Activity to correct it or
 add a reference. Ignored events can check for undo. Read-only phones
 cannot request the crop. A missing v2 route leaves history readable.
 
+## Camera rules and consent
+
+CAM-10b uses the [agent v1 policy contract](../../havencore/docs/api-reference.md#camera-rules-and-recipients)
+under `/api/companion/pairing/camera-rules` with the personal HTTPS
+bearer only. Keep responses out of caches. There is no new `/me` scope,
+push registration, tablet route or device operation. The [dashboard
+owner](../../havencore/docs/companion-pairing.md#camera-rules) selects
+eligible pairings separately from history and setup permissions.
+
+- `GET /access` returns `schema_version:1`, `edit` and `receive` lists of
+  camera service IDs. An editor needs the exact setup grant plus editor
+  selection. Receiving needs visit history and an invitation for that ID.
+- `GET ?camera={id}` returns version, camera, positive policy `revision`,
+  `settings` only for an editor and `opted_in` only for an invited phone.
+  Preserve the full policy including rule order, IANA zone, presence age,
+  sleep, quiet hours and schedules. Reject an unknown editable field,
+  another camera or delivery other than `dry_run`.
+- `POST` up to 256 KiB with `schema_version:1`, `camera`, `expected` revision
+  and `action`. An editor sends `preview` with `settings` and `sample`
+  (offset-aware `at` and optional draft `rule` ID). Compare the six
+  `cases` for home, away, sleeping, missing, conflict and stale inputs.
+  Each includes before and after facts, household, outcome, effective
+  outcome after quiet hours and ordered checks. After confirmation repeat
+  the same request as `save` with the five-minute `review` proof.
+- An invited phone sends `consent` separately with `opted_in` true or
+  false. Other fields are absent or null. Never send recipient lists.
+  Both writes return version, camera and next revision. Recheck access
+  and read back the exact state before reporting success.
+
+Use a one-shot request body. Clear on lock, pause, origin change,
+mismatched camera, grant loss or 401/403. For 409 or a lost response,
+read fresh state without resending. Invalid proposals return 422. See
+[native controls](mobile-design.md#camera-rules).
+
 ## Paired camera setup
 
 CAM-08g uses the [phone setup API](../../havencore/docs/api-reference.md#paired-camera-setup)

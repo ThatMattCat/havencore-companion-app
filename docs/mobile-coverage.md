@@ -1,9 +1,9 @@
 # Dashboard coverage on Android
 
-Updated 2026-12-22 for CAM-09b guided enrollment and suggestions.
-The 20 dashboard pages cover 127 action groups. The phone comparison
-covers 119 groups with 84 native, 15 partial and 20 open. There are 8 dashboard-only groups.
-Count the 6 Android extras and 9 companion settings separately. Each row describes an action group, which
+Updated 2026-12-22 for CAM-10b camera rules and alert consent.
+The 20 dashboard pages cover 129 action groups. The phone comparison
+covers 120 groups with 85 native, 15 partial and 20 open. There are 9 dashboard-only groups.
+Count the 7 Android extras and 9 companion settings separately. Each row describes an action group, which
 can include several controls.
 
 See the [screen review](mobile-design.md) and [remaining work](#remaining-work).
@@ -286,6 +286,9 @@ Grant editing remains part of Permissions. [Camera visits](mobile-design.md#came
 | Web | Discover HA devices and inspect operator bindings across cameras | `GET /camera-setup` | Dashboard | No registry IDs, secrets, raw states or device writes |
 | Yes | Test approved files, tune a camera, preview and save a profile, compare, restore or pause → [Camera setup](mobile-design.md#camera-setup) | `GET /companion/pairing/camera-setup/access`, `GET /companion/pairing/camera-setup`, `POST /companion/pairing/camera-setup`. Dashboard uses `POST /camera-setup` | Change | Require exact configuration grants, fresh preview and expected revision. Read back after a save. No kiosk or automatic retry |
 | Yes | Draw and edit zones, privacy exclusions and directional lines → Camera setup | Same paired setup routes | Change | Named vertex lists, nudges and undo. Keep host masks fixed. Compare synthetic walks and flag exposed areas before confirmation |
+| Yes | Edit activity rules, schedules and quiet hours and compare a dry run → [Camera rules](mobile-design.md#camera-rules) | `GET /companion/pairing/camera-rules/access`, `GET /companion/pairing/camera-rules`, `POST /companion/pairing/camera-rules` | Change | Require setup and explicit editor selection for this camera. Check mode, suppression and current revision before confirming. Verify the saved policy |
+| Web | Choose private recipients, public room assignments and phone editors | `GET /camera-rules`, `POST /camera-rules` | Dashboard | Recheck pairing, exact grants and assignment. No phone roster access or implied acceptance |
+| Extra | Accept or withdraw private alerts for this phone → Camera rules | Same paired rules routes | Change | Require a current invitation and visit history. Confirm separately. No delivery |
 | Extra | Open current camera view (implemented) | `GET /companion/pairing/cameras/{entity}/snapshot` | Read | Show receipt age and unknown capture time. Clear on pause and never substitute an event photo |
 
 ### `/people` · More → People · HC-16

@@ -58,6 +58,7 @@ internal enum class Destination(
     Cameras(S.home_cameras, Icons.Rounded.Videocam),
     Visits(S.visit_title, Icons.Rounded.Timeline, keywords = S.visit_search),
     CameraSetup(S.setup_title, Icons.Rounded.Tune, keywords = S.setup_search),
+    CameraRules(S.rules_title, Icons.Rounded.Notifications, keywords = S.rules_search),
     People(S.home_people, Icons.Rounded.People),
     Detections(S.home_detections, Icons.Rounded.History, keywords = S.home_detections_search),
     Unknowns(S.home_unknowns, Icons.Rounded.PersonSearch, keywords = S.home_unknowns_search),

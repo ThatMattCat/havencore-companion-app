@@ -597,6 +597,25 @@ For the current sheets see the synthetic renders `confirm.png`,
 |---|---|
 | ![Profiles with last detection or missing history](mobile-design/hc16-people.png) | ![Review of the selected identity, photo and recognition warning](mobile-design/hc16-confirm.png) |
 
+### Camera rules
+
+CAM-10b · Open **More → Camera rules** on an unlocked personal phone.
+The [dashboard owner](../../havencore/docs/companion-pairing.md#camera-rules)
+selects each phone and camera separately. Only your own invitations and
+editing choices appear. Select **Private alerts on this phone** to accept
+or withdraw a future alert preference. Confirming discards unsaved policy
+edits. No alert is sent.
+
+For a camera you can edit, use **Household timing** to choose a time
+zone and starting weekdays for sleep and quiet hours. Add a rule or
+open one to edit it. Use published zone and line IDs. Return to the draft
+and choose the example rule and UTC time. **Compare dry run** uses
+synthetic observations. Expand an example to see both local times,
+presence, winning rule, alternatives and quiet-hour suppression.
+Confirm the change or return to edit. Changing cameras, leaving, rotating
+or locking clears private drafts. If the result is uncertain, refresh
+and check the policy number before another edit.
+
 ### Camera setup
 
 CAM-08g · Open **More → Camera setup** on an unlocked personal phone.

@@ -5,8 +5,8 @@ the [HC-38 rollout](../../havencore/docs/havencore-project.md#deployment-and-har
 to the server, phone and tablet. The server includes the lights and fans
 fix and the Permissions page for managing paired devices and roles.
 The [current inventory](mobile-coverage.md) covers 20 dashboard pages.
-Of 119 phone action groups, 84 are native, 15 partial and 20 open. Eight
-additional groups cover dashboard administration, discovery and visit grouping. Dated milestone
+Of 120 phone action groups, 85 are native, 15 partial and 20 open. Nine
+additional groups cover administration, discovery, camera recipients and visit grouping. Dated milestone
 counts below reflect the original audits. See [phone coverage](mobile-coverage.md),
 [room displays](kiosk-design.md) and the [device trial](kiosk-design.md#extended-device-trial)
 for remaining checks. The [original proposal](#product-direction) was
@@ -26,6 +26,22 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **CAM-10b, 2026-12-22 UTC.** [Camera rules](mobile-design.md#camera-rules)
+  separates personal opt-in from editing. The [paired API](wire-protocol.md#camera-rules-and-consent)
+  returns only this phone’s grants. Editors compare synthetic cases,
+  see quiet-hour suppression and verify the saved revision.
+  - All 426 simulated tests passed. After shortening a duration unit,
+    debug assembly, lint (11 existing warnings, zero errors) and all seven
+    [rule tests](../app/src/test/kotlin/ai/havencore/companion/CameraRulesTest.kt)
+    passed again. Synthetic HTTPS covered independent acceptance and
+    withdrawal, cancellation, stale revision, lost reply, revoked access,
+    mismatched camera, lock, background and rotation. Coverage checked
+    165 distinct method and path references.
+  - Reviewed Android 35 Robolectric renders of editing, timing, comparison,
+    invitation, denial and conflict. Checked 390 dp light, 320 dp dark at
+    150% text with a long camera ID and 768 dp with dynamic color enabled.
+    TalkBack, actual keyboard and system insets, physical reach and motion
+    remain hardware checks. No installation, device changes or delivery.
 - **CAM-09b, 2026-12-22 UTC.** [Reference coverage](mobile-design.md#reference-coverage)
   shows missing views and photo sources. Review one suggestion or
   request one voluntary still with [separate permission](wire-protocol.md#guided-enrollment).

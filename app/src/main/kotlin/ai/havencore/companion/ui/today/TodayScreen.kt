@@ -119,7 +119,7 @@ private fun DashboardScreen(
                             Column(Modifier.fillMaxSize().padding(horizontal = Space.lg)) {
                                 val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
                                 Heading(page, details.isNotEmpty(), {
-                                    if (page == Destination.CameraSetup && dispatcher != null) dispatcher.onBackPressed()
+                                    if (page in setOf(Destination.CameraSetup, Destination.CameraRules) && dispatcher != null) dispatcher.onBackPressed()
                                     else back()
                                 }, onSettings)
                                 when (page) {
@@ -133,7 +133,7 @@ private fun DashboardScreen(
                                     Destination.Transcribe -> Transcribe(studioModel(data.url), onDraft) {
                                         open(Destination.Speech)
                                     }
-                                    Destination.Cameras, Destination.Visits, Destination.CameraSetup, Destination.People,
+                                    Destination.Cameras, Destination.Visits, Destination.CameraSetup, Destination.CameraRules, Destination.People,
                                     Destination.Detections, Destination.Unknowns ->
                                         Visitors(data.url, page, onSettings) { next -> details = details.dropLast(1) + next }
                                     Destination.Devices -> Devices(data.url, data.devices, ::open)
@@ -149,7 +149,7 @@ private fun DashboardScreen(
                         }
                     }
                 }
-                val editing = page == Destination.CameraSetup || page in visitorPages || page == Destination.Routines || page == Destination.Memory || page == Destination.Devices || page == Destination.More || page == Destination.Tools ||
+                val editing = page in setOf(Destination.CameraSetup, Destination.CameraRules) || page in visitorPages || page == Destination.Routines || page == Destination.Memory || page == Destination.Devices || page == Destination.More || page == Destination.Tools ||
                     page == Destination.Speech || page == Destination.Transcribe ||
                     page == Destination.Image || page == Destination.Vision
                 if (!editing || !WindowInsets.isImeVisible) {
