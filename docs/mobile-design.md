@@ -571,10 +571,17 @@ flags. A photo can remain viewable after review closes.
 |---|---|
 | ![Requested doorway still with receipt time and refresh](mobile-design/hc16-snapshot.png) | ![Detection history and camera and status filters](mobile-design/hc16-timeline.png) |
 
-The final review repeats the event time, camera and saved photo beside
-the intended identity. An existing profile shows its access level and
-short ID. The warning explains how choosing a person can affect future
-recognition. A missing photo prevents both identification and dismissal.
+CAM-03d adds **Review face** after opening an event. Check the selected
+crop, camera, time and current name. A label changes the event without
+adding a reference. A correction warns when it will retract a reference.
+Choose **Add reference photo** separately in Activity. The phone shows
+the current profile and asks again before using the face for recognition.
+Undo shows the previous action, profile and status. It can remain
+available after the photo expires.
+
+The HC-16 review screenshot below shows the earlier confirmation.
+For the current sheets see the synthetic renders `confirm.png`,
+`correct.png`, `learn.png` and `undo.png` from the test below.
 
 | Directory | Identity review |
 |---|---|

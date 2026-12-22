@@ -53,7 +53,15 @@ class VisitorsTest {
     private val people = "$root/people"
     private val events = "$root/detections"
     private val snapshot = "$events/$event/snapshot"
-    private val review = "$events/$event/review"
+    private val review = "$events/$event/review/v2"
+    private val knownReview = "$events/$other/review/v2"
+    private val evidence = "ab".repeat(32)
+    private lateinit var crop: String
+    @Volatile private var contributed = false
+    @Volatile private var undoOnly = false
+    @Volatile private var loseReply = false
+    @Volatile private var badCrop = false
+    @Volatile private var stalePreview = false
     private val requests = ConcurrentLinkedQueue<RecordedRequest>()
     private val privateRequests get() = requests.filter { req ->
         listOf(cameras, events, people).any { req.path!!.startsWith(it) }
@@ -80,6 +88,7 @@ class VisitorsTest {
     @Volatile private var imageStatus = 0
     @Volatile private var outcome = 0
     @Volatile private var wrongId = false
+    @Volatile private var unexpectedReference = false
     @Volatile private var readOnly = false
     @Volatile private var reviewed = false
     @Volatile private var holdImage = false
@@ -96,16 +105,41 @@ class VisitorsTest {
             path == "$people/$id" -> profile
             path == "$people/$other" -> """{"id":"$other","name":"River","access_level":"guest",
                 "image_count":0,"created_at":"$now"}"""
-            path == review -> {
+            path == review || path == knownReview -> {
+                val named = path == knownReview
+                val row = if (named) other else event
+                val current = if (named) """"person_id":"$id","person_name":"Taylor","review_state":"confirmed""""
+                    else """"person_id":null,"person_name":null,"review_state":"auto""""
+                val actions = when {
+                    undoOnly -> """"undo""""
+                    contributed -> """"correct","dismiss""""
+                    named -> """"correct","dismiss","add_reference""""
+                    else -> """"label","dismiss""""
+                }
+                val imageFields = if (undoOnly) """"crop_jpeg":null,"evidence_id":null"""
+                    else """"crop_jpeg":"${if (badCrop) "/9j/2Q==" else crop}","evidence_id":"$evidence""""
+                val undo = if (undoOnly)
+                    """{"request_id":"$image","action":"dismiss","person_id":"$id","person_name":"Taylor","review_state":"auto"}"""
+                    else "null"
+                if (request.method == "GET") {
+                    val fields = if (undoOnly) current.replace("auto", "rejected") else current
+                    return """{"id":"${if (stalePreview) id else row}","revision":7,$fields,
+                        "embedding_contributed":$contributed,"actions":[$actions],$imageFields,"undo":$undo}"""
+                }
                 reviewed = true
                 val body = request.json()
-                if (body["action"]!!.jsonPrimitive.content == "reject") {
-                    """{"id":"$event","review_state":"rejected","embedding_contributed":false}"""
-                } else {
-                    val name = body["name"]?.jsonPrimitive?.content
-                    """{"id":"$event","person_id":"${if (wrongId) other else id}","person_name":"${name ?: "Taylor"}",
-                        "review_state":"confirmed","embedding_contributed":${name != null}}"""
+                val action = body.getValue("action").jsonPrimitive.content
+                val target = when (action) {
+                    "dismiss" -> """"person_id":null,"person_name":null,"review_state":"rejected""""
+                    "correct" -> """"person_id":"$other","person_name":"River","review_state":"confirmed""""
+                    "add_reference" -> current
+                    "undo" -> """"person_id":"$id","person_name":"Taylor","review_state":"auto""""
+                    else -> """"person_id":"${if (wrongId) other else id}","person_name":${body["name"] ?: JsonPrimitive("Taylor")},"review_state":"confirmed""""
                 }
+                val reference = action == "add_reference" || unexpectedReference
+                """{"id":"$row","request_id":${body["request_id"]},"action":"$action","revision":8,
+                    "embedding_contributed":$reference,"reference_id":${if (reference) JsonPrimitive(image) else JsonNull},
+                    "removed":${if (contributed) 1 else 0},"undo_request_id":${body["undo_request_id"]},$target}"""
             }
             path.startsWith("$events?") -> {
                 val rows = history ?: listOfNotNull(
@@ -120,6 +154,7 @@ class VisitorsTest {
 
     @Before fun setup() {
         val jpeg = syntheticDoorway()
+        crop = java.util.Base64.getEncoder().encodeToString(syntheticDoorway(faceOnly = true))
         val cert = HeldCertificate.Builder().addSubjectAlternativeName("localhost").build()
         val host = HandshakeCertificates.Builder().heldCertificate(cert).build()
         val trust = HandshakeCertificates.Builder().addTrustedCertificate(cert.certificate).build()
@@ -137,14 +172,17 @@ class VisitorsTest {
                 val failure = when {
                     status != 0 -> status
                     photo -> imageStatus
-                    path == review -> outcome
+                    path == review || path == knownReview -> outcome
                     else -> 0
                 }
                 if (failure != 0) return MockResponse().setResponseCode(failure).setBody("private error")
                     .addHeader("Retry-After", "0").addHeader("Location", "$url/leak")
                 if (photo) return MockResponse().setHeader("Content-Type", "image/jpeg")
                     .setBody(okio.Buffer().write(if (corrupt) byteArrayOf(0, 1) else jpeg))
-                return MockResponse().setBody(response(request))
+                val result = response(request)
+                if (loseReply && request.method == "POST") return MockResponse()
+                    .setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
+                return MockResponse().setBody(result)
             }
         }
         server.start()
@@ -167,6 +205,7 @@ class VisitorsTest {
             it.path == "/leak" || it.path!!.startsWith("/api/face") || it.path!!.startsWith("/api/cameras")
         })
         assertTrue(requests.none { !it.path!!.startsWith("$root/") && it.getHeader("Authorization") != null })
+        assertTrue(writes.all { it.path!!.endsWith("/review/v2") })
         assertTrue(privateRequests.all { it.getHeader("Cache-Control") == "no-store" })
     }
 
@@ -210,14 +249,26 @@ class VisitorsTest {
             scenario.block()
         }
     }
+    private fun preview() {
+        await("Review face")
+        tap("Review face")
+        ui.waitUntil(8000) {
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            Snapshot.sendApplyNotifications()
+            ui.onAllNodesWithContentDescription(app.getString(R.string.vis_crop)).fetchSemanticsNodes().isNotEmpty()
+        }
+        ui.onNodeWithContentDescription("Saved detection photo").assertDoesNotExist()
+    }
+
     private fun identify() {
         await("Unmatched face")
         tap("Unmatched face")
+        preview()
         await("Identify person")
         tap("Identify person")
         await("New profile")
         tap("Taylor")
-        await("Confirm identity")
+        await("Save label")
     }
 
     private fun activity(index: Int, fields: String, state: String = "auto") =
@@ -262,8 +313,9 @@ class VisitorsTest {
             ui.onNodeWithText("Taylor").assertDoesNotExist()
             assertTrue(privateRequests.any { it.path == "$events?limit=100&unknowns=true" })
             tap("Unmatched face")
+            preview()
             await("Identify person")
-            assertEquals(snapshot, privateRequests.last().path)
+            assertEquals(review, privateRequests.last().path)
         }
     }
 
@@ -316,6 +368,7 @@ class VisitorsTest {
             icon("Refresh")
             await("Faces shown · 1")
             tap("Unmatched face")
+            preview()
             await("Ignore event")
             assertTrue(writes.isEmpty())
         }
@@ -349,7 +402,7 @@ class VisitorsTest {
         await("Unmatched face")
         render("dark")
         identify()
-        sheet("confirm", "Confirm identity")
+        sheet("confirm", "Save label")
         tap("Cancel")
         assertTrue(writes.isEmpty())
         await("Identify person")
@@ -358,19 +411,158 @@ class VisitorsTest {
         await("Taylor")
         tap("Taylor")
         holdReview = true
-        tap("Confirm identity")
+        tap("Save label")
         await(app.getString(R.string.vis_saving))
         gate.countDown()
         await(app.getString(R.string.vis_labeled))
         await("No faces to review")
         val body = writes.single().json()
+        assertEquals("label", body["action"]!!.jsonPrimitive.content)
+        assertEquals(7, body["expected_revision"]!!.jsonPrimitive.int)
+        assertEquals(evidence, body["evidence_id"]!!.jsonPrimitive.content)
+        java.util.UUID.fromString(body.getValue("request_id").jsonPrimitive.content)
+        assertNull(body["undo_request_id"])
         assertEquals(id, body["person_id"]!!.jsonPrimitive.content)
         assertNull(body["name"])
+    }
+
+    @Test fun wrongMatchRetractsReferenceWithoutLearning() {
+        contributed = true
+        open("Camera activity") {
+            await("Taylor")
+            tap("Taylor")
+            preview()
+            await("Correct name")
+            ui.onNodeWithText("Add reference photo").assertDoesNotExist()
+            tap("Correct name")
+            await("River")
+            tap("River")
+            await("Label as River?")
+            sheet("correct", "Label as River?")
+            assertTrue(writes.isEmpty())
+            tap("Save label")
+            await(app.getString(R.string.vis_retracted))
+            assertEquals(knownReview, writes.single().path)
+            val body = writes.single().json()
+            assertEquals("correct", body.getValue("action").jsonPrimitive.content)
+            assertEquals(other, body.getValue("person_id").jsonPrimitive.content)
+            assertEquals(evidence, body.getValue("evidence_id").jsonPrimitive.content)
+        }
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w480dp-h900dp-mdpi")
+    fun learningIsSeparateAndUsesTheCurrentProfile() {
+        runBlocking { settings.setDynamicColor(true) }
+        open("Camera activity") {
+            await("Taylor")
+            tap("Taylor")
+            preview()
+            await("Add reference photo")
+            sheet("options", "Add reference photo")
+            tap("Add reference photo")
+            await("Add a reference for Taylor?")
+            assertTrue(writes.isEmpty())
+            sheet("learn", "Add a reference for Taylor?")
+            tap("Add reference photo")
+            await(app.getString(R.string.vis_enrolled))
+            val body = writes.single().json()
+            assertEquals("add_reference", body.getValue("action").jsonPrimitive.content)
+            assertEquals(id, body.getValue("person_id").jsonPrimitive.content)
+            assertNull(body["name"])
+        }
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w800dp-h1080dp-night-mdpi")
+    fun undoIgnoredMatchWithoutPhoto() {
+        undoOnly = true
+        history = listOf(unknown.replace("auto", "rejected").replace("true", "false"))
+        open("Camera activity") {
+            await("Unmatched face")
+            tap("Unmatched face")
+            await("Check for undo")
+            tap("Check for undo")
+            await("Undo last review")
+            noActions()
+            tap("Undo last review")
+            await("Confirm undo")
+            ui.onNodeWithText("Restore Taylor", substring = true).assertExists()
+            sheet("undo", "Confirm undo")
+            tap("Confirm undo")
+            await(app.getString(R.string.vis_undone))
+            val body = writes.single().json()
+            assertEquals("undo", body.getValue("action").jsonPrimitive.content)
+            assertEquals(image, body.getValue("undo_request_id").jsonPrimitive.content)
+            assertNull(body["person_id"])
+            assertNull(body["evidence_id"])
+        }
+    }
+
+    @Test fun invalidPreviewsNeverEnableLegacyConfirmation() = open("Needs review") {
+        for (case in listOf("old", "stale", "broken")) {
+            outcome = if (case == "old") 404 else 0
+            stalePreview = case == "stale"
+            badCrop = case == "broken"
+            await("Unmatched face")
+            tap("Unmatched face")
+            await("Review face")
+            tap("Review face")
+            await(app.getString(R.string.vis_preview_failed))
+            noActions()
+            tap("Retry")
+        }
+    }
+
+    @Test fun reviewGrantLostOnSubmitClearsCrop() = open("Needs review") {
+        identify()
+        outcome = 403
+        tap("Save label")
+        await(app.getString(R.string.vis_people_denied))
+        ui.onNodeWithContentDescription(app.getString(R.string.vis_crop)).assertDoesNotExist()
+        assertEquals(1, writes.size)
+    }
+
+    @Test fun lostReplyAfterCommitRefreshesWithoutPostingAgain() = open("Needs review") {
+        identify()
+        loseReply = true
+        tap("Save label")
+        await(app.getString(R.string.vis_uncertain))
+        tap("Refresh")
+        await("No faces to review")
+        assertEquals(1, writes.size)
+    }
+
+    @Test fun unexpectedLearningIsNotAValidLabelReceipt() = open("Needs review") {
+        identify()
+        unexpectedReference = true
+        tap("Save label")
+        await(app.getString(R.string.vis_uncertain))
+        ui.onNodeWithText(app.getString(R.string.vis_enrolled)).assertDoesNotExist()
+        assertEquals(1, writes.size)
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w320dp-h680dp-mdpi", fontScale = 1.3f)
+    fun longNewNameKeepsPreviewAndCancelReachable() = open("Needs review") {
+        await("Unmatched face")
+        tap("Unmatched face")
+        preview()
+        tap("Identify person")
+        await("New profile")
+        tap("New profile")
+        val name = "Morgan " + "Longname".repeat(5)
+        ui.onNode(hasSetTextAction()).performTextReplacement(name)
+        tap("Review identity")
+        await("Create a profile for $name?")
+        ui.onNodeWithContentDescription(app.getString(R.string.vis_crop)).performScrollTo().assertIsDisplayed()
+        sheet("long-name", "Save label")
+        ui.onNodeWithText("Cancel").performScrollTo().assertIsDisplayed().performClick()
+        await("Identify person")
+        assertTrue(writes.isEmpty())
     }
 
     @Test fun newIdentitySendsOnlyName() = open("Needs review") {
         await("Unmatched face")
         tap("Unmatched face")
+        preview()
         await("Identify person")
         tap("Identify person")
         await("New profile")
@@ -384,8 +576,8 @@ class VisitorsTest {
         tap("Review identity")
         await("Create a profile for Morgan?")
         assertTrue(writes.isEmpty())
-        tap("Confirm identity")
-        await(app.getString(R.string.vis_enrolled))
+        tap("Save label")
+        await(app.getString(R.string.vis_labeled))
         val body = writes.single().json()
         assertNull(body["person_id"])
         assertEquals("Morgan", body["name"]!!.jsonPrimitive.content)
@@ -394,7 +586,7 @@ class VisitorsTest {
     @Test fun noReplayAfterUncertainResult() = open("Needs review") {
         identify()
         outcome = 503
-        tap("Confirm identity")
+        tap("Save label")
         await(app.getString(R.string.vis_uncertain))
         tap("Refresh")
         await("Unmatched face")
@@ -405,7 +597,7 @@ class VisitorsTest {
     @Test fun mismatchedReceiptIsNotSuccess() = open("Needs review") {
         identify()
         wrongId = true
-        tap("Confirm identity")
+        tap("Save label")
         await(app.getString(R.string.vis_uncertain))
         ui.onNodeWithText(app.getString(R.string.vis_labeled)).assertDoesNotExist()
         assertEquals(1, writes.size)
@@ -460,6 +652,7 @@ class VisitorsTest {
         repeat(3) {
             imageStatus = 0
             tap("Unmatched face")
+            preview()
             await("Identify person")
             icon("Close")
             imageStatus = 410
@@ -513,7 +706,8 @@ class VisitorsTest {
         status = 403
         moveToState(Lifecycle.State.RESUMED)
         await(app.getString(R.string.vis_people_denied))
-        ui.onNodeWithText("Confirm identity").assertDoesNotExist()
+        ui.onNodeWithText("Save label").assertDoesNotExist()
+        ui.onNodeWithContentDescription(app.getString(R.string.vis_crop)).assertDoesNotExist()
         ui.onNodeWithContentDescription("Saved detection photo").assertDoesNotExist()
         assertTrue(writes.isEmpty())
     }
@@ -550,16 +744,16 @@ class VisitorsTest {
         tap("Review")
         identify()
         outcome = 409
-        tap("Confirm identity")
+        tap("Save label")
         await(app.getString(R.string.vis_changed))
         assertEquals(1, writes.size)
-        ui.onNodeWithText("Confirm identity").assertDoesNotExist()
+        ui.onNodeWithText("Save label").assertDoesNotExist()
     }
 
     @Test fun rotationDuringReviewNeverRestoresWrite() = open("Needs review") {
         identify()
         holdReview = true
-        tap("Confirm identity")
+        tap("Save label")
         await(app.getString(R.string.vis_saving))
         // Let the pairing check return to Main before waiting for the held POST.
         ui.waitUntil(5000) {
@@ -569,7 +763,7 @@ class VisitorsTest {
         recreate()
         gate.countDown()
         await("Unmatched faces")
-        ui.onNodeWithText("Confirm identity").assertDoesNotExist()
+        ui.onNodeWithText("Save label").assertDoesNotExist()
         assertEquals(1, writes.size)
     }
 
@@ -608,6 +802,7 @@ class VisitorsTest {
         await("Unmatched face")
         render("narrow")
         tap("Unmatched face")
+        preview()
         await("Ignore event")
         ui.onNodeWithText("Ignore event").performScrollTo().assertIsDisplayed()
         tap("Ignore event")
@@ -615,7 +810,7 @@ class VisitorsTest {
         sheet("ignore", "Ignore this event?")
         tap("Ignore event")
         await(app.getString(R.string.vis_ignored))
-        assertEquals("""{"action":"reject"}""", writes.single().json().toString())
+        assertEquals("dismiss", writes.single().json().getValue("action").jsonPrimitive.content)
     }
 
     @Test @Config(qualifiers = "en-rUS-w480dp-h900dp-mdpi")
@@ -643,7 +838,7 @@ class VisitorsTest {
 }
 
 // Small synthetic doorway and visitor. No camera, gallery or external data.
-internal fun syntheticDoorway(): ByteArray {
+internal fun syntheticDoorway(faceOnly: Boolean = false): ByteArray {
     val picture = Bitmap.createBitmap(720, 432, Bitmap.Config.ARGB_8888)
     val c = Canvas(picture)
     val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -665,5 +860,6 @@ internal fun syntheticDoorway(): ByteArray {
     c.drawRoundRect(242f, 237f, 478f, 510f, 94f, 94f, p)
     p.color = Color.parseColor("#3A4D63")
     c.drawCircle(360f, 154f, 87f, p)
-    return ByteArrayOutputStream().also { picture.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
+    val selected = if (faceOnly) Bitmap.createBitmap(picture, 264, 58, 192, 192) else picture
+    return ByteArrayOutputStream().also { selected.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
 }

@@ -5,7 +5,7 @@ the [HC-38 rollout](../../havencore/docs/havencore-project.md#deployment-and-har
 to the server, phone and tablet. The server includes the lights and fans
 fix and the Permissions page for managing paired devices and roles.
 The [current inventory](mobile-coverage.md) covers 19 dashboard pages.
-Of 107 phone action groups, 73 are native, 14 partial and 20 open. Six
+Of 110 phone action groups, 76 are native, 14 partial and 20 open. Six
 additional groups cover dashboard administration. Dated milestone
 counts below reflect the original audits. See [phone coverage](mobile-coverage.md),
 [room displays](kiosk-design.md) and the [device trial](kiosk-design.md#extended-device-trial)
@@ -25,6 +25,24 @@ video. Track native work below and keep the shared board as the only queue.
 The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
+
+- **CAM-03d, 2026-12-22 UTC.** [Review face](mobile-design.md#cameras-and-people)
+  shows the selected crop before a label, correction, dismissal or
+  separate reference addition. Activity can also undo the latest review
+  after photo expiry. Only a phone with review access uses the
+  [v2 route](wire-protocol.md#versioned-detection-review). Conflicts or
+  missing receipts require a fresh read. No legacy confirmation fallback.
+  - Debug build, lint (11 warnings, zero errors) and all 375 simulated
+    tests passed after an interrupted run. The 33 visitor tests include
+    a wrong name, unexpected learning, invalid crops, a stale revision,
+    a lost reply after a write, revocation and rotation. Coverage checked
+    135 method and path references. The three new native groups are
+    correction, reference addition and undo.
+  - Compared synthetic Android 35 Robolectric renders before and after.
+    Reviewed light and dark 390 dp phones, 320 dp at 130% text including
+    a long name, dynamic color at 480 dp and undo on an 800 dp personal
+    tablet. No install, live capture or notification. Hardware reach,
+    TalkBack, keyboard and system insets and motion remain unverified.
 
 - **CAM-01c, 2026-12-22 UTC.** [Camera activity and Needs review](mobile-design.md#cameras-and-people)
   show separate page counts. The [paired history](wire-protocol.md#paired-cameras-and-people)

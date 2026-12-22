@@ -1,8 +1,8 @@
 # Dashboard coverage on Android
 
-Updated 2026-12-22 for the CAM-03c review contract.
-The 19 dashboard pages cover 113 action groups. The phone comparison
-covers 107 groups with 73 native, 14 partial and 20 open. There are 6 dashboard-only groups.
+Updated 2026-12-22 for CAM-03d face review on both clients.
+The 19 dashboard pages cover 116 action groups. The phone comparison
+covers 110 groups with 76 native, 14 partial and 20 open. There are 6 dashboard-only groups.
 Count the 6 Android extras and 9 companion settings separately. Each row describes an action group, which
 can include several controls.
 
@@ -277,7 +277,7 @@ metadata and bytes. Use server IDs, never display names, for existing people.
 |---|---|---|---|---|
 | Yes | Switch profiles, events and review, inspect counts and access → directory | `GET /companion/pairing/people`, `GET /companion/pairing/people/{person_id}` | Read | Use IDs for selections. Missing photos leave profiles usable |
 | Part | Show primary thumbnail and last seen → directory row | `GET /companion/pairing/people` | Read | Directory uses initials with last detection. Load photos only on opening a profile |
-| Part | Enter name and create → new profile | `POST /companion/pairing/detections/{event}/review` | Change | Create during unknown review only. Standalone creation remains on the dashboard |
+| Part | Enter name and create → new profile | `POST /companion/pairing/detections/{event}/review/v2` | Change | Create while labeling or correcting an event. Standalone creation remains on the dashboard |
 
 ### `/people/[id]` · People → Profile · HC-16
 
@@ -290,28 +290,29 @@ metadata and bytes. Use server IDs, never display names, for existing people.
 | Open | Remove image → gallery | `DELETE /face/people/{person_id}/images/{face_image_id}` | Change | Confirm exact photo, reload when last image disappears |
 | Open | Delete person → profile settings | `DELETE /face/people/{person_id}` | Admin | Confirm identity, inspect cleanup counts, remove cached thumbnails and return to list |
 
-### `/people/detections` · People → Activity · HC-16 and CAM-01c
+### `/people/detections` · People → Activity · HC-16, CAM-01c and CAM-03d
 
 | Native | Web action → phone | Contract | Access | Acceptance check |
 |---|---|---|---|---|
 | Yes | Filter by camera, state and limit, refresh → timeline | `GET /companion/pairing/detections` with camera, state and limit | Read | Test auto, confirmed, rejected, pending and all, with 20/50/100/200 rows |
 | Yes | Inspect time, match, confidence, quality, estimates, snapshot and linked profile → event detail | `GET /companion/pairing/detections/{event}/snapshot`, `GET /companion/pairing/people/{person_id}` | Read | Count only eligible rows on this page. Preserve no-face, uncertain, ignored and confirmed history. Skip unavailable photos and restore filters |
+| Yes | Correct a wrong match or remove its name → review face | `GET /companion/pairing/detections/{event}/review/v2`, `POST /companion/pairing/detections/{event}/review/v2` | Change | Check the crop, previous name and target. Withdraw a linked reference without learning the replacement |
+| Yes | Add reference photo → separate confirmation | `POST /companion/pairing/detections/{event}/review/v2` with add_reference | Change | Require the offered action and current profile. Check the returned reference ID |
+| Yes | Undo last review → restore previous state | `POST /companion/pairing/detections/{event}/review/v2` with undo | Change | Inspect previous identity and state. Undo can remain available after expiry. Never retrain |
 
-### `/people/unknowns` · People → Needs review · HC-16, CAM-01c and CAM-03a
+### `/people/unknowns` · People → Needs review · HC-16, CAM-01c, CAM-03a and CAM-03d
 
-CAM-03c adds `GET /companion/pairing/detections/{event}/review/v2` and
-`POST /companion/pairing/detections/{event}/review/v2` for review phones.
-The separate dashboard uses `GET /face/detections/{id}/review/v2` and
-`POST /face/detections/{id}/review/v2`. Both clients still use the legacy
-actions below. Count new controls when CAM-03d ships. Check the
-[wire contract](wire-protocol.md#versioned-detection-review) for selected
-crops, correction, explicit learning, undo and receipt recovery.
+Both clients use [versioned review](wire-protocol.md#versioned-detection-review)
+for all changes. The phone needs `people_review`. The dashboard uses its
+separate trusted LAN routes. On a conflict or lost reply, close the form
+and refresh before choosing again. Legacy confirmation can train the
+gallery and is never a fallback.
 
 | Native | Web action → phone | Contract | Access | Acceptance check |
 |---|---|---|---|---|
-| Yes | Browse and refresh review queue, inspect metadata, enlarge and dismiss → snapshot | `GET /companion/pairing/detections?unknowns=true&limit=100`, `GET /companion/pairing/detections/{event}/snapshot` | Read | Require explicit eligibility and a current photo. Both actions require a loaded photo and review access. Older responses allow history only |
-| Yes | Select existing person or enter new name, confirm → identification | `GET /companion/pairing/people`, `POST /companion/pairing/detections/{event}/review` with confirm | Change | Submit one ID or name. Show confirmation without a reference photo when below the quality threshold |
-| Yes | Ignore → review row | `POST /companion/pairing/detections/{event}/review` with reject | Change | Confirm first, refresh queue, retain event in history |
+| Yes | Browse and refresh review queue, inspect metadata, enlarge and dismiss → snapshot | `GET /companion/pairing/detections?unknowns=true&limit=100`, `GET /companion/pairing/detections/{event}/snapshot` | Read | Require explicit eligibility and a current photo. Changing an open event requires the selected crop and review access. Older responses allow history only |
+| Yes | Select existing person or enter new name → save label | `GET /companion/pairing/people`, `POST /companion/pairing/detections/{event}/review/v2` with label | Change | Check the selected crop, submit one ID or name and verify no reference was added |
+| Yes | Ignore → review row | `POST /companion/pairing/detections/{event}/review/v2` with dismiss | Change | Check the selected crop and confirm first, refresh queue, retain event in history |
 | Open | Preview a rescan, follow progress, cancel, resume or apply matches → job detail | `POST /face/admin/rescan-unknowns/preview`, `GET /face/admin/rescan-unknowns`, `GET /face/admin/jobs/{job_id}`, `POST /face/admin/jobs/{job_id}/cancel`, `POST /face/admin/jobs/{job_id}/resume`, `POST /face/admin/jobs/{job_id}/apply` | Admin | No paired access. Preview leaves reviews and references unchanged. Check totals, stale reviews and recovery by reading job status. Stop polling on exit |
 | Open | Clear ignored → cleanup | `POST /face/detections/bulk-delete` scope rejected | Admin | Confirm scope, verify row/file totals, retain unreviewed events |
 | Open | Delete all unlinked activity → cleanup | `POST /face/detections/bulk-delete` scope all_unknowns | Admin | Include no-face and unreviewed activity across cameras, require typed DELETE and abort on mismatch |
@@ -421,7 +422,7 @@ The dashboard calls the following routes directly.
 |---|---|---|
 | Memory and phase | `GET /agent/phase`, `GET /memory/stats`, `GET /memory/l2`, `GET /memory/l3`, `GET /memory/l3/{id}/sources`, `GET /memory/l4`, `GET /memory/l4/proposals`, `GET /memory/runs`, `POST /memory/search` | `POST /agent/phase`, `DELETE /memory/l2/{id}`, `DELETE /memory/l3/{id}`, `POST /memory/l4`, `DELETE /memory/l4/{id}`, `POST /memory/l4/proposals/{id}/approve`, `POST /memory/l4/proposals/{id}/reject`, `POST /memory/runs/trigger` |
 | Routines and reminders | `GET /autonomy/status`, `GET /autonomy/items`, `GET /autonomy/events/summary`, `GET /autonomy/runs`, `GET /autonomy/runs/awaiting`, `WS /ws/autonomy/runs`, `GET /autonomy/reminders` | `POST /autonomy/pause`, `POST /autonomy/resume`, `POST /autonomy/items`, `PATCH /autonomy/items/{id}`, `DELETE /autonomy/items/{id}`, `POST /autonomy/trigger/{id}`, `POST /autonomy/runs/{id}/confirm`, `POST /autonomy/reminders/{task_id}` |
-| Cameras and people | `GET /cameras`, `GET /face/people`, `GET /face/people/{id}`, `GET /face/face_images/{id}/bytes`, `GET /face/detections`, `GET /face/detections/{id}/snapshot` | `POST /face/people`, `POST /face/detections/{id}/confirm`, `POST /face/detections/{id}/reject`. The remaining admin requests are in the open rows above. |
+| Cameras and people | `GET /cameras`, `GET /face/people`, `GET /face/people/{id}`, `GET /face/face_images/{id}/bytes`, `GET /face/detections`, `GET /face/detections/{id}/snapshot`, `GET /face/detections/{id}/review/v2` | `POST /face/people`, `POST /face/detections/{id}/review/v2`. The remaining admin requests are in the open rows above. |
 
 ## Repeat the audit
 

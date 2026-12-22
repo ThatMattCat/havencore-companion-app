@@ -11,7 +11,7 @@ import androidx.compose.runtime.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 
-internal enum class VisitorPanel { Snapshot, Event, Profile, Choose, Confirm, Filters }
+internal enum class VisitorPanel { Snapshot, Event, Profile, Review, Choose, Confirm, Filters }
 
 /** Owned by one resumed, unlocked composition. No profile, draft, photo or
  * pending review survives a pause in a ViewModel, saved state or disk cache. */
@@ -43,6 +43,8 @@ internal class VisitorSession(
         private set
     var fetched by mutableLongStateOf(0L)
         private set
+    var preview by mutableStateOf<ReviewPreview?>(null)
+        private set
     var choice by mutableStateOf<VisitorReview?>(null)
         private set
     var loading by mutableStateOf(false)
@@ -59,7 +61,10 @@ internal class VisitorSession(
     private var failedPhotos by mutableStateOf(emptySet<String>())
     fun photoUnavailable(row: Detection) = row.snapshot_available == false || row.id in failedPhotos
     fun needsReview(row: Detection) = row.reviewable && !photoUnavailable(row)
-    val canReview get() = timeline?.can_review == true && event?.let(::needsReview) == true && frame != null
+    val canReview get() = timeline?.can_review == true && event?.let { row ->
+        row.review_eligible != null && (row.namedMatch || row.review_state == "rejected" ||
+            (needsReview(row) && frame != null))
+    } == true
 
     private suspend fun api(): VisitorApi = withContext(Dispatchers.IO) {
         if (settings.wallDisplayEnabledFlow.first() || httpsOrigin(settings.configFlow.first().baseUrl) != origin ||
@@ -89,6 +94,7 @@ internal class VisitorSession(
         profile = null
         photo = null
         frame = null
+        preview = null
         choice = null
         if (page != Destination.People) people = emptyList()
     }
@@ -123,8 +129,9 @@ internal class VisitorSession(
                 failure = when {
                     status == 401 -> S.room_revoked
                     status == 403 -> if (page == Destination.Cameras) S.vis_camera_denied else S.vis_people_denied
-                    write && status == 409 -> S.vis_changed
+                    write && (status == 409 || status == 410) -> S.vis_changed
                     write -> S.vis_uncertain
+                    panel == VisitorPanel.Review -> S.vis_preview_failed
                     status == 404 || status == 410 -> S.vis_missing
                     status == 409 -> S.vis_unavailable
                     else -> S.vis_offline
@@ -209,14 +216,26 @@ internal class VisitorSession(
         run { frame = it.photo(person, row) }
     }
 
+    fun reviewFace() {
+        val page = timeline ?: return
+        val row = event ?: return
+        if (!canReview || loading || saving || panel != VisitorPanel.Event) return
+        panel = VisitorPanel.Review
+        frame = null
+        run { preview = it.preview(page, row) }
+    }
+
     fun identify() {
-        if (!canReview || loading) return
+        val actions = preview?.details?.actions ?: return
+        if (loading || saving || panel !in listOf(VisitorPanel.Review, VisitorPanel.Choose) ||
+            (ReviewAction.Label !in actions && ReviewAction.Correct !in actions)) return
         panel = VisitorPanel.Choose
         run { people = it.people() }
     }
 
     fun confirm(value: VisitorReview) {
-        if (!canReview || loading || saving) return
+        val review = preview ?: return
+        if (loading || saving || value.action !in review.details.actions) return
         choice = value
         panel = VisitorPanel.Confirm
     }
@@ -224,22 +243,25 @@ internal class VisitorSession(
     fun cancel() {
         if (saving) return
         choice = null
-        panel = VisitorPanel.Event
+        panel = VisitorPanel.Review
     }
 
     fun submit() {
         val page = timeline ?: return
         val row = event ?: return
         val target = choice ?: return
-        if (panel != VisitorPanel.Confirm || !canReview || saving || loading) return
+        val reviewed = preview ?: return
+        if (panel != VisitorPanel.Confirm || saving || loading) return
         choice = null
         run(write = true) {
-            val result = it.review(page, row, target)
+            val result = it.review(page, row, reviewed, target)
             saving = false
-            refresh(result = when {
-                result.review_state == "rejected" -> S.vis_ignored
-                result.embedding_contributed -> S.vis_enrolled
-                else -> S.vis_labeled
+            refresh(result = when (result.action) {
+                ReviewAction.Dismiss -> if (result.removed > 0) S.vis_removed else S.vis_ignored
+                ReviewAction.AddReference -> S.vis_enrolled
+                ReviewAction.Correct -> if (result.removed > 0) S.vis_retracted else S.vis_labeled
+                ReviewAction.Label -> S.vis_labeled
+                ReviewAction.Undo -> if (result.removed > 0) S.vis_unlearned else S.vis_undone
             })
         }
     }

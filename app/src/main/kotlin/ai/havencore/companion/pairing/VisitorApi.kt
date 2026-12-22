@@ -49,6 +49,9 @@ internal class Detection(
         outcome == "unknown" && person_id == null && person_name == null &&
         (review_state == "auto" || review_state == "pending")
 
+    val namedMatch get() = review_eligible == false && person_id != null && !person_name.isNullOrBlank() &&
+        review_state != "rejected" && (outcome == "identified" || outcome == "unknown" && review_state == "confirmed")
+
     val noFace get() = outcome == "no_face" || (outcome == null && person_id == null &&
         person_name == null && quality_score == 0f && confidence == null && review_state != "confirmed")
 }
@@ -58,20 +61,11 @@ internal class Timeline(val events: List<Detection>, val cameras: List<String>, 
 
 internal data class DetectionFilters(val camera: String? = null, val state: String? = null, val limit: Int = 50)
 
-@Serializable
-internal class VisitorReview(val action: String, val person_id: String? = null, val name: String? = null)
-
-@Serializable
-internal class ReviewReceipt(
-    val id: String, val review_state: String, val person_id: String? = null,
-    val person_name: String? = null, val embedding_contributed: Boolean,
-)
-
 @Serializable private class CameraList(val cameras: List<CameraView>)
 @Serializable private class Directory(val people: List<Person>)
 
 private val cameraEntity = Regex("camera\\.[a-z0-9_]+")
-private fun uuid(value: String) = value.also { require(UUID.fromString(it).toString() == it) }
+internal fun uuid(value: String) = value.also { require(UUID.fromString(it).toString() == it) }
 
 internal class VisitorApi(client: OkHttpClient, private val saved: Pairing) {
     private val http = client.newBuilder().cache(null).readTimeout(32, TimeUnit.SECONDS).build()
@@ -143,28 +137,28 @@ internal class VisitorApi(client: OkHttpClient, private val saved: Pairing) {
             decodeCameraJpeg(body)
         }
 
-    suspend fun review(page: Timeline, event: Detection, choice: VisitorReview): ReviewReceipt {
-        require(page.can_review && event.reviewable && event in page.events)
-        val reject = choice.action == "reject"
-        require(if (reject) choice.person_id == null && choice.name == null
-            else choice.action == "confirm" && (choice.person_id != null) != (choice.name != null))
-        choice.person_id?.let(::uuid)
-        choice.name?.let { require(it.isNotBlank() && it == it.trim() && it.length <= 200) }
-        val builder = request("detections/${uuid(event.id)}/review").post(object : RequestBody() {
+    private fun reviewRequest(page: Timeline, event: Detection): Request.Builder {
+        require(page.can_review && event in page.events && event.review_eligible != null)
+        require(event.reviewable || event.namedMatch || event.review_state == "rejected")
+        return request("detections/${uuid(event.id)}/review/v2")
+    }
+
+    suspend fun preview(page: Timeline, event: Detection): ReviewPreview =
+        http.studioRequest(reviewRequest(page, event).build(), 25) { body ->
+            // Base64 crop plus metadata can exceed the ordinary 1 MiB JSON bound.
+            require(!body.source().request(2L * 1024 * 1024))
+            json.decodeFromString<ReviewDetails>(body.string()).preview(event)
+        }
+
+    suspend fun review(page: Timeline, event: Detection, preview: ReviewPreview, choice: VisitorReview): ReviewReceipt {
+        require(preview.details.id == event.id)
+        val command = choice.command(preview)
+        val builder = reviewRequest(page, event).post(object : RequestBody() {
             override fun contentType() = "application/json".toMediaType()
             override fun isOneShot() = true
-            override fun writeTo(sink: BufferedSink) { sink.writeUtf8(json.encodeToString(choice)) }
+            override fun writeTo(sink: BufferedSink) { sink.writeUtf8(json.encodeToString(command)) }
         })
-        return read<ReviewReceipt>(builder).also {
-            check(it.id == event.id)
-            if (reject) check(it.review_state == "rejected" && it.person_id == null)
-            else {
-                check(it.review_state == "confirmed" && !it.person_name.isNullOrBlank())
-                uuid(requireNotNull(it.person_id))
-                check(choice.person_id == null || it.person_id == choice.person_id)
-                check(choice.name == null || it.person_name == choice.name)
-            }
-        }
+        return read<ReviewReceipt>(builder).also { it.verify(preview.details, choice, command) }
     }
 }
 

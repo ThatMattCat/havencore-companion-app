@@ -25,7 +25,7 @@ and [tablet setup](#shared-room-display) for the separate device steps.
 - **[Memory](#memory)** for searching layers, inspecting sources and
   reviewing changes on an authorized phone.
 - **[Cameras and people](#cameras-and-people)** for current snapshots,
-  detection history, profiles and review of unknown visitors.
+  detection history, profiles and face review.
 - **Devices** for rooms, favorites and owner-authorized light, fan and
   switch controls on a paired phone.
 - **Create** for transcription, speech and image generation, and
@@ -250,14 +250,20 @@ The phone camera permission and chat camera settings are separate.
 - Open **Devices → Cameras** or search **More** for **Cameras**. Tap a
   camera to request one still. The timer shows when it arrived. The
   camera may supply an older frame. Request a new snapshot to check again.
-- **Events** lists saved detections. Filter by camera, review status
+- **Activity** lists saved detections. Filter by camera, review status
   and count. Open the photo or follow a match to **Profiles**. The
   people grant includes history and photos from every household camera,
   even those outside the current snapshot list.
-- With review permission, open **Review** to identify an unknown person
-  or ignore the event. Check the photo and profile before confirming.
-  A usable face can influence future recognition. Leave an ambiguous
-  photo unassigned. Ignoring keeps the event in history.
+- With review permission, open **Review** for unmatched faces. Open an
+  event and tap **Review face**. Check the selected face before saving
+  a label. Leave an ambiguous face unassigned. Ignoring keeps the event
+  in Activity.
+- In **Activity**, open a named event to correct or remove a wrong name.
+  A correction can withdraw a reference and affect related matches.
+  Labels never add a reference. To use the face for future recognition,
+  review the current match and confirm **Add reference photo** separately
+  when available. **Undo last review** restores the previous label or
+  removes an added reference. It leaves created profiles in place.
 
 Leaving the app closes the photo and discards any pending selection.
 If a result is uncertain, refresh history before acting again. These

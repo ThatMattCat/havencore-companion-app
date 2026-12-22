@@ -213,16 +213,12 @@ upload paths have separate access rules. No LAN fallback or image URLs.
   events with both `review_eligible` and `snapshot_available` true. Activity
   counts this subset within its filtered page. Skip explicitly unavailable
   images. A failed photo load removes the event from the local review count
-  until retry or refresh. Both actions require a decoded photo.
-- `people_review` enables the page's `can_review` flag. A review also needs
-  an eligible event. A 409 can mean the evidence expired or changed.
-  A 503 means review availability could not be checked. Send one
-  `POST detections/{id}/review` after explicit confirmation. Use
-  `action=reject` alone, or `action=confirm` with exactly one existing
-  `person_id` or new `name`. Verify event, state and identity. A false
-  `embedding_contributed` can accompany a confirmed identity. Legacy
-  confirm may train immediately. Read
-  again after conflicts, lost responses and interrupted submissions.
+  until retry or refresh. A queue action also requires a decoded
+  subject crop from the versioned preview.
+- `people_review` enables the page's `can_review` flag. CAM-03d uses
+  [versioned review](#versioned-detection-review) for changes. The previous
+  `POST detections/{id}/review` route accepts reject or confirm. Legacy
+  confirm may train immediately and remains available for older clients.
 - CAM-03a rescan controls stay on the trusted dashboard. A rescan can
   confirm an open event while the phone is displaying it. Refresh after
   a 409. Neither people grant authorizes a maintenance job.
@@ -236,8 +232,8 @@ persistent cache, saved identity selection or automatic review retry.
 
 ### Versioned detection review
 
-CAM-03c adds the [server contract](../../havencore/docs/services/face-recognition/README.md#versioned-detection-review).
-Client changes are scheduled for CAM-03d. Both requests require the
+The phone follows the [server contract](../../havencore/docs/services/face-recognition/README.md#versioned-detection-review).
+Both requests require the
 existing `people_review` grant and the paired HTTPS client. Never send
 credentials to the dashboard or fall back from a label to legacy confirm.
 
@@ -260,6 +256,12 @@ credentials to the dashboard or fall back from a label to legacy confirm.
   409, 410 and uncertain results. Only the identical request from the
   same phone can recover a current receipt. Never automatically resubmit.
   Clear private state on grant loss, exit or interruption.
+
+The current app sends a one-shot POST on confirmation. An uncertain or
+stale result clears the form and requires a list refresh. The app keeps
+no request for replay. Reopen a named event in Activity to correct it or
+add a reference. Ignored events can check for undo. Read-only phones
+cannot request the crop. A missing v2 route leaves history readable.
 
 ## Paired routines
 
