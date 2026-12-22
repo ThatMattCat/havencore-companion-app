@@ -12,11 +12,11 @@ import ai.havencore.companion.wakeword.BatteryOptHelper
 import ai.havencore.companion.wakeword.MicrophoneForegroundService
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.unifiedpush.android.connector.UnifiedPush
 
 sealed interface PingState {
@@ -133,21 +134,25 @@ class SettingsViewModel(
 
     fun setWallDisplayEnabled(on: Boolean) {
         viewModelScope.launch {
-            repo.setWallDisplayEnabled(on)
-            val svc = Intent(appContext, MicrophoneForegroundService::class.java)
-            runCatching {
-                if (on) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        ContextCompat.startForegroundService(appContext, svc)
-                    } else {
-                        appContext.startService(svc)
-                    }
-                } else {
-                    svc.action = MicrophoneForegroundService.ACTION_STOP
-                    appContext.startService(svc)
-                }
-            }.onFailure { Log.w("SettingsVM", "wall-display service toggle failed", it) }
+            // Publishing the preference clears this role's ViewModelStore. Finish
+            // the matching service command even if navigation wins that race.
+            withContext(NonCancellable) {
+                repo.setWallDisplayEnabled(on)
+                updateWallListener(on)
+            }
         }
+    }
+
+    private fun updateWallListener(on: Boolean) {
+        val svc = Intent(appContext, MicrophoneForegroundService::class.java)
+        runCatching {
+            if (on) {
+                ContextCompat.startForegroundService(appContext, svc)
+            } else {
+                svc.action = MicrophoneForegroundService.ACTION_STOP
+                appContext.startService(svc)
+            }
+        }.onFailure { Log.w("SettingsVM", "wall-display service toggle failed", it) }
     }
 
     val wakeWordThreshold: StateFlow<Float> =

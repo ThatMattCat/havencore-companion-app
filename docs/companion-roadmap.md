@@ -27,6 +27,29 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **CAM-15a, 2026-12-22 UTC.** For the [pinned release rehearsal](../../havencore/docs/services/camera/verification.md#pinned-release-rehearsal),
+  built debug APKs offline from `fd2d338` and the revision here with
+  JDK 17, SDK 35 and the four local wake-word models. The revised APK
+  SHA-256 was `c8d7cd45b12f933da19fe19f66e19695e4c858875610f1fc1dafde7d40a7e421`.
+  - Two initial full runs each passed 477 of 479. Both timed out
+    waiting for the Den speaker. One also missed a room preview retry,
+    the other a wall listener stop. A focused run passed 100 of 102,
+    missing the stop and another speaker selection.
+  - Reproduced cancellation of the [wall listener](wake-word.md)
+    command by clearing the outgoing settings scope during the save.
+    The regression test failed before the fix. The preference write
+    and service command now finish together across a role change.
+    Speaker tests wait for the previous sheet to close before reopening
+    the picker. This does not explain every first-open timeout. The
+    room preview failure did not recur. No speaker behavior changed.
+  - All 103 focused tests passed on the revised build, including 15
+    speaker, 15 navigation, 18 room alert and 55 visit cases. Checked
+    older agent 404s, receipt recovery and access loss with a photo
+    visible or a clip playing. The full run then passed all 480 tests,
+    debug assembly and lint with 10 warnings. Mobile coverage checked
+    20 pages and 181 route references. Robolectric, MockWebServer and
+    offline client replay only. Service intents were observed in tests.
+    No installation, physical microphone, kiosk, playback or alert trial.
 - **CAM-14i2, 2026-12-22 UTC.** [Camera setup](mobile-design.md#camera-setup)
   supports Shift+Arrow for 0.001 steps. Arrow keys alone still move by
   0.01. The point list, field and preview agree on 0.21, 0.199.

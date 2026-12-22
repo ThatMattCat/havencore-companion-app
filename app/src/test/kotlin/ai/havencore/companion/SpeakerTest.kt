@@ -261,6 +261,10 @@ class SpeakerTest {
     }
 
     private fun openPicker() {
+        // The preview button is still in the tree while the previous sheet closes.
+        ui.waitUntil(10_000) {
+            ui.onAllNodesWithContentDescription("Close").fetchSemanticsNodes().isEmpty()
+        }
         ui.onNode(hasText("Choose a speaker") and hasClickAction()).performScrollTo()
             .assertIsDisplayed().assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
     }
@@ -427,7 +431,7 @@ class SpeakerTest {
         await(app.getString(R.string.speaker_changed))
         tap("Done")
         denied = true
-        tap("Choose a speaker")
+        openPicker()
         await(app.getString(R.string.speaker_denied))
         sheet("denied", "Retry")
         denied = false

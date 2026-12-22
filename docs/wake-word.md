@@ -111,14 +111,16 @@ mic — see the [audio-handoff gotcha](#galaxy-s24-silent-handoff) below.
   patches RIFF/data sizes on close (safe to interrupt mid-capture).
 - `wakeword/WakeWordChannel.kt` — registers the `havencore_wakeword`
   notification channel (`IMPORTANCE_LOW`, no sound or vibration).
-- `HavenCoreApp.maybeStartWakeWordService()` — autostart hook in
-  `Application.onCreate`; starts the service on cold boot if the
-  toggle was already on. The OS restarts our process across reboots,
-  so this is sufficient without a `BOOT_COMPLETED` receiver.
-- `ui/settings/SettingsViewModel.setWallDisplayEnabled` — toggle
-  handler. Writes the DataStore flag and calls
-  `ContextCompat.startForegroundService` (or `stopService` with
-  `ACTION_STOP`) so the change takes effect immediately.
+- `HavenCoreApp.onCreate` and `BootReceiver` call
+  `WakeWordAutostart.maybeStart`. Autostart requires wall mode to be
+  enabled, no pending wall review and no active shared display.
+- `ui/settings/SettingsViewModel.setWallDisplayEnabled` writes the
+  DataStore flag, then requests a start with
+  `ContextCompat.startForegroundService` or sends `ACTION_STOP` using
+  `startService`. Switching roles can clear the settings view model
+  during the save. Once started, the write and the matching service
+  request finish even if navigation clears that scope. Android can
+  still reject the request. Check the service notification on device.
 - `data/SettingsRepository` — keys `wall_display_enabled`,
   `wakeword_model_asset` (defaults to `wakeword/hey_selene.onnx`),
   `wakeword_threshold_milli` (defaults to `420` → 0.420f probability).

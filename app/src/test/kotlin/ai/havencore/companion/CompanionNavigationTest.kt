@@ -1,6 +1,7 @@
 package ai.havencore.companion
 
 import ai.havencore.companion.push.PushNotifier
+import ai.havencore.companion.ui.settings.SettingsViewModel
 import ai.havencore.companion.ui.share.ShareActivity
 import ai.havencore.companion.wakeword.MicrophoneForegroundService
 import android.content.Intent
@@ -18,8 +19,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider.getApplicationContext
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okhttp3.Response
@@ -173,6 +176,26 @@ class CompanionNavigationTest {
             assertTrue(paths.none { it.contains("pairing") })
             assertTrue(paths.all { it == "/api/conversations" })
         }
+    }
+
+    @Test
+    fun leavingWallSettingsDuringSaveStillStopsTheListener() {
+        val container = app.container
+        runBlocking { container.settings.setWallDisplayEnabled(true) }
+        val vm = SettingsViewModel(container.settings, container.api, container.pushManager, app)
+        ui.runOnIdle {
+            vm.setWallDisplayEnabled(false)
+            // Switching roles clears the outgoing navigation stack during the DataStore edit.
+            vm.viewModelScope.cancel()
+        }
+        ui.waitUntil(5_000) {
+            shadowOf(app.mainLooper).idle()
+            shadowOf(app).peekNextStartedService() != null
+        }
+        val stop = shadowOf(app).nextStartedService
+        assertEquals(MicrophoneForegroundService::class.java.name, stop.component?.className)
+        assertEquals(MicrophoneForegroundService.ACTION_STOP, stop.action)
+        runBlocking { assertTrue(!container.settings.wallDisplayEnabled()) }
     }
 
     @Test
