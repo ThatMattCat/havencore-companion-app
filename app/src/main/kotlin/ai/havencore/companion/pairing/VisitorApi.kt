@@ -41,8 +41,16 @@ internal class Detection(
     val id: String, val camera: String, val captured_at: String, val review_state: String,
     val person_id: String? = null, val person_name: String? = null, val confidence: Float? = null,
     val quality_score: Float? = null, val age: Int? = null, val sex: String? = null,
+    val outcome: String? = null, val quality_reason: String? = null,
+    val snapshot_available: Boolean? = null, val review_eligible: Boolean? = null,
 ) {
-    val unknown get() = person_id == null && person_name == null && review_state in listOf("auto", "pending")
+    // Older responses can describe activity, but cannot authorize a review.
+    val reviewable get() = review_eligible == true && snapshot_available == true &&
+        outcome == "unknown" && person_id == null && person_name == null &&
+        (review_state == "auto" || review_state == "pending")
+
+    val noFace get() = outcome == "no_face" || (outcome == null && person_id == null &&
+        person_name == null && quality_score == 0f && confidence == null && review_state != "confirmed")
 }
 
 @Serializable
@@ -110,7 +118,6 @@ internal class VisitorApi(client: OkHttpClient, private val saved: Pairing) {
                 uuid(it.id)
                 it.person_id?.let(::uuid)
                 Instant.parse(it.captured_at)
-                check(!unknowns || it.unknown)
                 check(filters.camera == null || filters.camera == it.camera)
                 check(filters.state == null || filters.state == it.review_state)
             }
@@ -121,7 +128,10 @@ internal class VisitorApi(client: OkHttpClient, private val saved: Pairing) {
         return jpeg("cameras/${camera.entity}/snapshot")
     }
 
-    suspend fun savedFrame(event: Detection) = jpeg("detections/${uuid(event.id)}/snapshot")
+    suspend fun savedFrame(event: Detection): Bitmap {
+        require(event.snapshot_available != false)
+        return jpeg("detections/${uuid(event.id)}/snapshot")
+    }
 
     suspend fun photo(person: Person, image: ReferencePhoto) =
         jpeg("people/${uuid(person.id)}/images/${uuid(image.id)}")
@@ -133,8 +143,8 @@ internal class VisitorApi(client: OkHttpClient, private val saved: Pairing) {
             decodeCameraJpeg(body)
         }
 
-    suspend fun review(event: Detection, choice: VisitorReview): ReviewReceipt {
-        require(event.unknown)
+    suspend fun review(page: Timeline, event: Detection, choice: VisitorReview): ReviewReceipt {
+        require(page.can_review && event.reviewable && event in page.events)
         val reject = choice.action == "reject"
         require(if (reject) choice.person_id == null && choice.name == null
             else choice.action == "confirm" && (choice.person_id != null) != (choice.name != null))

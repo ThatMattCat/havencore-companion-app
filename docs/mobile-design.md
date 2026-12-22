@@ -556,9 +556,16 @@ show time since receipt and a button to request another frame.
 |---|---|
 | ![Camera list with two available cameras and one unavailable](mobile-design/hc16-light.png) | ![Same cameras in the dark theme](mobile-design/hc16-night.png) |
 
-Use Events for history. Its filters preserve the selected camera,
-review status and limit while a saved photo or linked profile is open.
-The directory shows initials so a search does not fetch every photo.
+In CAM-01c, open **Camera activity** for history. The counts cover events
+shown and how many need review. Filters preserve camera, status and limit
+while a saved photo or linked profile is open. The directory uses initials
+so searching does not fetch every photo. The HC-16 screenshots below show
+the earlier labels.
+
+**Needs review** requests up to 100 eligible faces independently of the
+Activity filters. The Review tab opens that list. Activity retains no-face
+events and uncertain identities, including older responses without review
+flags. A photo can remain viewable after review closes.
 
 | Current snapshot | Saved events |
 |---|---|
@@ -567,7 +574,7 @@ The directory shows initials so a search does not fetch every photo.
 The final review repeats the event time, camera and saved photo beside
 the intended identity. An existing profile shows its access level and
 short ID. The warning explains how choosing a person can affect future
-recognition. A missing photo prevents identification.
+recognition. A missing photo prevents both identification and dismissal.
 
 | Directory | Identity review |
 |---|---|

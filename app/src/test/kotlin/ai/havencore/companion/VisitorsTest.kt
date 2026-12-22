@@ -64,9 +64,12 @@ class VisitorsTest {
     private val person = """{"id":"$id","name":"Taylor","access_level":"resident","image_count":1,
         "last_seen":"$now","created_at":"$now"}"""
     private val unknown = """{"id":"$event","camera":"camera.entry","review_state":"auto","captured_at":"$now",
-        "quality_score":0.84,"age":30}"""
-    private val known = """{"id":"$other","camera":"camera.hall","review_state":"confirmed","captured_at":"$now",
+        "quality_score":0.84,"age":30,"outcome":"unknown","quality_reason":"passed_quality_floor",
+        "snapshot_available":true,"review_eligible":true}"""
+    @Volatile private var history: List<String>? = null
+    private val legacyKnown = """{"id":"$other","camera":"camera.hall","review_state":"confirmed","captured_at":"$now",
         "person_id":"$id","person_name":"Taylor","confidence":0.94}"""
+    private val known = legacyKnown.dropLast(1) + ""","outcome":"unknown","review_eligible":false,"snapshot_available":true}"""
     private val profile = person.dropLast(1) + ""","notes":"Synthetic profile","images":[{"id":"$image",
         "is_primary":true,"source":"upload","quality_score":0.96,"created_at":"$now"}]}"""
     private val entry = "Front entry"
@@ -105,7 +108,7 @@ class VisitorsTest {
                 }
             }
             path.startsWith("$events?") -> {
-                val rows = listOfNotNull(
+                val rows = history ?: listOfNotNull(
                     unknown.takeUnless { reviewed || "state=" in path && "state=auto" !in path },
                     known.takeUnless { "unknowns=true" in path || "state=" in path && "state=confirmed" !in path },
                 )
@@ -208,13 +211,114 @@ class VisitorsTest {
         }
     }
     private fun identify() {
-        await("Unknown person")
-        tap("Unknown person")
+        await("Unmatched face")
+        tap("Unmatched face")
         await("Identify person")
         tap("Identify person")
         await("New profile")
         tap("Taylor")
         await("Confirm identity")
+    }
+
+    private fun activity(index: Int, fields: String, state: String = "auto") =
+        """{"id":"00000000-0000-0000-0000-${index.toString().padStart(12, '0')}","camera":"camera.entry",
+            "captured_at":"$now","review_state":"$state",$fields}"""
+
+    private fun noActions() {
+        ui.onNodeWithText("Identify person").assertDoesNotExist()
+        ui.onNodeWithText("Ignore event").assertDoesNotExist()
+        assertTrue(writes.isEmpty())
+    }
+
+    @Test fun mixedHistoryAndReview() {
+        history = listOf(
+            activity(1, """"outcome":"no_face","quality_reason":"not_detected","review_eligible":false,"snapshot_available":true"""),
+            unknown,
+            known,
+            activity(2, """"outcome":"no_face","quality_reason":"below_quality_floor","snapshot_available":false,"review_eligible":false"""),
+            activity(3, """"outcome":"identified","snapshot_available":false,"review_eligible":false"""),
+            activity(4, """"outcome":"uncertain","snapshot_available":true,"review_eligible":false"""),
+            activity(5, """"outcome":"unknown","snapshot_available":true,"review_eligible":false"""),
+            activity(6, """"outcome":"unknown","snapshot_available":false,"review_eligible":true"""),
+            activity(7, """"outcome":"unknown","snapshot_available":true,"review_eligible":true""", "rejected"),
+        )
+        open("Camera activity") {
+            await("Events shown · 9 | Needs review · 1")
+            render("mixed")
+            await("Taylor")
+            tap("Face quality too low")
+            await("Photo unavailable")
+            sheet("unavailable", "Photo unavailable")
+            assertTrue(privateRequests.none { it.path!!.endsWith("/snapshot") })
+            noActions()
+            icon("Close")
+            tap("No face detected")
+            photo()
+            noActions()
+            icon("Close")
+            tap("Review")
+            await("Faces shown · 1")
+            ui.onAllNodesWithText("Unmatched face").assertCountEquals(1)
+            ui.onNodeWithText("Taylor").assertDoesNotExist()
+            assertTrue(privateRequests.any { it.path == "$events?limit=100&unknowns=true" })
+            tap("Unmatched face")
+            await("Identify person")
+            assertEquals(snapshot, privateRequests.last().path)
+        }
+    }
+
+    @Test fun olderServerKeepsActivityWithoutAssumingReviewRights() {
+        history = listOf(
+            activity(1, """"quality_score":0,"confidence":null"""),
+            activity(2, """"quality_score":0.8,"confidence":null"""),
+            legacyKnown,
+        )
+        open("Camera activity") {
+            await("Events shown · 3 | Needs review · 0")
+            await("No usable face")
+            await("Taylor")
+            tap("Uncertain identity")
+            photo()
+            noActions()
+            icon("Close")
+            tap("Review")
+            await("Faces shown · 0")
+            await(app.getString(R.string.vis_legacy))
+            ui.onNodeWithText("Unmatched face").assertDoesNotExist()
+        }
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w480dp-h900dp-mdpi")
+    fun explicitIneligibilityStillAllowsInspection() {
+        runBlocking { settings.setDynamicColor(true) }
+        history = listOf(activity(1, """"outcome":"unknown","snapshot_available":true,"review_eligible":false"""))
+        open("Camera activity") {
+            await("Events shown · 1 | Needs review · 0")
+            render("ineligible")
+            tap("Unmatched face")
+            photo()
+            noActions()
+            sheet("inspected", "Activity only")
+        }
+    }
+
+    @Test fun failedPhotoBlocksBothActionsAndUpdatesCount() {
+        imageStatus = 410
+        open("Needs review") {
+            await("Faces shown · 1")
+            tap("Unmatched face")
+            await("Photo unavailable")
+            noActions()
+            icon("Close")
+            await("Faces shown · 0")
+            await(app.getString(R.string.vis_retry_photos))
+            imageStatus = 0
+            icon("Refresh")
+            await("Faces shown · 1")
+            tap("Unmatched face")
+            await("Ignore event")
+            assertTrue(writes.isEmpty())
+        }
     }
 
     @Test fun onDemandCurrentFrameAndNoFallback() = open("Cameras") {
@@ -241,8 +345,8 @@ class VisitorsTest {
     }
 
     @Test @Config(qualifiers = "+night")
-    fun unknownReviewRequiresExplicitConfirmation() = open("Unknown people") {
-        await("Unknown person")
+    fun unknownReviewRequiresExplicitConfirmation() = open("Needs review") {
+        await("Unmatched face")
         render("dark")
         identify()
         sheet("confirm", "Confirm identity")
@@ -258,15 +362,15 @@ class VisitorsTest {
         await(app.getString(R.string.vis_saving))
         gate.countDown()
         await(app.getString(R.string.vis_labeled))
-        await("No unknown people to review")
+        await("No faces to review")
         val body = writes.single().json()
         assertEquals(id, body["person_id"]!!.jsonPrimitive.content)
         assertNull(body["name"])
     }
 
-    @Test fun newIdentitySendsOnlyName() = open("Unknown people") {
-        await("Unknown person")
-        tap("Unknown person")
+    @Test fun newIdentitySendsOnlyName() = open("Needs review") {
+        await("Unmatched face")
+        tap("Unmatched face")
         await("Identify person")
         tap("Identify person")
         await("New profile")
@@ -287,18 +391,18 @@ class VisitorsTest {
         assertEquals("Morgan", body["name"]!!.jsonPrimitive.content)
     }
 
-    @Test fun noReplayAfterUncertainResult() = open("Unknown people") {
+    @Test fun noReplayAfterUncertainResult() = open("Needs review") {
         identify()
         outcome = 503
         tap("Confirm identity")
         await(app.getString(R.string.vis_uncertain))
         tap("Refresh")
-        await("Unknown person")
+        await("Unmatched face")
         assertEquals(1, writes.size)
     }
 
 
-    @Test fun mismatchedReceiptIsNotSuccess() = open("Unknown people") {
+    @Test fun mismatchedReceiptIsNotSuccess() = open("Needs review") {
         identify()
         wrongId = true
         tap("Confirm identity")
@@ -307,7 +411,7 @@ class VisitorsTest {
         assertEquals(1, writes.size)
     }
 
-    @Test fun filterAndOpenLinkedProfile() = open("Detections") {
+    @Test fun filterAndOpenLinkedProfile() = open("Camera activity") {
         await("Filter events")
         await("All cameras · Any status · Up to 50")
         render("timeline")
@@ -331,15 +435,15 @@ class VisitorsTest {
         render("people")
         onActivity { assertTrue(it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0) }
         tap("River")
-        await("No detection history")
+        await("No named sightings")
         ui.onNodeWithContentDescription("Reference photo").assertDoesNotExist()
     }
 
-    @Test fun filterAllStatesAndLimits() = open("Detections") {
+    @Test fun filterAllStatesAndLimits() = open("Camera activity") {
         await("Filter events")
         for ((choice, wire, limit) in listOf(
             Triple("Automatic", "auto", 100), Triple("Ignored", "rejected", 200),
-            Triple("Awaiting review", "pending", 50), Triple("Confirmed", "confirmed", 20),
+            Triple("Pending", "pending", 50), Triple("Confirmed", "confirmed", 20),
         )) {
             tap("Filter events")
             tap(choice)
@@ -347,15 +451,15 @@ class VisitorsTest {
             tap("Apply filters")
             await("All cameras · $choice · Up to $limit")
             assertEquals("$events?state=$wire&limit=$limit", privateRequests.last().path)
-            if (wire in listOf("rejected", "pending")) await("No detections in this view")
+            if (wire in listOf("rejected", "pending")) await("No activity in this view")
         }
     }
 
-    @Test fun separateSnapshotsNeverReuseTheLastFrame() = open("Detections") {
-        await("Unknown person")
+    @Test fun separateSnapshotsNeverReuseTheLastFrame() = open("Camera activity") {
+        await("Unmatched face")
         repeat(3) {
             imageStatus = 0
-            tap("Unknown person")
+            tap("Unmatched face")
             await("Identify person")
             icon("Close")
             imageStatus = 410
@@ -371,9 +475,9 @@ class VisitorsTest {
     @Test fun readOnlyAndMissingPhoto() {
         readOnly = true
         imageStatus = 410
-        open("Unknown people") {
+        open("Needs review") {
             await("View only")
-            tap("Unknown person")
+            tap("Unmatched face")
             await(app.getString(R.string.vis_missing))
             ui.onNodeWithText("Identify person").assertDoesNotExist()
             ui.onNodeWithText("Ignore event").assertDoesNotExist()
@@ -403,7 +507,7 @@ class VisitorsTest {
         photo()
     }
 
-    @Test fun backgroundClearsReviewBeforeRecheckingAccess() = open("Unknown people") {
+    @Test fun backgroundClearsReviewBeforeRecheckingAccess() = open("Needs review") {
         identify()
         moveToState(Lifecycle.State.CREATED)
         status = 403
@@ -452,14 +556,19 @@ class VisitorsTest {
         ui.onNodeWithText("Confirm identity").assertDoesNotExist()
     }
 
-    @Test fun rotationDuringReviewNeverRestoresWrite() = open("Unknown people") {
+    @Test fun rotationDuringReviewNeverRestoresWrite() = open("Needs review") {
         identify()
         holdReview = true
         tap("Confirm identity")
-        ui.waitUntil(5000) { writes.size == 1 }
+        await(app.getString(R.string.vis_saving))
+        // Let the pairing check return to Main before waiting for the held POST.
+        ui.waitUntil(5000) {
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            writes.size == 1
+        }
         recreate()
         gate.countDown()
-        await("Awaiting review")
+        await("Unmatched faces")
         ui.onNodeWithText("Confirm identity").assertDoesNotExist()
         assertEquals(1, writes.size)
     }
@@ -477,7 +586,7 @@ class VisitorsTest {
         val lock = shadowOf(app.getSystemService(KeyguardManager::class.java))
         lock.setIsDeviceLocked(true)
         try {
-            open("Detections") {
+            open("Camera activity") {
                 ui.waitForIdle()
                 assertTrue(privateRequests.isEmpty())
             }
@@ -495,10 +604,10 @@ class VisitorsTest {
     }
 
     @Test @Config(qualifiers = "en-rUS-w320dp-h680dp-night-mdpi", fontScale = 1.3f)
-    fun largeTextIgnoreWithReview() = open("Unknown people") {
-        await("Unknown person")
+    fun largeTextIgnoreWithReview() = open("Needs review") {
+        await("Unmatched face")
         render("narrow")
-        tap("Unknown person")
+        tap("Unmatched face")
         await("Ignore event")
         ui.onNodeWithText("Ignore event").performScrollTo().assertIsDisplayed()
         tap("Ignore event")
@@ -525,7 +634,7 @@ class VisitorsTest {
     }
 
     @Test @Config(qualifiers = "en-rUS-w800dp-h1024dp-mdpi")
-    fun personalTabletFilters() = open("Detections") {
+    fun personalTabletFilters() = open("Camera activity") {
         await("Filter events")
         render("tablet")
         tap("Filter events")

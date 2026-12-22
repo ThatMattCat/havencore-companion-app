@@ -37,7 +37,7 @@ internal fun VisitorDetail(session: VisitorSession, panel: VisitorPanel) {
             val title = when (panel) {
                 VisitorPanel.Snapshot -> camera?.name.orEmpty()
                 VisitorPanel.Profile -> person?.name ?: label(S.vis_people)
-                VisitorPanel.Event -> event?.person_name ?: label(S.vis_unknown)
+                VisitorPanel.Event -> event?.activityTitle() ?: label(S.vis_events)
                 VisitorPanel.Filters -> label(S.vis_filters)
                 VisitorPanel.Choose -> label(S.vis_identify)
                 VisitorPanel.Confirm -> when {
@@ -128,17 +128,20 @@ private fun PrivateImage(session: VisitorSession) {
 @Composable
 private fun DetectionInfo(session: VisitorSession, event: Detection) {
     val colors = MaterialTheme.colorScheme
-    StatusPill(label(reviewTitle(event.review_state)), colors.secondaryContainer, colors.onSecondaryContainer)
-    event.confidence?.let { Caption(label(S.vis_confidence, it)) }
-    event.quality_score?.let { Caption(label(S.vis_quality, it)) }
-    event.age?.let { Caption(label(S.vis_age, it)) }
-    event.sex?.let { Caption(label(S.vis_sex, it)) }
+    StatusPill(label(event.statusTitle(session)), colors.secondaryContainer, colors.onSecondaryContainer)
+    if (session.photoUnavailable(event)) Caption(label(S.vis_photo_missing))
+    if (!event.noFace) {
+        event.confidence?.let { Caption(label(S.vis_confidence, it)) }
+        event.quality_score?.let { Caption(label(S.vis_quality, it)) }
+        event.age?.let { Caption(label(S.vis_age, it)) }
+        event.sex?.let { Caption(label(S.vis_sex, it)) }
+    }
     if (event.person_id != null) {
         Link(event.person_name ?: label(S.vis_people), Icons.Rounded.AccountCircle, label(S.home_people)) {
             session.show(event.person_id)
         }
     } else if (session.canReview && !session.loading) {
-        if (session.frame != null) Button(session::identify, actionWidth) { Text(label(S.vis_identify)) }
+        Button(session::identify, actionWidth) { Text(label(S.vis_identify)) }
         OutlinedButton({ session.confirm(VisitorReview("reject")) }, actionWidth) { Text(label(S.vis_reject)) }
     }
 }

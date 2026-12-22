@@ -26,6 +26,22 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **CAM-01c, 2026-12-22 UTC.** [Camera activity and Needs review](mobile-design.md#cameras-and-people)
+  show separate page counts. The [paired history](wire-protocol.md#paired-cameras-and-people)
+  stays readable with older agents. Identify and Ignore require explicit
+  eligibility, review access and a photo that loads. Refresh rechecks
+  missing photos and stale reviews.
+  - Debug build, offline lint (13 warnings, no errors) and mobile coverage
+    passed. All 367 tests passed on rerun after speaker and review rotation
+    timeouts. The 25 visitor tests include a nine-event timeline with one
+    review, older responses, failed photo loads, grant denial and recovery.
+  - Compared Android 35 Robolectric renders with synthetic data for light
+    and dark 390 dp phones, 320 dp at 130% text, 480 dp with dynamic color
+    and an 800 dp personal tablet. Checked mixed outcomes, missing images,
+    read-only detail, filters and confirmation. TalkBack, keyboard and
+    system insets, reach and motion on devices remain unverified.
+    No installation, live camera or real notifications.
+
 - **Image ratios and Enhance, 2026-12-21 UTC.** [Create](mobile-design.md#image-generation-and-vision)
   discovers seven sizes and optional prompt rewriting over [HTTPS](wire-protocol.md#image-jobs).
   The server keeps square as the default. Editors support review, retry,

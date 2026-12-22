@@ -206,8 +206,14 @@ upload paths have separate access rules. No LAN fallback or image URLs.
   `quality_reason`, `snapshot_available` and `review_eligible` to each event.
   The outcome describes capture. Use the current person and review state
   for later confirmations. A missing label alone cannot establish a new
-  visitor. Older servers omit these fields. The current client ignores
-  added keys. CAM-01c will use them for labels and actions.
+  visitor. CAM-01c keeps older responses readable in Activity. The legacy
+  zero-quality, null-confidence signature with no person can indicate
+  no usable face. Missing eligibility never enables Identify or Ignore.
+- Needs review counts only open (`auto` or `pending`), unlinked `unknown`
+  events with both `review_eligible` and `snapshot_available` true. Activity
+  counts this subset within its filtered page. Skip explicitly unavailable
+  images. A failed photo load removes the event from the local review count
+  until retry or refresh. Both actions require a decoded photo.
 - `people_review` enables the page's `can_review` flag. A review also needs
   an eligible event. A 409 can mean the evidence expired or changed.
   A 503 means review availability could not be checked. Send one

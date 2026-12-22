@@ -1,6 +1,6 @@
 <resources>
     <string name="vis_cameras">Cameras</string>
-    <string name="vis_events">Events</string>
+    <string name="vis_events">Activity</string>
     <string name="vis_people">Profiles</string>
     <string name="vis_queue">Review</string>
     <string name="vis_pair">Pair this phone with the selected HTTPS server to open private views.</string>
@@ -20,10 +20,10 @@
     <string name="vis_no_zone">No zone assigned</string>
     <string name="vis_empty_cameras">No cameras available</string>
     <string name="vis_empty_people">No profiles yet</string>
-    <string name="vis_empty_events">No detections in this view</string>
-    <string name="vis_empty_unknowns">No unknown people to review</string>
-    <string name="vis_history">Recent detections</string>
-    <string name="vis_pending">Awaiting review</string>
+    <string name="vis_empty_events">No activity in this view</string>
+    <string name="vis_empty_unknowns">No faces to review</string>
+    <string name="vis_history">Recent activity</string>
+    <string name="vis_pending">Pending</string>
     <string name="vis_read_only">View only</string>
     <string name="vis_directory">Known people</string>
     <string name="vis_all_cameras">All cameras</string>
@@ -33,7 +33,19 @@
     <string name="vis_auto">Automatic</string>
     <string name="vis_confirmed">Confirmed</string>
     <string name="vis_rejected">Ignored</string>
-    <string name="vis_unknown">Unknown person</string>
+    <string name="vis_unknown">Unmatched face</string>
+    <string name="vis_unclear">Uncertain identity</string>
+    <string name="vis_profile_missing">Profile unavailable</string>
+    <string name="vis_no_face">No face detected</string>
+    <string name="vis_low_quality">Face quality too low</string>
+    <string name="vis_no_usable_face">No usable face</string>
+    <string name="vis_photo_missing">Photo unavailable</string>
+    <string name="vis_activity_only">Activity only</string>
+    <string name="vis_count">Events shown · %1$d | Needs review · %2$d</string>
+    <string name="vis_queue_heading">Unmatched faces</string>
+    <string name="vis_queue_count">Faces shown · %1$d</string>
+    <string name="vis_retry_photos">Photo unavailable. Refresh to check again.</string>
+    <string name="vis_legacy">Some events lack review information. You can still view them in Activity.</string>
     <string name="vis_access_unknown">Unassigned</string>
     <string name="vis_resident">Resident</string>
     <string name="vis_guest">Guest</string>
@@ -45,8 +57,8 @@
     <string name="vis_limit">Maximum events</string>
     <string name="vis_apply">Apply filters</string>
     <string name="vis_filter_summary">%1$s · %2$s · Up to %3$d</string>
-    <string name="vis_last_seen">Last detection · %1$s</string>
-    <string name="vis_no_history">No detection history</string>
+    <string name="vis_last_seen">Last seen · %1$s</string>
+    <string name="vis_no_history">No named sightings</string>
     <string name="vis_reference_count">Reference photos · %1$d</string>
     <string name="vis_profile_since">Profile created %1$s</string>
     <string name="vis_gallery">Reference photos</string>
@@ -78,7 +90,7 @@
     <string name="vis_create">Create a profile for %1$s?</string>
     <string name="vis_confirm">Confirm identity</string>
     <string name="vis_ignore_title">Ignore this event?</string>
-    <string name="vis_ignore_detail">Remove this event from the queue. The photo will remain in history.</string>
+    <string name="vis_ignore_detail">Remove this event from the queue. The event stays in Activity.</string>
     <string name="vis_warning">HavenCore may use the clearest face in this photo for future recognition. Confirm only if you are sure which person it shows.</string>
     <string name="vis_identity">%1$s · ID %2$s</string>
     <string name="vis_cancel">Cancel</string>

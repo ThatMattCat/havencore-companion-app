@@ -57,8 +57,8 @@ internal enum class Destination(
     DeviceDashboard(S.home_browser_devices, Icons.Rounded.Devices, "devices"),
     Cameras(S.home_cameras, Icons.Rounded.Videocam),
     People(S.home_people, Icons.Rounded.People),
-    Detections(S.home_detections, Icons.Rounded.Face),
-    Unknowns(S.home_unknowns, Icons.Rounded.PersonSearch),
+    Detections(S.home_detections, Icons.Rounded.History, keywords = S.home_detections_search),
+    Unknowns(S.home_unknowns, Icons.Rounded.PersonSearch, keywords = S.home_unknowns_search),
     Metrics(S.home_metrics, Icons.Rounded.Insights, keywords = S.ops_keywords),
 }
 

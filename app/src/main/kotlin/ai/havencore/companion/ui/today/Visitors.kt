@@ -108,6 +108,12 @@ private fun VisitorList(session: VisitorSession) {
     val page = session.page
     val timeline = session.timeline
     val filters = session.filters
+    val queue = page == Destination.Unknowns
+    val events = timeline?.events.orEmpty()
+    val reviews = events.filter(session::needsReview)
+    val rows = if (queue) reviews else events
+    val legacy = events.any { it.review_eligible == null }
+    val missingReview = queue && events.any { it.reviewable && session.photoUnavailable(it) }
     var query by remember { mutableStateOf("") }
     val matches = session.people.filter { it.name.contains(query.trim(), ignoreCase = true) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Space.lg)) {
@@ -120,7 +126,7 @@ private fun VisitorList(session: VisitorSession) {
                 SectionTitle(when (page) {
                     Destination.Cameras -> S.vis_snapshot
                     Destination.People -> S.vis_directory
-                    Destination.Unknowns -> S.vis_pending
+                    Destination.Unknowns -> S.vis_queue_heading
                     else -> S.vis_history
                 }, Modifier.weight(1f))
                 RefreshButton(session.loading) { session.refresh() }
@@ -143,7 +149,11 @@ private fun VisitorList(session: VisitorSession) {
             }
             else -> if (timeline != null) {
                 item {
+                    Caption(if (queue) label(S.vis_queue_count, reviews.size)
+                        else label(S.vis_count, events.size, reviews.size))
                     if (!timeline.can_review) Caption(label(S.vis_read_only))
+                    if (legacy) Caption(label(S.vis_legacy))
+                    if (missingReview) Caption(label(S.vis_retry_photos))
                     if (page == Destination.Detections) {
                         Link(label(S.vis_filters), Icons.Rounded.Tune,
                             label(S.vis_filter_summary, filters.camera ?: label(S.vis_all_cameras),
@@ -151,13 +161,20 @@ private fun VisitorList(session: VisitorSession) {
                         HorizontalDivider()
                     }
                 }
-                if (timeline.events.isEmpty()) item {
-                    EmptyState(page.icon, label(if (page == Destination.Unknowns) S.vis_empty_unknowns else S.vis_empty_events))
+                if (rows.isEmpty() && !legacy && !missingReview) item {
+                    EmptyState(page.icon, label(if (queue) S.vis_empty_unknowns else S.vis_empty_events))
                 }
-                items(timeline.events, key = { it.id }) { row ->
-                    Link(row.person_name ?: label(S.vis_unknown),
-                        if (row.unknown) Icons.Rounded.PersonSearch else Icons.Rounded.History,
-                        row.camera + "\n" + localTime(row.captured_at.asInstant()) + " · " + label(reviewTitle(row.review_state))) {
+                items(rows, key = { it.id }) { row ->
+                    val status = row.statusTitle(session)
+                    val missing = session.photoUnavailable(row)
+                    val details = listOfNotNull(
+                        localTime(row.captured_at.asInstant()),
+                        if (queue || (missing && status == S.vis_activity_only)) null else label(status),
+                        if (missing) label(S.vis_photo_missing) else null,
+                    )
+                    Link(row.activityTitle(),
+                        if (session.needsReview(row)) Icons.Rounded.PersonSearch else Icons.Rounded.History,
+                        row.camera + "\n" + details.joinToString(" · ")) {
                         session.inspect(row)
                     }
                 }
@@ -216,6 +233,25 @@ internal fun Person.accessText() = label(when (access_level) {
 @Composable
 internal fun Person.lastSeen() = if (last_seen == null) label(S.vis_no_history)
     else label(S.vis_last_seen, localTime(last_seen.asInstant()))
+
+@Composable
+internal fun Detection.activityTitle() = person_name?.takeIf { it.isNotBlank() } ?: label(when {
+    person_id != null || review_state == "confirmed" || outcome == "identified" -> S.vis_profile_missing
+    noFace -> when (quality_reason) {
+        "not_detected" -> S.vis_no_face
+        "below_quality_floor" -> S.vis_low_quality
+        else -> S.vis_no_usable_face
+    }
+    outcome == "unknown" -> S.vis_unknown
+    else -> S.vis_unclear
+})
+
+internal fun Detection.statusTitle(session: VisitorSession) = when {
+    review_state == "confirmed" || review_state == "rejected" -> reviewTitle(review_state)
+    session.needsReview(this) -> S.home_unknowns
+    person_id != null -> reviewTitle(review_state)
+    else -> S.vis_activity_only
+}
 
 internal fun reviewTitle(value: String?) = when (value) {
     "auto" -> S.vis_auto

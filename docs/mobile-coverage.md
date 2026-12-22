@@ -1,6 +1,6 @@
 # Dashboard coverage on Android
 
-Updated 2026-12-21 after HC-38, Permissions and image prompt enhancement.
+Updated 2026-12-22 for CAM-01c camera activity and review.
 The 19 dashboard pages cover 113 action groups. The phone comparison
 covers 107 groups with 73 native, 14 partial and 20 open. There are 6 dashboard-only groups.
 Count the 6 Android extras and 9 companion settings separately. Each row describes an action group, which
@@ -290,23 +290,23 @@ metadata and bytes. Use server IDs, never display names, for existing people.
 | Open | Remove image → gallery | `DELETE /face/people/{person_id}/images/{face_image_id}` | Change | Confirm exact photo, reload when last image disappears |
 | Open | Delete person → profile settings | `DELETE /face/people/{person_id}` | Admin | Confirm identity, inspect cleanup counts, remove cached thumbnails and return to list |
 
-### `/people/detections` · People → Detections · HC-16
+### `/people/detections` · People → Activity · HC-16 and CAM-01c
 
 | Native | Web action → phone | Contract | Access | Acceptance check |
 |---|---|---|---|---|
 | Yes | Filter by camera, state and limit, refresh → timeline | `GET /companion/pairing/detections` with camera, state and limit | Read | Test auto, confirmed, rejected, pending and all, with 20/50/100/200 rows |
-| Yes | Inspect time, match, confidence, quality, estimates, snapshot and linked profile → event detail | `GET /companion/pairing/detections/{event}/snapshot`, `GET /companion/pairing/people/{person_id}` | Read | Distinguish estimates from identity. Tolerate no match. Close and restore filters |
+| Yes | Inspect time, match, confidence, quality, estimates, snapshot and linked profile → event detail | `GET /companion/pairing/detections/{event}/snapshot`, `GET /companion/pairing/people/{person_id}` | Read | Count only eligible rows on this page. Preserve no-face, uncertain, ignored and confirmed history. Skip unavailable photos and restore filters |
 
-### `/people/unknowns` · People → Unknowns · HC-16
+### `/people/unknowns` · People → Needs review · HC-16 and CAM-01c
 
 | Native | Web action → phone | Contract | Access | Acceptance check |
 |---|---|---|---|---|
-| Yes | Browse review queue, inspect metadata, enlarge and dismiss → snapshot | `GET /companion/pairing/detections?unknowns=true&limit=100`, `GET /companion/pairing/detections/{event}/snapshot` | Read | Preserve exact ID. Never identify without a photo |
+| Yes | Browse and refresh review queue, inspect metadata, enlarge and dismiss → snapshot | `GET /companion/pairing/detections?unknowns=true&limit=100`, `GET /companion/pairing/detections/{event}/snapshot` | Read | Require explicit eligibility and a current photo. Both actions require a loaded photo and review access. Older responses allow history only |
 | Yes | Select existing person or enter new name, confirm → identification | `GET /companion/pairing/people`, `POST /companion/pairing/detections/{event}/review` with confirm | Change | Submit one ID or name. Show confirmation without a reference photo when below the quality threshold |
 | Yes | Ignore → review row | `POST /companion/pairing/detections/{event}/review` with reject | Change | Confirm first, refresh queue, retain event in history |
-| Open | Rescan, follow progress and inspect results → job detail | `POST /face/admin/rescan-unknowns`, `GET /face/admin/jobs/{job_id}` | Admin | Avoid duplicate jobs, stop polling on exit, separate matches, missing files and errors |
-| Open | Clear rejected → cleanup | `POST /face/detections/bulk-delete` scope rejected | Admin | Confirm scope, verify row/file totals, retain unreviewed events |
-| Open | Delete all unknowns → cleanup | `POST /face/detections/bulk-delete` scope all_unknowns | Admin | Warn about unreviewed events, require typed DELETE and abort on mismatch |
+| Open | Rescan faces, follow progress and inspect results → job detail | `POST /face/admin/rescan-unknowns`, `GET /face/admin/jobs/{job_id}` | Admin | Avoid duplicate jobs, stop polling on exit, separate matches, missing files and errors |
+| Open | Clear ignored → cleanup | `POST /face/detections/bulk-delete` scope rejected | Admin | Confirm scope, verify row/file totals, retain unreviewed events |
+| Open | Delete all unlinked activity → cleanup | `POST /face/detections/bulk-delete` scope all_unknowns | Admin | Include no-face and unreviewed activity across cameras, require typed DELETE and abort on mismatch |
 
 ## Operations
 
