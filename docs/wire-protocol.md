@@ -474,7 +474,7 @@ change and denial. Handle 401 as invalid credentials, 403 as denied access,
 grant change or invalid cursor (400).
 
 [VisitApi](../app/src/main/kotlin/ai/havencore/companion/pairing/VisitApi.kt)
-uses full GETs only. Reject partial replies, redirects, unexpected MIME
+uses full GETs for media. Reject partial replies, redirects, unexpected MIME
 types and media outside the agent limit of 64 MiB. Decode bounded PNG
 previews off the UI thread. Media3 receives an in-memory MP4 source with
 audio and text tracks disabled, no server URL and no platform diagnostics.
@@ -493,6 +493,31 @@ and expiry. If the entry disappeared or changed, discard the media and
 show the refreshed sequence. A changed grant drops the whole view.
 Each page closes after two minutes. A selected file can expire earlier.
 Resume fetches the first page again without restoring the selected file.
+
+### Visit face review
+
+CAM-14e2 adds an optional [review action](../../havencore/docs/api-reference.md#visit-face-review)
+under the same paired visit prefix. Require history for the exact camera
+and household people review. A display cannot act. On `GET /access`,
+`review` defaults to false. Even with authority, show the action only on
+a full `face` item carrying a `review` object with a nonnegative `revision`
+and a 64-character lowercase hex `proof`. Load and recheck the exact PNG.
+Use the paired people directory for existing profiles.
+
+Send `POST /{visit_id}/reviews/{evidence_id}?camera={id}` once. Use the
+crop UUID in the path. Reuse the face v2 action body with a fresh UUID
+`request_id`, the offer revision as `expected_revision` and its **proof**
+as `evidence_id`. Use `label` for an unmatched sighting or `correct` for
+a named sighting with one existing `person_id`. Omit the person for
+`dismiss`. There is no enrollment, gallery addition or undo here.
+
+Verify the version 1 receipt against the preview and command, including
+the crop `id`, incremented revision, request ID, action, person and name.
+Expect `confirmed` or a nameless `rejected` for dismissal. Require
+`embedding_contributed: false`, zero removals and no reference or undo ID.
+Recheck grants and reload detail. A changed grant clears the private
+view. On 409, a lost receipt or a mismatch, refresh before deciding
+whether to act again. Never replay a write automatically.
 
 ### Camera health
 

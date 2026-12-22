@@ -99,4 +99,11 @@
         <item quantity="one">%1$d sighting</item>
         <item quantity="other">%1$d sightings</item>
     </plurals>
+    <string name="visit_review">Review face</string>
+    <string name="visit_review_ignore">Remove any name and hide this crop. This decision stays in the visit and cannot be undone.</string>
+    <string name="visit_review_dismiss">Confirm dismissal</string>
+    <string name="visit_review_saving">Saving review…</string>
+    <string name="visit_review_saved">Review saved. Visit updated.</string>
+    <string name="visit_review_unconfirmed">Could not confirm the review. Refresh and check the visit before trying again.</string>
+    <string name="visit_removed">Profile removed</string>
 </resources>

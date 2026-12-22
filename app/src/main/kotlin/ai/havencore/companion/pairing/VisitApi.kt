@@ -7,6 +7,10 @@ import android.graphics.BitmapFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody
+import okio.BufferedSink
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -19,7 +23,7 @@ private val sounds = setOf("knock", "bark", "impact", "alarm", "horn", "glass_br
 @Serializable
 internal data class VisitAccess(
     val schema_version: Int, val visit_cameras: List<String>, val clip_cameras: List<String>,
-    val sound_cameras: List<String>, val people: Boolean,
+    val sound_cameras: List<String>, val people: Boolean, val review: Boolean = false,
 ) {
     fun checkCamera(camera: String) {
         require(camera in visit_cameras && serviceId.matches(camera))
@@ -79,9 +83,13 @@ internal data class VisitLink(
 }
 
 @Serializable
+internal data class VisitReview(val revision: Long, val proof: String)
+
+@Serializable
 internal data class VisitEvidence(
     val evidence_id: String, val kind: String, val member_id: String, val expires_at: String,
     val observation_id: String? = null, val start_at: String? = null, val end_at: String? = null,
+    val review: VisitReview? = null,
 ) {
     val clip get() = kind == "clip"
     val expired get() = !Instant.parse(expires_at).isAfter(Instant.now())
@@ -125,6 +133,7 @@ internal class VisitApi(client: OkHttpClient, private val saved: Pairing) {
     }
 
     suspend fun access() = read<VisitAccess>(request("/access")).also { access ->
+        require(!access.review || access.people)
         require(access.schema_version == 1 && access.visit_cameras.size <= 64)
         listOf(access.visit_cameras, access.clip_cameras, access.sound_cameras).forEach { ids ->
             require(ids.distinct().size == ids.size)
@@ -197,6 +206,12 @@ internal class VisitApi(client: OkHttpClient, private val saved: Pairing) {
                 uuid(media.evidence_id)
                 uuid(media.member_id)
                 Instant.parse(media.expires_at)
+                media.review?.let {
+                    require(access.review && media.kind == "face" && it.revision in 0 until Long.MAX_VALUE)
+                    require(it.proof.matches(Regex("[a-f0-9]{64}")))
+                    val face = requireNotNull(rows[media.observation_id]?.face)
+                    require((face.outcome == "identified") == (face.person_id != null))
+                }
                 when (media.kind) {
                     "clip" -> {
                         require(camera in access.clip_cameras)
@@ -217,6 +232,28 @@ internal class VisitApi(client: OkHttpClient, private val saved: Pairing) {
                 }
             }
         }
+    }
+
+    suspend fun reviewPeople() = VisitorApi(http, saved).people()
+
+    suspend fun review(
+        access: VisitAccess, visit: VisitDetail, item: VisitEvidence,
+        preview: ReviewPreview, choice: VisitorReview,
+    ) {
+        access.checkCamera(visit.camera)
+        val review = requireNotNull(item.review)
+        require(access.people && access.review && item.kind == "face" && item in visit.evidence && !item.expired)
+        require(preview.details.id == item.evidence_id && preview.details.revision == review.revision)
+        require(choice.name == null && choice.action in listOf(ReviewAction.Label, ReviewAction.Correct, ReviewAction.Dismiss))
+        val command = choice.command(preview)
+        require(command.evidence_id == review.proof)
+        val path = "/${uuid(visit.visit_id)}/reviews/${uuid(item.evidence_id)}"
+        val post = request(path, visit.camera).newBuilder().post(object : RequestBody() {
+            override fun contentType() = "application/json".toMediaType()
+            override fun isOneShot() = true
+            override fun writeTo(sink: BufferedSink) { sink.writeUtf8(json.encodeToString(command)) }
+        }).build()
+        read<ReviewReceipt>(post).verify(preview.details, choice, command)
     }
 
     suspend fun evidence(access: VisitAccess, visit: VisitDetail, item: VisitEvidence): VisitMedia {

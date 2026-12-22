@@ -1,8 +1,8 @@
 # Dashboard coverage on Android
 
-Updated 2026-12-22 for the CAM-12b calibration simulator.
-The 20 dashboard pages cover 132 action groups. The phone comparison
-covers 122 groups with 87 native, 15 partial and 20 open. There are 10 dashboard-only groups.
+Updated 2026-12-22 for the CAM-14e2 visit review.
+The 20 dashboard pages cover 133 action groups. The phone comparison
+covers 123 groups with 88 native, 15 partial and 20 open. There are 10 dashboard-only groups.
 Count the 8 Android extras and 9 companion settings separately. Each row describes an action group, which
 can include several controls.
 
@@ -284,13 +284,14 @@ CAM-11e adds `POST /companion/pairing/visits/ask` for
 This server feature has no Android or dashboard control. It adds no
 action group to the comparison and gives ordinary chat no visit access.
 
-### `/activity` · Camera visits · CAM-08b, CAM-08c and CAM-11d
+### `/activity` · Camera visits · CAM-08b, CAM-08c, CAM-11d and CAM-14e2
 
 | Native | Web action → phone | Contract | Access | Acceptance check |
 |---|---|---|---|---|
 | Part | Filter visits, page through history and inspect a sequence or linked visit → Camera visits | Paired access, list and detail above | Read | Camera filter only. Date, label, zone, direction, person and outcome filters remain dashboard-only. Label gaps and recheck links |
 | Yes | Browse the activity recap, wildlife encounters, clip frames and source visits → Camera visits | `GET /camera-visits/recap`, `GET /camera-visits/{visit_id}/wildlife/{observation_id}`, `GET /companion/pairing/visits/recap`, `GET /companion/pairing/visits/{visit_id}/wildlife/{observation_id}` | Read | Show uncertainty and partial windows. Respect sound and clip grants, discard stale frames and return to the timeline on resume |
 | Yes | Inspect stills and play a silent clip → Camera visits | Paired evidence above | Read | Require people or clip access as appropriate. Start muted, release private media on interruption and recheck access |
+| Yes | Identify, correct or dismiss a face → Camera visits | `POST /camera-visits/{visit_id}/reviews/{evidence_id}`, `POST /companion/pairing/visits/{visit_id}/reviews/{evidence_id}` | Change | Require camera history and review access. Inspect the full crop, confirm once, check the receipt and refresh. No gallery update |
 | Web | Split a track or signal into a new visit or merge closed visits | `POST /camera-visits/{visit_id}/move` | Dashboard | Confirm scope and revisions. Clear stale history and never retry a lost write |
 
 ### `/cameras` · Devices → Cameras · HC-16, CAM-08e–g and CAM-12a–b

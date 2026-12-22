@@ -32,6 +32,14 @@ internal class VisitSession(
         private set
     var media by mutableStateOf<VisitMedia?>(null)
         private set
+    var review by mutableStateOf<ReviewPreview?>(null)
+        private set
+    var people by mutableStateOf(emptyList<Person>())
+        private set
+    var saving by mutableStateOf(false)
+        private set
+    var reviewSaved by mutableStateOf(false)
+        private set
     var mediaError by mutableStateOf<Int?>(null)
         private set
     var alerts by mutableStateOf(emptyList<CameraAlert>())
@@ -70,6 +78,10 @@ internal class VisitSession(
 
     fun closeMedia(error: Int? = null) {
         if (selection != null) request?.cancel()
+        review = null
+        saving = false
+        reviewSaved = false
+        people = emptyList()
         media = null
         selection = null
         mediaError = error
@@ -138,7 +150,7 @@ internal class VisitSession(
         clear(when ((error as? StudioHttpError)?.code ?: (error as? RoomError)?.status) {
             401 -> S.room_revoked
             403 -> S.visit_denied
-            400 -> S.visit_changed
+            400, 409 -> S.visit_changed
             404, 410 -> S.visit_missing
             else -> S.vis_offline
         })
@@ -169,7 +181,7 @@ internal class VisitSession(
                     grants(api, expected)
                     val visit = detail
                     val item = selection
-                    if (visit != null && item != null && media != null) {
+                    if (visit != null && item != null && media != null && !saving) {
                         checkEvidence(api, expected, visit, item)
                     }
                     if (delivery == null) refreshAlerts(expected)
@@ -383,7 +395,48 @@ internal class VisitSession(
                 closeMedia(S.visit_media_missing)
                 return@read
             }
-            if (checkEvidence(api, current, visit, item)) media = result
+            if (!checkEvidence(api, current, visit, item)) return@read
+            media = result
+            val offer = item.review ?: return@read
+            val directory = api.reviewPeople()
+            if (!checkEvidence(api, current, visit, item)) return@read
+            val face = requireNotNull(visit.observations.single { it.id == item.observation_id }.face)
+            val person = face.person_id?.let { id -> directory.single { it.id == id } }
+            val action = if (person == null) ReviewAction.Label else ReviewAction.Correct
+            people = directory
+            val before = ReviewDetails(item.evidence_id, offer.revision, if (person == null) "pending" else "auto",
+                person?.id, person?.name, false, listOf(action, ReviewAction.Dismiss), offer.proof, null, null)
+            review = ReviewPreview(before, (result as VisitMedia.Still).bitmap)
+        }
+    }
+
+    fun saveReview(before: ReviewPreview, choice: VisitorReview) {
+        if (saving || review !== before) return
+        val item = selection ?: return
+        val visit = detail ?: return
+        saving = true
+        read(access) { api, current ->
+            if (!checkEvidence(api, current, visit, item)) return@read
+            try {
+                api.review(current, visit, item, before, choice)
+            } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()
+                if ((e as? StudioHttpError)?.code in listOf(401, 403, 409)) throw e
+                clear(S.visit_review_unconfirmed)
+                return@read
+            }
+            grants(api, current)
+            val fresh = api.detail(current, visit.camera, visit.visit_id)
+            grants(api, current)
+            val face = fresh.observations.singleOrNull { it.id == item.observation_id }?.face
+            if (face == null || face.person_id != choice.person?.id ||
+                face.reason != (if (choice.person == null) "dismissed" else "owner_label")) {
+                clear(S.visit_review_unconfirmed)
+                return@read
+            }
+            detail = fresh
+            closeMedia()
+            reviewSaved = true
         }
     }
 }

@@ -27,6 +27,20 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **CAM-14e2, 2026-12-22 UTC.** [Camera visits](mobile-design.md#camera-visits)
+  uses the [paired review contract](wire-protocol.md#visit-face-review)
+  on eligible full crops. Reuse the people picker and receipt checks for
+  labels, corrections and dismissal. Refresh the visit after saving.
+  A lost receipt requires a fresh check. No automatic retry or learning.
+  - Offline debug assembly and lint passed with 11 existing warnings.
+    All 467 tests passed without skips, including 48 visit cases. Synthetic
+    HTTPS tests exercised cancellation, labeling, correction, a lost
+    response, dismissal and loss of review access before submission.
+  - Reviewed API 35 renders at normal size and at 320 dp with 150% text
+    in dark mode. Scrolled to confirm the corrected name. Updated the
+    [coverage inventory](mobile-coverage.md). Server trials used
+    [generated visits](../../havencore/docs/services/camera/verification.md#visit-owner-review).
+    No installation, hardware, TalkBack or live service trial.
 - **CAM-14e, 2026-12-22 UTC.** [Paired visits](wire-protocol.md#paired-visit-history-cam-08a)
   check the exact decision or member and clip interval. The phone
   rechecks open evidence after transfer and during grant polling.

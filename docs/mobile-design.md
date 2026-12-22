@@ -568,8 +568,8 @@ events and uncertain identities, including older responses without review
 flags. A photo can remain viewable after review closes.
 
 **Camera activity** and **Needs review** use the existing face service.
-**Camera visits** uses a separate history. An unmatched face in a visit
-does not create a review. At large text, the five camera tabs use icons.
+**Camera visits** keeps its own history and reviews. An unmatched visit
+stays out of **Needs review**. At large text, the five camera tabs use icons.
 Use **More** to find these destinations by name.
 
 | Current snapshot | Saved events |
@@ -689,6 +689,14 @@ still describes signals, sounds and gaps.
 Closing the sheet returns to the same page. Locking the phone or leaving
 the app closes the private view. See [paired history](wire-protocol.md#paired-visit-history-cam-08a)
 for scope changes and expiry.
+
+CAM-14e2 · In a closed visit, **Review face** opens an eligible crop
+when the server offers [review](wire-protocol.md#visit-face-review).
+Check the picture, then choose **Identify person** or **Correct name**.
+Select an existing profile and confirm with **Save label**. This changes
+visit history only. **Ignore event** asks for confirmation before hiding
+the crop and removing any name. Dismissal is final. If the app cannot
+confirm the save, refresh the visit to check the result.
 
 CAM-11d · Tap **Wildlife and activity recap** for the selected camera.
 Each label counts visits that included it. A single visit may include

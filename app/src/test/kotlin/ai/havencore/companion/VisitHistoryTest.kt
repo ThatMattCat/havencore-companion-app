@@ -76,6 +76,9 @@ class VisitHistoryTest {
     private val item = "$root/$visit?camera=entry"
     private val linked = "$root/$peer?camera=drive"
     private val imagePath = "$root/$visit/evidence/$photo?camera=entry"
+    private val reviewPath = "$root/$visit/reviews/$photo?camera=entry"
+    private val target = id(42)
+    private val proof = "f".repeat(64)
     private val clipPath = "$root/$visit/evidence/$clip?camera=entry"
     private val long = "very_long_synthetic_camera_name_by_the_back_gate"
     private val route = "Open drive via arrival"
@@ -104,6 +107,9 @@ class VisitHistoryTest {
         "links":[$link],"evidence":[
         {"evidence_id":"$clip","member_id":"$member","kind":"clip","start_at":"$start","end_at":"$last","expires_at":"2099-01-01T00:00:00Z"},
         {"evidence_id":"$photo","member_id":"$member","observation_id":"$first","kind":"thumbnail","expires_at":"2099-01-01T00:00:00Z"}]}"""
+    private val offer = details.replace(""""kind":"thumbnail"""",
+        """"kind":"face","review":{"revision":0,"proof":"$proof"}""")
+    private val named = offer.replace(""""unmatched"""", """"identified","person_id":"${id(43)}"""")
     private val healthPath = "$root/health?camera=entry"
     @Volatile private var healthMode = "full"
     private fun healthReport(): String {
@@ -185,6 +191,26 @@ class VisitHistoryTest {
                     return MockResponse().setResponseCode(204)
                 }
                 if (path == item && withdraw) snapshot = feed(id(22), "priority")
+                if (path == "/api/companion/pairing/people") return MockResponse().setBody(
+                    """{"people":[{"id":"$target","name":"Taylor","access_level":"guest","image_count":0,"created_at":"$start"},
+                        {"id":"${id(43)}","name":"Morgan","access_level":"guest","image_count":0,"created_at":"$start"}]}""")
+                if (path == reviewPath) {
+                    val body = org.json.JSONObject(request.body.clone().readUtf8())
+                    val action = body.getString("action")
+                    val dismiss = action == "dismiss"
+                    val person = if (dismiss) "null" else """"$target""""
+                    val name = if (dismiss) "null" else """"Taylor""""
+                    val state = if (dismiss) "rejected" else "confirmed"
+                    val result = if (dismiss) """"uncertain","reason":"dismissed""""
+                        else """"identified","reason":"owner_label","person_id":"$target""""
+                    response = if (dismiss) details.replace(Regex(""""evidence":.*""", RegexOption.DOT_MATCHES_ALL),
+                        """"evidence":[]}""").replace(""""unmatched"""", result)
+                        else offer.replace(""""unmatched"""", result).replace(""""revision":0""", """"revision":1""")
+                    val receipt = if (lost) id(98) else body.getString("request_id")
+                    return MockResponse().setBody("""{"schema_version":1,"id":"$photo","revision":1,
+                        "request_id":"$receipt","action":"$action","person_id":$person,"person_name":$name,
+                        "review_state":"$state","reference_id":null,"embedding_contributed":false,"removed":0,"undo_request_id":null}""")
+                }
                 if (!path.startsWith(root)) return MockResponse().setResponseCode(404)
                 if (revoke != 0) {
                     if (hold) gate.await(15, TimeUnit.SECONDS)
@@ -251,7 +277,8 @@ class VisitHistoryTest {
                 it.getHeader("Cache-Control") == "no-store"
         })
         assertTrue(requests.filter { it.path!!.startsWith(root) }.all {
-            it.method == "GET" && it.requestUrl!!.isHttps && it.getHeader("Authorization") == "Bearer synthetic" &&
+            (if (it.path == reviewPath) it.method == "POST" else it.method == "GET") &&
+                it.requestUrl!!.isHttps && it.getHeader("Authorization") == "Bearer synthetic" &&
                 it.getHeader("Cache-Control") == "no-store" && it.getHeader("Range") == null
         })
     }
@@ -771,6 +798,89 @@ class VisitHistoryTest {
         await(app.getString(R.string.visit_denied))
         cleared()
         render("revoked")
+    }
+
+    private fun reviewVisit(namedFace: Boolean = false) {
+        permissions = access.replace(""""people":true""", """"people":true,"review":true""")
+        response = if (namedFace) named else offer
+    }
+
+    @Test fun reviewVisitLabelOnlyAndCancel() {
+        reviewVisit()
+        open {
+            tap(title)
+            tap("Review face")
+            await("Identify person")
+            sheet("owner-label")
+            tap("Identify person")
+            tap("Taylor")
+            tap("Cancel")
+            assertFalse(reviewPath in paths)
+            tap("Identify person")
+            tap("Taylor")
+            await("Save label")
+            sheet("owner-confirm")
+            tap("Save label")
+            await("Review saved. Visit updated.")
+            sheet("owner-saved")
+            val request = requests.single { it.path == reviewPath }
+            val body = org.json.JSONObject(request.body.readUtf8())
+            assertEquals("label", body.getString("action"))
+            assertEquals(target, body.getString("person_id"))
+            assertEquals(proof, body.getString("evidence_id"))
+            assertEquals(0, body.getInt("expected_revision"))
+        }
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w320dp-h680dp-night-mdpi", fontScale = 1.5f)
+    fun reviewVisitWrongNameAndLostReceipt() {
+        reviewVisit(true)
+        lost = true
+        open {
+            tap(title)
+            tap("Review face")
+            await("Correct name")
+            sheet("owner-correct")
+            tap("Correct name")
+            await("Taylor")
+            ui.onNodeWithText("Taylor").performScrollTo().performClick()
+            await("Save label")
+            ui.onNodeWithText("Save label").performScrollTo()
+            sheet("owner-narrow-confirm")
+            tap("Save label")
+            await(app.getString(R.string.visit_review_unconfirmed))
+            val request = requests.single { it.path == reviewPath }
+            assertEquals("correct", org.json.JSONObject(request.body.readUtf8()).getString("action"))
+        }
+    }
+
+    @Test fun dismissVisitAndCheckHistory() {
+        reviewVisit()
+        open {
+            tap(title)
+            tap("Review face")
+            tap("Ignore event")
+            await("Confirm dismissal")
+            sheet("owner-dismiss")
+            tap("Confirm dismissal")
+            await("Review saved. Visit updated.")
+            ui.onNodeWithText("Review face").assertDoesNotExist()
+            assertEquals(1, paths.count { it == reviewPath })
+        }
+    }
+
+    @Test fun reviewDowngradeClearsCropBeforeWrite() {
+        reviewVisit()
+        open {
+            tap(title)
+            tap("Review face")
+            tap("Ignore event")
+            permissions = access
+            tap("Confirm dismissal")
+            await(app.getString(R.string.visit_changed))
+            cleared()
+            assertFalse(reviewPath in paths)
+        }
     }
 
     @Test fun withdrawnThumbnailClearsOpenMediaWithoutLosingTheSequence() = open {

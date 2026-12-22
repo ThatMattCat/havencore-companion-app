@@ -177,6 +177,10 @@ internal fun Sequence(session: VisitSession, visit: VisitDetail) {
         if (selected != null) item {
             EvidenceViewer(session, selected, caption(selected))
         }
+        if (session.reviewSaved) item {
+            Banner(BannerSeverity.Info, label(S.visit_review_saved),
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        }
         session.mediaError?.let { issue ->
             item {
                 Banner(BannerSeverity.Info, label(issue), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -205,7 +209,7 @@ internal fun Sequence(session: VisitSession, visit: VisitDetail) {
     }
 }
 
-private fun VisitEvidence.action() = when (kind) {
+private fun VisitEvidence.action() = if (review != null) S.visit_review else when (kind) {
     "clip" -> S.visit_play
     "thumbnail" -> S.visit_show_thumb
     else -> S.visit_show_face
@@ -226,7 +230,54 @@ private fun EvidenceViewer(session: VisitSession, selected: VisitEvidence, capti
         }
         Caption(caption)
         Caption(label(S.visit_expires, timestamp(selected.expires_at)))
+        session.review?.let { before -> key(before) { ReviewVisit(session, before) } }
         OutlinedButton({ session.closeMedia() }, Modifier.fillMaxWidth()) { Text(label(S.visit_hide)) }
+    }
+}
+
+@Composable
+private fun ReviewVisit(session: VisitSession, before: ReviewPreview) {
+    val info = before.details
+    val action = if (info.person_id == null) ReviewAction.Label else ReviewAction.Correct
+    var choice by remember { mutableStateOf<VisitorReview?>(null) }
+    var choosing by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    val selected = choice
+    val width = Modifier.fillMaxWidth().heightIn(min = Layout.TouchTarget)
+    Text(info.person_name ?: label(S.vis_unknown), style = MaterialTheme.typography.titleMedium)
+    when {
+        session.saving -> Banner(BannerSeverity.Progress, label(S.visit_review_saving))
+        selected != null -> {
+            val person = selected.person
+            if (person != null) {
+                Text(label(S.vis_selected, person.name, person.accessText(), person.id.take(8)))
+                Caption(label(S.vis_label_only))
+            } else Caption(label(S.visit_review_ignore))
+            Button({ session.saveReview(before, selected) }, width) {
+                Text(label(if (person == null) S.visit_review_dismiss else S.vis_confirm))
+            }
+            TextButton({ choice = null }, width) { Text(label(S.vis_cancel)) }
+        }
+        choosing -> {
+            Search(query, S.vis_search) { query = it }
+            TextButton({ choosing = false }, width) { Text(label(S.vis_cancel)) }
+            val matches = session.people.filter { it.id != info.person_id && it.name.contains(query.trim(), true) }
+            if (matches.isEmpty()) Caption(label(S.home_none))
+            matches.forEach { person ->
+                Link(person.name, Icons.Rounded.AccountCircle, label(S.vis_identity, person.accessText(), person.id.take(8))) {
+                    choosing = false
+                    choice = VisitorReview(action, person)
+                }
+            }
+        }
+        else -> {
+            Button({ choosing = true }, width) {
+                Text(label(if (info.person_id == null) S.vis_identify else S.vis_correct))
+            }
+            OutlinedButton({ choice = VisitorReview(ReviewAction.Dismiss) }, width) {
+                Text(label(if (info.person_id == null) S.vis_reject else S.vis_remove))
+            }
+        }
     }
 }
 
@@ -287,6 +338,9 @@ private fun FaceResult(face: VisitFace) {
         else -> S.vis_unclear
     }
     val reason = when (face.reason) {
+        "owner_label" -> S.vis_confirmed
+        "dismissed" -> S.vis_rejected
+        "identity_removed" -> S.visit_removed
         "conflicting_views" -> S.visit_conflict
         "ambiguous_identity" -> S.visit_ambiguous
         "below_quality_floor" -> S.vis_low_quality
