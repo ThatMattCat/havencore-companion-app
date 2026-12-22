@@ -222,6 +222,9 @@ upload paths have separate access rules. No LAN fallback or image URLs.
   `person_id` or new `name`. Verify event, state and identity. A false
   `embedding_contributed` can accompany a confirmed identity. Read
   again after conflicts, lost responses and interrupted submissions.
+- CAM-03a rescan controls stay on the trusted dashboard. A rescan can
+  confirm an open event while the phone is displaying it. Refresh after
+  a 409. Neither people grant authorizes a maintenance job.
 
 `VisitorSession` belongs to one resumed screen. Check the keyguard,
 active pairing, wall setting and origin before requests. Request
