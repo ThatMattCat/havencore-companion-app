@@ -64,7 +64,6 @@
     <string name="vis_gallery">Reference photos</string>
     <string name="vis_primary">Primary</string>
     <string name="vis_upload">Uploaded photo</string>
-    <string name="vis_detected">Detection</string>
     <string name="vis_reference">Reference photo</string>
     <string name="vis_quality">Photo quality · %1$.2f</string>
     <string name="vis_confidence">Match score · %1$.2f</string>

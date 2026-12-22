@@ -5,7 +5,7 @@ the [HC-38 rollout](../../havencore/docs/havencore-project.md#deployment-and-har
 to the server, phone and tablet. The server includes the lights and fans
 fix and the Permissions page for managing paired devices and roles.
 The [current inventory](mobile-coverage.md) covers 20 dashboard pages.
-Of 116 phone action groups, 81 are native, 15 partial and 20 open. Eight
+Of 119 phone action groups, 84 are native, 15 partial and 20 open. Eight
 additional groups cover dashboard administration, discovery and visit grouping. Dated milestone
 counts below reflect the original audits. See [phone coverage](mobile-coverage.md),
 [room displays](kiosk-design.md) and the [device trial](kiosk-design.md#extended-device-trial)
@@ -26,6 +26,18 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **CAM-09b, 2026-12-22 UTC.** [Reference coverage](mobile-design.md#reference-coverage)
+  shows missing views and photo sources. Review one suggestion or
+  request one voluntary still with [separate permission](wire-protocol.md#guided-enrollment).
+  Saving requires the selected face and explicit consent.
+  - Debug assembly, lint (11 existing warnings, zero errors), 419 simulated
+    tests and 160 route references passed. Six new [visitor tests](../app/src/test/kotlin/ai/havencore/companion/VisitorsTest.kt)
+    cover consent, discard, background clearing, skip, read-only access,
+    changed evidence, stale receipts and lost replies over synthetic HTTPS.
+    Compared the profile before and after and checked Android 35 Robolectric
+    sheets at 390 dp light, 320 dp dark with 130% text and 768 dp dynamic
+    color. TalkBack, camera alignment, physical reach and motion remain
+    device checks. No installation, deployment or real notifications.
 - **CAM-08g, 2026-12-22 UTC.** [Personal phone setup](mobile-design.md#camera-setup)
   uses [separate per-camera grants](wire-protocol.md#paired-camera-setup).
   Test approved files, edit profiles and shapes, compare a synthetic walk,

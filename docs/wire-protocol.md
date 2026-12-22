@@ -230,6 +230,38 @@ view two minutes after a list loads. Decode JPEGs up to 8 MiB in memory,
 sampling large frames down to a 2048-pixel long edge. No file export,
 persistent cache, saved identity selection or automatic review retry.
 
+### Guided enrollment
+
+CAM-09b uses `GET` and `POST people/{id}/gallery/v1` under
+`/api/companion/pairing` on a personal phone. See the [server contract](../../havencore/docs/api-reference.md#guided-enrollment).
+Pairing and identity scopes stay unchanged.
+
+- People read returns `person_id`, `images`, source counts in `cameras`,
+  `coverage`, `missing`, `can_review`, `suggestions` and `capture_cameras`.
+  Match the open profile and reference IDs. The seven coverage keys are
+  `front`, `left`, `right`, `day`, `ir`, `outdoor` and `hat`. Missing
+  photos and suggestions do not count.
+- Review unlocks suggestions. Use the selected detection ID for a
+  [fresh v2 preview](#versioned-detection-review). Match the person,
+  name, revision and review state. Require a decoded crop and
+  `add_reference`. POST `action: skip` with `detection_id` and
+  `expected_revision` to drop only the suggestion. With consent, POST
+  `action: approve` with `detection_id` and a nested v2 `command` to
+  add that one face. Check the full v2 receipt including a new reference ID.
+- Guided capture also requires `people_enroll` and the chosen HA snapshot
+  grant. Only these exact camera entities appear in `capture_cameras`.
+  With permission, POST `action: capture` with a fresh `sample_id` UUID,
+  `camera` and boolean `hat`. Check the echoed `action`, `person_id`,
+  sample and camera. Decode `crop_jpeg` up to 512 px. Display the source,
+  selected face and `conditions`. Keep the opaque 64-hex `proof` in memory
+  through `ttl_seconds` (at most 60).
+- Repeat the sample ID and camera with `action: discard` or, only after
+  separate consent to store the full image, `action: save_reference`
+  and the proof. Check the echoed fields and new `reference_id`.
+  Expiry, backgrounding or dismissal clears local state. The service
+  expires pending samples even when discard cannot reach it. Refresh
+  after a conflict or uncertain write. No automatic retries.
+
 ### Grouped face review
 
 CAM-08d uses the [face service contract](../../havencore/docs/services/face-recognition/README.md#grouped-reviews)

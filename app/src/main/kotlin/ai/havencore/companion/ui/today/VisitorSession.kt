@@ -11,7 +11,7 @@ import androidx.compose.runtime.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 
-internal enum class VisitorPanel { Snapshot, Event, Profile, Review, Choose, Confirm, Filters, Related, Cleanup }
+internal enum class VisitorPanel { Snapshot, Event, Profile, Gallery, Reference, Review, Choose, Confirm, Filters, Related, Cleanup }
 
 /** Owned by one resumed, unlocked composition. No profile, draft, photo or
  * pending review survives a pause in a ViewModel, saved state or disk cache. */
@@ -37,6 +37,14 @@ internal class VisitorSession(
         private set
     var profile by mutableStateOf<Person?>(null)
         private set
+    var gallery by mutableStateOf<FaceGallery?>(null)
+        private set
+    var suggestion by mutableStateOf<Suggestion?>(null)
+        private set
+    var selected by mutableStateOf<SelectedSample?>(null)
+        private set
+    private var sample: Sample? = null
+    private var sampleExpiry: Job? = null
     var photo by mutableStateOf<ReferencePhoto?>(null)
         private set
     var frame by mutableStateOf<Bitmap?>(null)
@@ -101,6 +109,9 @@ internal class VisitorSession(
         panel = null
         camera = null
         event = null
+        discardSample()
+        gallery = null
+        suggestion = null
         profile = null
         photo = null
         frame = null
@@ -144,6 +155,8 @@ internal class VisitorSession(
                     status == 403 -> if (page == Destination.Cameras) S.vis_camera_denied else S.vis_people_denied
                     write && (status == 409 || status == 410) -> S.vis_changed
                     write -> S.vis_uncertain
+                    panel == VisitorPanel.Reference && status == 422 -> S.gallery_unclear
+                    panel == VisitorPanel.Reference -> S.vis_preview_failed
                     panel == VisitorPanel.Review || panel == VisitorPanel.Related -> S.vis_preview_failed
                     status == 404 || status == 410 -> S.vis_missing
                     status == 409 -> S.vis_unavailable
@@ -271,6 +284,97 @@ internal class VisitorSession(
             val first = person.images.firstOrNull() ?: return@run
             photo = first
             frame = api.photo(person, first)
+        }
+    }
+
+    fun coverage() {
+        val person = profile ?: return
+        if (saving) return
+        discardSample()
+        suggestion = null
+        preview = null
+        frame = null
+        photo = null
+        gallery = null
+        panel = VisitorPanel.Gallery
+        run {
+            gallery = it.gallery(person)
+            expire()
+        }
+    }
+
+    private fun discardSample() {
+        sampleExpiry?.cancel()
+        val pending = sample
+        sample = null
+        selected = null
+        // A lost discard or disposal of the whole composition also has a
+        // hard deadline in the service. Never send the approval proof here.
+        if (pending != null) scope.launch {
+            try {
+                api().discard(pending)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // The sample expires without a save.
+            }
+        }
+    }
+
+    fun capture(camera: String, hat: Boolean) {
+        val report = gallery ?: return
+        if (loading || saving || panel != VisitorPanel.Gallery || camera !in report.capture_cameras) return
+        val draft = Sample(report.person_id, camera, hat)
+        sample = draft
+        panel = VisitorPanel.Reference
+        run {
+            val result = it.capture(report, draft)
+            if (draft !== sample) return@run
+            selected = result
+            expire()
+            sampleExpiry = scope.launch {
+                delay(requireNotNull(result.preview.ttl_seconds) * 1000L)
+                if (!saving && draft === sample) {
+                    discardSample()
+                    failure = S.gallery_expired
+                }
+            }
+        }
+    }
+
+    fun openSuggestion(row: Suggestion) {
+        val person = profile ?: return
+        val report = gallery ?: return
+        if (loading || saving || panel != VisitorPanel.Gallery || row !in report.suggestions) return
+        suggestion = row
+        panel = VisitorPanel.Reference
+        run {
+            preview = it.suggestion(person, report, row)
+            expire()
+        }
+    }
+
+    fun decideReference(approve: Boolean) {
+        val person = profile ?: return
+        if (saving || loading || panel != VisitorPanel.Reference) return
+        val capture = selected
+        val row = suggestion
+        val face = preview
+        if (capture != null && approve) {
+            sampleExpiry?.cancel()
+            sample = null
+            selected = null
+            run(write = true) {
+                it.saveReference(person, capture)
+                saving = false
+                refresh(result = S.vis_enrolled)
+            }
+        } else if (face != null && row != null) {
+            run(write = true) {
+                it.decideSuggestion(person, row, face, approve)
+                saving = false
+                refresh(result = if (approve) S.vis_enrolled else S.gallery_skipped)
+            }
         }
     }
 

@@ -155,7 +155,10 @@ internal class VisitorApi(client: OkHttpClient, private val saved: Pairing) {
     }
 
     suspend fun preview(page: Timeline, event: Detection): ReviewPreview =
-        http.studioRequest(reviewRequest(page, event).build(), 25) { body ->
+        readPreview(reviewRequest(page, event), event)
+
+    private suspend fun readPreview(builder: Request.Builder, event: Detection): ReviewPreview =
+        http.studioRequest(builder.build(), 25) { body ->
             // Base64 crop plus metadata can exceed the ordinary 1 MiB JSON bound.
             require(!body.source().request(2L * 1024 * 1024))
             json.decodeFromString<ReviewDetails>(body.string()).preview(event)
@@ -166,6 +169,63 @@ internal class VisitorApi(client: OkHttpClient, private val saved: Pairing) {
         override fun isOneShot() = true
         override fun writeTo(sink: BufferedSink) { sink.writeUtf8(json.encodeToString(command)) }
     })
+
+    private fun galleryRequest(person: String) = request("people/${uuid(person)}/gallery/v1")
+
+    suspend fun gallery(person: Person) = read<FaceGallery>(galleryRequest(person.id)).also { it.checkFor(person) }
+
+    suspend fun capture(gallery: FaceGallery, sample: Sample): SelectedSample {
+        require(sample.person == gallery.person_id && gallery.can_review && sample.camera in gallery.capture_cameras)
+        val command = SampleCommand("capture", sample.id, sample.camera, hat = sample.hat)
+        return http.studioRequest(galleryRequest(sample.person).jsonPost(command).build(), 25) { body ->
+            require(!body.source().request(2L * 1024 * 1024))
+            val result = json.decodeFromString<SampleReply>(body.string())
+            result.verify(sample, command.action)
+            check(result.conditions?.hat == sample.hat && result.ttl_seconds in 1..60)
+            check(result.proof?.matches(Regex("[0-9a-f]{64}")) == true)
+            SelectedSample(sample, result, decodeFaceCrop(requireNotNull(result.crop_jpeg)))
+        }
+    }
+
+    suspend fun discard(sample: Sample) {
+        val command = SampleCommand("discard", sample.id, sample.camera)
+        read<SampleReply>(galleryRequest(sample.person).jsonPost(command)).verify(sample, command.action)
+    }
+
+    suspend fun saveReference(person: Person, selected: SelectedSample) {
+        val sample = selected.sample
+        require(sample.person == person.id)
+        val save = SampleCommand("save_reference", sample.id, sample.camera, proof = requireNotNull(selected.preview.proof))
+        val receipt = read<SampleReply>(galleryRequest(sample.person).jsonPost(save))
+        receipt.verify(sample, save.action)
+        check(person.images.none { it.id == receipt.reference_id })
+    }
+
+    suspend fun suggestion(person: Person, gallery: FaceGallery, row: Suggestion): ReviewPreview {
+        require(gallery.person_id == person.id && gallery.can_review && row in gallery.suggestions)
+        val event = row.detection(person)
+        val selected = readPreview(request("detections/${uuid(event.id)}/review/v2"), event)
+        check(selected.crop != null && ReviewAction.AddReference in selected.details.actions)
+        return selected
+    }
+
+    suspend fun decideSuggestion(person: Person, row: Suggestion, selected: ReviewPreview, approve: Boolean) {
+        val details = selected.details
+        require(details.id == row.detection_id && details.revision == row.revision && details.person_id == person.id)
+        val request = galleryRequest(person.id)
+        if (approve) {
+            val choice = VisitorReview(ReviewAction.AddReference)
+            val command = choice.command(selected)
+            val body = SuggestionCommand("approve", row.detection_id, command = command)
+            val receipt = read<ReviewReceipt>(request.jsonPost(body))
+            receipt.verify(details, choice, command)
+            check(person.images.none { it.id == receipt.reference_id })
+        } else {
+            val body = SuggestionCommand("skip", row.detection_id, row.revision)
+            val saved = read<Skipped>(request.jsonPost(body))
+            check(saved.action == body.action && saved.person_id == person.id && saved.detection_id == row.detection_id)
+        }
+    }
 
     suspend fun related(page: Timeline, event: Detection): RelatedFaces {
         require(page.can_review && event in page.events && event.reviewable)

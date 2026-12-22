@@ -1,8 +1,8 @@
 # Dashboard coverage on Android
 
-Updated 2026-12-22 for CAM-08g paired camera setup.
-The 20 dashboard pages cover 124 action groups. The phone comparison
-covers 116 groups with 81 native, 15 partial and 20 open. There are 8 dashboard-only groups.
+Updated 2026-12-22 for CAM-09b guided enrollment and suggestions.
+The 20 dashboard pages cover 127 action groups. The phone comparison
+covers 119 groups with 84 native, 15 partial and 20 open. There are 8 dashboard-only groups.
 Count the 6 Android extras and 9 companion settings separately. Each row describes an action group, which
 can include several controls.
 
@@ -299,11 +299,14 @@ metadata and bytes. Use server IDs, never display names, for existing people.
 | Part | Show primary thumbnail and last seen → directory row | `GET /companion/pairing/people` | Read | Directory uses initials with last detection. Load photos only on opening a profile |
 | Part | Enter name and create → new profile | `POST /companion/pairing/detections/{event}/review/v2` | Change | Create while labeling or correcting an event. Standalone creation remains on the dashboard |
 
-### `/people/[id]` · People → Profile · HC-16
+### `/people/[id]` · People → Profile · HC-16 and CAM-09b
 
 | Native | Web action → phone | Contract | Access | Acceptance check |
 |---|---|---|---|---|
 | Yes | Inspect metadata and gallery, enlarge and close photo → profile | `GET /companion/pairing/people/{person_id}`, `GET /companion/pairing/people/{person_id}/images/{image_id}` | Read | Show source, quality, time and primary. Handle unavailable bytes |
+| Yes | Inspect coverage, missing views and saved sources → Reference coverage | `GET /companion/pairing/people/{person_id}/gallery/v1` | Read | Match profile and image IDs, distinguish approved, automatic and unavailable references |
+| Yes | Guide a new photo and preview, discard or approve it → profile | `POST /companion/pairing/people/{person_id}/gallery/v1` | Change | [Guided enrollment](wire-protocol.md#guided-enrollment), face review and exact HA camera grants. Separate consent, expiry and receipt checks |
+| Yes | Review a suggestion, skip or approve one selected face → profile | `GET /companion/pairing/detections/{event}/review/v2`, `POST /companion/pairing/people/{person_id}/gallery/v1` | Change | Check the crop, source, identity and revision. Skip preserves the detection. Only approval adds a reference |
 | Open | Change unknown/resident/guest/blocked access and notes → edit | `PATCH /face/people/{person_id}` | Admin | Confirm access change and verify saved values |
 | Open | Choose reference photo, optionally make primary and upload → enrollment | `POST /face/people/{person_id}/images` | Change + Pick | Review identity and image together, handle low quality and rejection |
 | Open | Set primary → gallery | `POST /face/people/{person_id}/images/{face_image_id}/set-primary` | Change | Exactly one primary after refresh including directory thumbnail |
@@ -444,7 +447,7 @@ The dashboard calls the following routes directly.
 |---|---|---|
 | Memory and phase | `GET /agent/phase`, `GET /memory/stats`, `GET /memory/l2`, `GET /memory/l3`, `GET /memory/l3/{id}/sources`, `GET /memory/l4`, `GET /memory/l4/proposals`, `GET /memory/runs`, `POST /memory/search` | `POST /agent/phase`, `DELETE /memory/l2/{id}`, `DELETE /memory/l3/{id}`, `POST /memory/l4`, `DELETE /memory/l4/{id}`, `POST /memory/l4/proposals/{id}/approve`, `POST /memory/l4/proposals/{id}/reject`, `POST /memory/runs/trigger` |
 | Routines and reminders | `GET /autonomy/status`, `GET /autonomy/items`, `GET /autonomy/events/summary`, `GET /autonomy/runs`, `GET /autonomy/runs/awaiting`, `WS /ws/autonomy/runs`, `GET /autonomy/reminders` | `POST /autonomy/pause`, `POST /autonomy/resume`, `POST /autonomy/items`, `PATCH /autonomy/items/{id}`, `DELETE /autonomy/items/{id}`, `POST /autonomy/trigger/{id}`, `POST /autonomy/runs/{id}/confirm`, `POST /autonomy/reminders/{task_id}` |
-| Cameras and people | `GET /cameras`, `GET /face/people`, `GET /face/people/{id}`, `GET /face/face_images/{id}/bytes`, `GET /face/detections`, `GET /face/detections/{id}/snapshot`, `GET /face/detections/{id}/review/v2`, `GET /face/detections/{id}/related/v1`, `POST /face/detections/cleanup/v1` | `POST /face/detections/{id}/related/v1`, `POST /face/people`, `POST /face/detections/{id}/review/v2`. The remaining admin requests are in the open rows above. |
+| Cameras and people | `GET /face/cameras`, `GET /face/people/{id}/gallery/v1`, `GET /cameras`, `GET /face/people`, `GET /face/people/{id}`, `GET /face/face_images/{id}/bytes`, `GET /face/detections`, `GET /face/detections/{id}/snapshot`, `GET /face/detections/{id}/review/v2`, `GET /face/detections/{id}/related/v1`, `POST /face/detections/cleanup/v1` | `POST /face/people/{id}/gallery/v1`, `POST /face/detections/{id}/related/v1`, `POST /face/people`, `POST /face/detections/{id}/review/v2`. The remaining admin requests are in the open rows above. |
 
 ## Repeat the audit
 

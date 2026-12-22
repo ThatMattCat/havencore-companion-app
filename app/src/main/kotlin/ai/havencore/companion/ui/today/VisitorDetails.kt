@@ -38,6 +38,8 @@ internal fun VisitorDetail(session: VisitorSession, panel: VisitorPanel) {
             val title = when (panel) {
                 VisitorPanel.Snapshot -> camera?.name.orEmpty()
                 VisitorPanel.Profile -> person?.name ?: label(S.vis_people)
+                VisitorPanel.Gallery -> label(S.gallery_title)
+                VisitorPanel.Reference -> label(S.gallery_review)
                 VisitorPanel.Event -> event?.activityTitle() ?: label(S.vis_events)
                 VisitorPanel.Related -> label(S.vis_related)
                 VisitorPanel.Cleanup -> label(S.vis_cleanup)
@@ -57,6 +59,7 @@ internal fun VisitorDetail(session: VisitorSession, panel: VisitorPanel) {
             session.failure?.let { issue ->
                 Warning(label(issue)) {
                     when {
+                        panel == VisitorPanel.Gallery || panel == VisitorPanel.Reference -> session.coverage()
                         panel in listOf(VisitorPanel.Review, VisitorPanel.Related, VisitorPanel.Cleanup) -> session.refresh()
                         panel == VisitorPanel.Choose -> session.identify()
                         camera != null -> session.view(camera)
@@ -65,6 +68,13 @@ internal fun VisitorDetail(session: VisitorSession, panel: VisitorPanel) {
                         else -> session.refresh()
                     }
                 }
+            }
+            if (panel == VisitorPanel.Gallery || panel == VisitorPanel.Reference) {
+                if (person != null && session.failure == null) {
+                    if (panel == VisitorPanel.Gallery) session.gallery?.let { Coverage(session, person, it) }
+                    else Reference(session, person)
+                }
+                return@Column
             }
             if (panel == VisitorPanel.Related || panel == VisitorPanel.Cleanup) {
                 if (panel == VisitorPanel.Related) session.related?.let { RelatedReview(session, it) }
@@ -246,13 +256,20 @@ private fun Profile(session: VisitorSession, person: Person) {
     Caption(person.lastSeen())
     Caption(label(S.vis_profile_since, localTime(person.created_at.asInstant())))
     person.notes?.takeIf { it.isNotBlank() }?.let { Text(it) }
+    FilledTonalButton(session::coverage, actionWidth) {
+        Icon(Icons.Rounded.PersonSearch, null)
+        Spacer(Modifier.width(Space.sm))
+        Text(label(S.gallery_title))
+    }
     SectionTitle(S.vis_gallery)
     if (person.images.isEmpty()) Caption(label(S.vis_reference_count, 0))
     person.images.forEach { photo ->
         val source = when (photo.source) {
             "upload" -> S.vis_upload
+            "guided" -> S.gallery_guided
             "agent_enroll" -> S.vis_camera
-            "detection_auto", "detection_confirmed" -> S.vis_detected
+            "detection_auto" -> S.gallery_automatic
+            "detection_confirmed" -> S.gallery_approved
             else -> S.vis_reference
         }
         val selected = photo == session.photo

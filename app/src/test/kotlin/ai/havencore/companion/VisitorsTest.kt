@@ -51,6 +51,8 @@ class VisitorsTest {
     private val cameras = "$root/cameras"
     private val current = "$cameras/camera.entry/snapshot"
     private val people = "$root/people"
+    private val added = "bf9ff982-c330-49d3-9797-2706547ce5c2"
+    private val gallery = "$people/$id/gallery/v1"
     private val events = "$root/detections"
     private val snapshot = "$events/$event/snapshot"
     private val related = "$events/$event/related/v1"
@@ -131,8 +133,31 @@ class VisitorsTest {
             path == "$people/$id" -> profile
             path == "$people/$other" -> """{"id":"$other","name":"River","access_level":"guest",
                 "image_count":0,"created_at":"$now"}"""
-            path == review || path == knownReview -> {
-                val named = path == knownReview
+            path == gallery && request.method == "GET" -> {
+                val suggestion = """{"detection_id":"$other","revision":7,"camera":"camera.hall",
+                    "review_state":"confirmed","captured_at":"$now","reason":"weak_match",
+                    "conditions":{"angle":"left","lighting":"ir","outdoor":false,"hat":null}}"""
+                """{"person_id":"$id","can_review":${!readOnly},"capture_cameras":${if (readOnly) "[]" else """["camera.entry"]"""},
+                    "images":[{"id":"$image","source":"upload","automatic":false,"is_primary":true,"available":true,
+                    "camera":null,"conditions":{"angle":"front","lighting":"day","outdoor":null,"hat":false}}],
+                    "coverage":{"front":1,"day":1,"left":0,"right":0,"ir":0,"outdoor":0,"hat":0},
+                    "missing":["left","right","ir","outdoor","hat"],"suggestions":[${if (readOnly) "" else suggestion}]}"""
+            }
+            path == gallery && request.json()["action"] != JsonPrimitive("approve") -> {
+                val body = request.json()
+                val fields = when (body.getValue("action").jsonPrimitive.content) {
+                    "skip" -> return """{"action":"skip","person_id":"$id","detection_id":"$other"}"""
+                    "capture" -> ""","proof":"$evidence","crop_jpeg":"$crop","ttl_seconds":60,
+                        "conditions":{"angle":"left","lighting":"day","outdoor":true,"hat":${body["hat"]}}"""
+                    "save_reference" -> ""","reference_id":"${if (wrongId) image else added}""""
+                    "discard" -> ""
+                    else -> error("Unexpected gallery command")
+                }
+                """{"action":${body["action"]},"person_id":"$id","camera":${body["camera"]},
+                    "sample_id":${body["sample_id"]}$fields}"""
+            }
+            path == review || path == knownReview || path == gallery -> {
+                val named = path == knownReview || path == gallery
                 val row = if (named) other else event
                 val current = if (named) """"person_id":"$id","person_name":"Taylor","review_state":"confirmed""""
                     else """"person_id":null,"person_name":null,"review_state":"auto""""
@@ -153,7 +178,7 @@ class VisitorsTest {
                         "embedding_contributed":$contributed,"actions":[$actions],$imageFields,"undo":$undo}"""
                 }
                 reviewed = true
-                val body = request.json()
+                val body = if (path == gallery) request.json().getValue("command").jsonObject else request.json()
                 val action = body.getValue("action").jsonPrimitive.content
                 val target = when (action) {
                     "dismiss" -> """"person_id":null,"person_name":null,"review_state":"rejected""""
@@ -164,7 +189,7 @@ class VisitorsTest {
                 }
                 val reference = action == "add_reference" || unexpectedReference
                 """{"id":"$row","request_id":${body["request_id"]},"action":"$action","revision":8,
-                    "embedding_contributed":$reference,"reference_id":${if (reference) JsonPrimitive(image) else JsonNull},
+                    "embedding_contributed":$reference,"reference_id":${if (reference) JsonPrimitive(if (path == gallery) added else image) else JsonNull},
                     "removed":${if (contributed) 1 else 0},"undo_request_id":${body["undo_request_id"]},$target}"""
             }
             path.startsWith("$events?") -> {
@@ -231,7 +256,7 @@ class VisitorsTest {
             it.path == "/leak" || it.path!!.startsWith("/api/face") || it.path!!.startsWith("/api/cameras")
         })
         assertTrue(requests.none { !it.path!!.startsWith("$root/") && it.getHeader("Authorization") != null })
-        assertTrue(writes.all { it.path!!.endsWith("/review/v2") || it.path == related || it.path == cleanup })
+        assertTrue(writes.all { it.path!!.endsWith("/review/v2") || it.path == related || it.path == cleanup || it.path == gallery })
         assertTrue(privateRequests.all { it.getHeader("Cache-Control") == "no-store" })
     }
 
@@ -700,6 +725,131 @@ class VisitorsTest {
         await(app.getString(R.string.vis_uncertain))
         ui.onNodeWithText(app.getString(R.string.vis_labeled)).assertDoesNotExist()
         assertEquals(1, writes.size)
+    }
+
+    private fun openCoverage() {
+        await("Taylor")
+        tap("Taylor")
+        await("Synthetic profile")
+        tap("Reference coverage")
+        await("Saved views")
+    }
+
+    private val consent = "I have permission to save this full photo to recognize Taylor."
+    private fun actions() = writes.map { it.json().getValue("action").jsonPrimitive.content }
+
+    @Test fun guidedCaptureIsVoluntaryAndDiscardCannotSave() = open("People and profiles") {
+        openCoverage()
+        await("Missing views · Left, Right, Infrared, Outdoors, Hat")
+        sheet("coverage", "Saved views")
+        tap("Guide a new photo")
+        tap("Cancel")
+        assertTrue(writes.isEmpty())
+        tap("Guide a new photo")
+        sheet("guide", "Capture one photo")
+        tap("Wearing a hat")
+        tap("Capture one photo")
+        await(consent)
+        sheet("capture", consent)
+        assertTrue(writes.single().json().getValue("hat").jsonPrimitive.boolean)
+        ui.onNodeWithText("Add reference photo").assertIsNotEnabled()
+        tap(consent)
+        tap("Discard photo")
+        await("Saved views")
+        ui.waitUntil(5000) { writes.size == 2 }
+        assertEquals(listOf("capture", "discard"), actions())
+        assertEquals(writes.first().json()["sample_id"], writes.last().json()["sample_id"])
+        assertNull(writes.last().json()["proof"])
+        tap("Guide a new photo")
+        tap("Capture one photo")
+        await(consent)
+        ui.onNodeWithText("Add reference photo").assertIsNotEnabled()
+        tap(consent)
+        tap("Add reference photo")
+        await(app.getString(R.string.vis_enrolled))
+        assertEquals(listOf("capture", "discard", "capture", "save_reference"), actions())
+        assertEquals(evidence, writes.last().json().getValue("proof").jsonPrimitive.content)
+        assertNotEquals(writes.first().json()["sample_id"], writes.last().json()["sample_id"])
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w320dp-h680dp-night-mdpi", fontScale = 1.3f)
+    fun guidedSuggestionRequiresConsentAndVerifiedReceipt() = open("People and profiles") {
+        openCoverage()
+        ui.onNodeWithText("camera.hall").performScrollTo().performClick()
+        await(consent)
+        ui.onNodeWithText("Add reference photo").assertIsNotEnabled()
+        sheet("suggestion", consent)
+        assertTrue(writes.isEmpty())
+        tap(consent)
+        ui.onNodeWithText("Add reference photo").performScrollTo().assertIsDisplayed().performClick()
+        await(app.getString(R.string.vis_enrolled))
+        assertEquals(listOf("approve"), actions())
+        val command = writes.single().json().getValue("command").jsonObject
+        assertEquals(JsonPrimitive("add_reference"), command["action"])
+        assertEquals(JsonPrimitive(id), command["person_id"])
+        assertEquals(JsonPrimitive(evidence), command["evidence_id"])
+    }
+
+    @Test fun guidedSkipKeepsLabelAndBackgroundDropsCapture() = open("People and profiles") {
+        openCoverage()
+        tap("camera.hall")
+        await(consent)
+        tap("Skip suggestion")
+        await(app.getString(R.string.gallery_skipped))
+        assertEquals(listOf("skip"), actions())
+        openCoverage()
+        tap("Guide a new photo")
+        tap("Capture one photo")
+        await(consent)
+        tap(consent)
+        moveToState(Lifecycle.State.CREATED)
+        moveToState(Lifecycle.State.RESUMED)
+        await("Find a person")
+        ui.onNodeWithText(consent).assertDoesNotExist()
+        assertTrue(actions().none { it == "save_reference" || it == "approve" })
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w768dp-h1024dp-mdpi")
+    fun guidedReadOnlyShowsCoverageWithoutActions() {
+        runBlocking { settings.setDynamicColor(true) }
+        readOnly = true
+        open("People and profiles") {
+            openCoverage()
+            sheet("read-coverage", "Saved views")
+            ui.onNodeWithText("Guide a new photo").assertDoesNotExist()
+            ui.onNodeWithText("Suggested photos").assertDoesNotExist()
+            assertTrue(writes.isEmpty())
+        }
+    }
+
+    @Test fun guidedExistingReferenceCannotConfirmNewSample() = open("People and profiles") {
+        openCoverage()
+        tap("Guide a new photo")
+        tap("Capture one photo")
+        await(consent)
+        tap(consent)
+        wrongId = true
+        tap("Add reference photo")
+        await(app.getString(R.string.vis_uncertain))
+        assertEquals(listOf("capture", "save_reference"), actions())
+    }
+
+    @Test fun guidedStaleSuggestionAndLostSaveDoNotRetry() = open("People and profiles") {
+        openCoverage()
+        stalePreview = true
+        tap("camera.hall")
+        await(app.getString(R.string.vis_preview_failed))
+        assertTrue(writes.isEmpty())
+        icon("Close")
+        openCoverage()
+        tap("Guide a new photo")
+        tap("Capture one photo")
+        await(consent)
+        tap(consent)
+        loseReply = true
+        tap("Add reference photo")
+        await(app.getString(R.string.vis_uncertain))
+        assertEquals(listOf("capture", "save_reference"), actions())
     }
 
     @Test fun filterAndOpenLinkedProfile() = open("Camera activity") {

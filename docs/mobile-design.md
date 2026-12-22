@@ -635,6 +635,21 @@ Closing the sheet returns to the same page. Locking the phone or leaving
 the app closes the private view. See [paired history](wire-protocol.md#paired-visit-history-cam-08a)
 for scope changes and expiry.
 
+### Reference coverage
+
+CAM-09b · In **More → People and profiles**, open a profile and choose
+**Reference coverage**. The sheet lists missing views, counts and saved
+sources. A reviewer can check one suggestion at a time. **Skip suggestion**
+leaves the event and label alone. Correct a mistaken label in Activity.
+
+With [guided enrollment](wire-protocol.md#guided-enrollment) enabled,
+ask the person first. Choose a home camera and a missing angle. Request
+one still, check the face and confirm permission before saving the whole
+photo. Discard a poor sample. A still can be cached by Home Assistant.
+The phone never opens its own camera. The synthetic renders below also
+include `coverage.png`, `guide.png`, `capture.png`, `suggestion.png` and
+`read-coverage.png`.
+
 ### Reproduce the camera and people review
 
 ```bash
