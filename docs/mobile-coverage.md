@@ -1,8 +1,8 @@
 # Dashboard coverage on Android
 
-Updated 2026-12-22 for CAM-08e dashboard camera setup.
-The 20 dashboard pages cover 123 action groups. The phone comparison
-covers 115 groups with 79 native, 15 partial and 21 open. There are 8 dashboard-only groups.
+Updated 2026-12-22 for CAM-08f dashboard geometry editing.
+The 20 dashboard pages cover 124 action groups. The phone comparison
+covers 116 groups with 79 native, 15 partial and 22 open. There are 8 dashboard-only groups.
 Count the 6 Android extras and 9 companion settings separately. Each row describes an action group, which
 can include several controls.
 
@@ -276,7 +276,7 @@ Grant editing remains part of Permissions. [Camera visits](mobile-design.md#came
 | Yes | Inspect stills and play a silent clip → Camera visits | Paired evidence above | Read | Require people or clip access as appropriate. Start muted, release private media on interruption and recheck access |
 | Web | Split a track or signal into a new visit or merge closed visits | `POST /camera-visits/{visit_id}/move` | Dashboard | Confirm scope and revisions. Clear stale history and never retry a lost write |
 
-### `/cameras` · Devices → Cameras · HC-16 and CAM-08e
+### `/cameras` · Devices → Cameras · HC-16 and CAM-08e–f
 
 | Native | Web action → phone | Contract | Access | Acceptance check |
 |---|---|---|---|---|
@@ -285,6 +285,7 @@ Grant editing remains part of Permissions. [Camera visits](mobile-design.md#came
 | Open | Clear assignment by saving a blank zone → remove mapping | `DELETE /cameras/{entity:path}/zone` | Change | Confirm cleared mapping, camera survives |
 | Web | Discover HA devices and inspect operator bindings across cameras | `GET /camera-setup` | Dashboard | No registry IDs, secrets, raw states or device writes |
 | Open | Test approved streams, tune a camera, preview and save a profile, compare, restore or pause → camera setup | `POST /camera-setup` | Change | CAM-08g needs exact grants, fresh previews and revision checks. Never replay a lost write or offer setup on a kiosk |
+| Open | Draw and edit zones, privacy exclusions and directional lines → camera setup | `POST /camera-setup` | Change | Provide named vertex lists, nudges and undo. Keep host masks fixed. Compare synthetic walks and flag exposed areas before confirmation |
 | Extra | Open current camera view (implemented) | `GET /companion/pairing/cameras/{entity}/snapshot` | Read | Show receipt age and unknown capture time. Clear on pause and never substitute an event photo |
 
 ### `/people` · More → People · HC-16
@@ -403,7 +404,7 @@ These Android controls and entry paths also need regression checks.
 ## Remaining work
 
 The rows marked **Part** and **Open** form the follow-up queue. These
-groups cover all 36 rows. Each row above keeps its acceptance check.
+groups cover all 37 rows. Each row above keeps its acceptance check.
 
 | Area | Partial | Open | Next work |
 |---|---:|---:|---|
@@ -411,7 +412,7 @@ groups cover all 36 rows. Each row above keeps its acceptance check.
 | Speech and announcements | 3 | 3 | Add voice administration with consent and scoped defaults, uploads and deletion. Resolve Music Assistant targets, interruption and resume before enabling additional routes. |
 | Memory | 1 | 1 | Add separate authority for phase changes and manual consolidation. Keep the phone read and manage grants separate. |
 | Routines, excluding announcements | 5 | 0 | Complete the editor settings above, authorize binding reads and live events, and verify each additional actuator before supporting more approvals. |
-| Cameras and people | 4 | 11 | Add exact configuration grants and a phone editor in CAM-08g. Extend paired visit filters. Cover zone suggestions and changes, directory thumbnails, standalone creation, profile and reference photo administration, rescans and bulk cleanup. |
+| Cameras and people | 4 | 12 | Add exact configuration grants and a phone editor with geometry replay in CAM-08g. Extend paired visit filters. Cover zone suggestions and changes, directory thumbnails, standalone creation, profile and reference photo administration, rescans and bulk cleanup. |
 | System | 0 | 2 | Gate provider switching on separate admin authority and explicit off-host consent. Build a bounded, authorized, redacted log stream before exposing logs. |
 
 ## Audit evidence

@@ -308,6 +308,11 @@ is trusted dashboard administration. No paired route, configuration grant or
 change to visit, snapshot or display access ships with this step. Keep the
 dashboard setup credential, inventory and HA discovery out of both clients.
 
+CAM-08f adds named geometry and synthetic walk comparisons to that
+dashboard draft. Host exclusions are read-only. Setup is still unavailable
+on paired clients. Camera location labels and per-visit spatial facts
+grant no editing authority.
+
 All paths below are relative to `/api/companion/pairing/visits`. Require
 `schema_version: 1` on JSON responses. See the server's [field definitions](../../havencore/docs/api-reference.md#authorized-camera-visits).
 
