@@ -303,6 +303,11 @@ parameters beyond camera and paging, `edit_cameras`, `moves` and all
 split or merge actions on the dashboard. Refresh the paired list after
 a grouping change. A merged visit can disappear.
 
+CAM-08e [camera setup](../../havencore/docs/api-reference.md#dashboard-camera-setup)
+is trusted dashboard administration. No paired route, configuration grant or
+change to visit, snapshot or display access ships with this step. Keep the
+dashboard setup credential, inventory and HA discovery out of both clients.
+
 All paths below are relative to `/api/companion/pairing/visits`. Require
 `schema_version: 1` on JSON responses. See the server's [field definitions](../../havencore/docs/api-reference.md#authorized-camera-visits).
 
