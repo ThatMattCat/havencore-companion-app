@@ -357,6 +357,42 @@ mismatched camera, grant loss or 401/403. For 409 or a lost response,
 read fresh state without resending. Invalid proposals return 422. See
 [native controls](mobile-design.md#camera-rules).
 
+## Camera alerts
+
+CAM-10c provides the [server contract](../../havencore/docs/api-reference.md#camera-alert-pickup)
+for CAM-10d. Android pickup is pending. Keep the current policy editor,
+`/me` scopes, HA household alerts and reminder registration unchanged.
+All paths below are relative to `/api/companion/pairing`. Use the
+role-specific HTTPS bearer and disable caches.
+
+- After private opt-in, `POST camera-alerts` with `endpoint` set to an
+  allowed ntfy topic URL or null to clear. Expect 204. Treat
+  `{"type":"camera_hint"}` only as a request to sync. Never show it
+  through the general push renderer. Reconcile on resume even without
+  a hint. Do not use a push UUID, chat identity or reminder endpoint.
+- `GET camera-alerts` returns `schema_version:1`, `pairing_id` and
+  `items`. Each has UUIDs `id` and `delivery_id`, offset-aware
+  `observed_at` and `expires_at`, `camera`, `visit_id`, `label`, `count`,
+  `outcome` (`notify`, `priority` or hourly `digest`) and `posted`.
+  A digest references the latest included visit. Keep content private
+  on lock. Open only with fresh [visit access](#paired-visit-history-cam-08a).
+- Replace by stable `id`. Deduplicate locally by `delivery_id` even after
+  a lost response. After posting, `DELETE camera-alerts/{delivery_id}`
+  records a receipt. Never repost a posted item. A priority update gets
+  a new delivery ID. Expect 204 even for a stale receipt.
+- For an opted-in shared display use only
+  `GET display/{assignment}/camera-alerts`. Require the current
+  pairing ID, assignment and schema version. Items carry only the two
+  IDs, the two timestamps and public `message` “Camera activity”.
+  Expire within 45 seconds of observation. Dismiss via
+  `DELETE display/{assignment}/camera-alerts/{delivery_id}` (204).
+  No preview, visit or playback access follows from public text.
+
+Replace from the full snapshot. Clear expired, missing or unauthorized
+items. Refresh assignment on 409 and handle 401/403, paused pickup (503),
+lock, background, account or origin changes without retaining private
+detail. A stale alert must never grant access to its original evidence.
+
 ## Paired camera setup
 
 CAM-08g uses the [phone setup API](../../havencore/docs/api-reference.md#paired-camera-setup)
