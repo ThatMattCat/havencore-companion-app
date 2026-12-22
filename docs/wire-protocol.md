@@ -230,6 +230,34 @@ view two minutes after a list loads. Decode JPEGs up to 8 MiB in memory,
 sampling large frames down to a 2048-pixel long edge. No file export,
 persistent cache, saved identity selection or automatic review retry.
 
+### Grouped face review
+
+CAM-08d uses the [face service contract](../../havencore/docs/services/face-recognition/README.md#grouped-reviews)
+through `/api/companion/pairing` on personal phones. Keep the same
+foreground, lock, origin, no-store and grant checks as single reviews.
+
+- `GET detections?limit=100&unknowns=true&grouped=true` requires
+  `people_read`. The timeline includes `cameras`, `can_review` and
+  one open event per subject. Each adds `group_revision`, `revision`,
+  `appearances` and optional `thumb_jpeg` (base64, maximum 128 pixels
+  per side). Limit JSON to 8 MiB. Omit filters in grouped mode.
+- Only with `people_review`, `GET detections/{id}/related/v1?group_revision=…`
+  returns `token` and one to eight `items` with ID, camera, timestamp,
+  state, revision, evidence ID and crop. Verify the first against the
+  open event and check every crop. Retain in memory for this view only.
+  Tokens expire after two minutes and are bound to the phone and event.
+- `POST detections/{id}/related/v1` takes `{token, items:[{id, command}]}`
+  with one [v2 command](#versioned-detection-review) per included event.
+  Use a distinct request UUID per event. Apply one existing label or
+  dismiss, then check the ordered receipt array. Undo with the same
+  token, each receipt revision and request ID as `undo_request_id`.
+  No new profiles, training or automatic retries. After a conflict
+  or lost reply check Activity. Individual undo remains available there.
+- `POST detections/cleanup/v1` also requires `people_review`. Send
+  `scope` of `rejected` or `all_unknowns` and optional `camera`.
+  Verify scope and camera and show `events`, `ignored`, `no_face` and
+  `snapshots` totals. Only dashboard administration can delete.
+
 ### Versioned detection review
 
 The phone follows the [server contract](../../havencore/docs/services/face-recognition/README.md#versioned-detection-review).

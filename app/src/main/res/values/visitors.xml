@@ -122,4 +122,21 @@
     <string name="vis_selected">Selected profile · %1$s · %2$s · ID %3$s</string>
     <string name="vis_identity">%1$s · ID %2$s</string>
     <string name="vis_cancel">Cancel</string>
+    <string name="vis_best">Best face crop</string>
+    <string name="vis_available">Photos available · %1$d</string>
+    <string name="vis_related">Related appearances</string>
+    <string name="vis_no_related">No other clear matches found nearby. Use Review face to change this event.</string>
+    <string name="vis_batch_hint">These may be different people. Check each crop before applying a label or ignoring events. No reference photos will be added. Suggestions expire after two minutes.</string>
+    <string name="vis_selection">Selected · %1$d / Excluded · %2$d</string>
+    <string name="vis_ignore_batch">Ignore selected</string>
+    <string name="vis_save_batch">Confirm changes</string>
+    <string name="vis_batch_saved">Review saved. You can undo individual changes in Activity.</string>
+    <string name="vis_restore_batch">Restore the selection to Needs review? Selected · %1$d</string>
+    <string name="vis_batch_undo">Undo selected reviews</string>
+    <string name="vis_batch_done">Done</string>
+    <string name="vis_cleanup">Preview cleanup</string>
+    <string name="vis_cleanup_hint">Only the dashboard can delete events. All unlinked activity includes unreviewed faces and events without a face. Shared photos stay.</string>
+    <string name="vis_ignored_only">Ignored only</string>
+    <string name="vis_unlinked">All unlinked activity</string>
+    <string name="vis_cleanup_counts">Events · %1$d\nIgnored · %2$d\nWithout a face · %3$d\nSnapshot paths · %4$d</string>
 </resources>

@@ -5,7 +5,7 @@ the [HC-38 rollout](../../havencore/docs/havencore-project.md#deployment-and-har
 to the server, phone and tablet. The server includes the lights and fans
 fix and the Permissions page for managing paired devices and roles.
 The [current inventory](mobile-coverage.md) covers 20 dashboard pages.
-Of 112 phone action groups, 77 are native, 15 partial and 20 open. Seven
+Of 114 phone action groups, 79 are native, 15 partial and 20 open. Seven
 additional groups cover dashboard administration and visit grouping. Dated milestone
 counts below reflect the original audits. See [phone coverage](mobile-coverage.md),
 [room displays](kiosk-design.md) and the [device trial](kiosk-design.md#extended-device-trial)
@@ -26,6 +26,14 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **CAM-08d, 2026-12-22 UTC.** [Grouped review](wire-protocol.md#grouped-face-review)
+  adds best crops, optional suggestions, individual exclusions, selected
+  label or dismissal, undo and cleanup counts. Permanent deletion stays
+  on the dashboard.
+  - Debug assembly, lint (11 warnings, zero errors) and all 399 simulated
+    tests passed. The 37 visitor tests include mock HTTPS exclusions,
+    verified undo, stale batches, revocation after pause and scoped
+    counts without deletion. No installation or device trial.
 - **CAM-08c, 2026-12-22 UTC.** [Camera visits](mobile-design.md#camera-visits)
   adds camera selection, paged history, linked observations, face evidence
   and silent clips on unlocked personal phones. Other dashboard filters

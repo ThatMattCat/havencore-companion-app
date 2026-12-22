@@ -32,6 +32,7 @@ internal class ReviewDetails(
 ) {
     fun preview(row: Detection): ReviewPreview {
         check(id == row.id && revision in 0 until Long.MAX_VALUE && review_state == row.review_state)
+        check(row.revision == null || row.revision == revision)
         check(person_id == row.person_id && person_name == row.person_name)
         checkIdentity(person_id, person_name)
         check(!embedding_contributed || person_id != null)
@@ -50,13 +51,7 @@ internal class ReviewDetails(
         check(ReviewAction.Correct !in actions || row.namedMatch)
         check(ReviewAction.AddReference !in actions || (row.namedMatch && !embedding_contributed))
         check(evidence_id?.matches(Regex("[0-9a-f]{64}")) == true)
-        val bytes = Base64.getDecoder().decode(requireNotNull(crop_jpeg).also { check(it.length <= 2_000_000) })
-        check(bytes.size >= 4 && bytes[0] == 0xff.toByte() && bytes[1] == 0xd8.toByte() &&
-            bytes[bytes.lastIndex - 1] == 0xff.toByte() && bytes.last() == 0xd9.toByte())
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        check(bounds.outMimeType == "image/jpeg" && bounds.outWidth in 1..512 && bounds.outHeight in 1..512)
-        return ReviewPreview(this, checkNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size)))
+        return ReviewPreview(this, decodeFaceCrop(requireNotNull(crop_jpeg)))
     }
 
     private fun checkIdentity(id: String?, name: String?) {
@@ -123,4 +118,14 @@ internal class ReviewReceipt(
             }
         }
     }
+}
+
+internal fun decodeFaceCrop(encoded: String, limit: Int = 512): Bitmap {
+    val bytes = Base64.getDecoder().decode(encoded.also { check(it.length <= 2_000_000) })
+    check(bytes.size >= 4 && bytes[0] == 0xff.toByte() && bytes[1] == 0xd8.toByte() &&
+        bytes[bytes.lastIndex - 1] == 0xff.toByte() && bytes.last() == 0xd9.toByte())
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    check(bounds.outMimeType == "image/jpeg" && bounds.outWidth in 1..limit && bounds.outHeight in 1..limit)
+    return checkNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
 }

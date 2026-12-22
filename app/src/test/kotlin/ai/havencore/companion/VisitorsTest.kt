@@ -53,6 +53,8 @@ class VisitorsTest {
     private val people = "$root/people"
     private val events = "$root/detections"
     private val snapshot = "$events/$event/snapshot"
+    private val related = "$events/$event/related/v1"
+    private val cleanup = "$events/cleanup/v1"
     private val review = "$events/$event/review/v2"
     private val knownReview = "$events/$other/review/v2"
     private val evidence = "ab".repeat(32)
@@ -99,6 +101,30 @@ class VisitorsTest {
     private fun response(request: RecordedRequest): String {
         val path = request.path!!
         return when {
+            path == cleanup -> {
+                val body = request.json()
+                """{"scope":${body["scope"]},"camera":${body["camera"]},"events":2,"ignored":2,"snapshots":1,"no_face":0}"""
+            }
+            path == "$related?group_revision=$evidence" -> {
+                val items = listOf(event,other,image).map {
+                    """{"id":"$it","camera":"camera.entry","captured_at":"$now","revision":7,
+                        "review_state":"auto","evidence_id":"$evidence","crop_jpeg":"$crop"}"""
+                }
+                """{"token":"$id","items":[${items.joinToString()}]}"""
+            }
+            path == related -> {
+                val items = request.json().getValue("items").jsonArray
+                items.joinToString(prefix = "[", postfix = "]") {
+                    val command = it.jsonObject.getValue("command").jsonObject
+                    val undo = command.getValue("action").jsonPrimitive.content == "undo"
+                    """{"id":${it.jsonObject["id"]},"revision":${if (undo) 9 else 8},"action":${command["action"]},
+                        "review_state":"${if (undo) "auto" else "confirmed"}","request_id":${command["request_id"]},
+                        "person_id":${if (undo) JsonNull else JsonPrimitive(id)},
+                        "person_name":${if (undo) JsonNull else JsonPrimitive("Taylor")},
+                        "embedding_contributed":false,"removed":0,"reference_id":null,
+                        "undo_request_id":${command["undo_request_id"]}}"""
+                }
+            }
             path == cameras -> cameraPage
             path == people -> """{"people":[$person,{"id":"$other","name":"River","access_level":"guest",
                 "image_count":0,"created_at":"$now"}]}"""
@@ -172,7 +198,7 @@ class VisitorsTest {
                 val failure = when {
                     status != 0 -> status
                     photo -> imageStatus
-                    path == review || path == knownReview -> outcome
+                    path == review || path == knownReview || path == related -> outcome
                     else -> 0
                 }
                 if (failure != 0) return MockResponse().setResponseCode(failure).setBody("private error")
@@ -205,7 +231,7 @@ class VisitorsTest {
             it.path == "/leak" || it.path!!.startsWith("/api/face") || it.path!!.startsWith("/api/cameras")
         })
         assertTrue(requests.none { !it.path!!.startsWith("$root/") && it.getHeader("Authorization") != null })
-        assertTrue(writes.all { it.path!!.endsWith("/review/v2") })
+        assertTrue(writes.all { it.path!!.endsWith("/review/v2") || it.path == related || it.path == cleanup })
         assertTrue(privateRequests.all { it.getHeader("Cache-Control") == "no-store" })
     }
 
@@ -281,6 +307,79 @@ class VisitorsTest {
         assertTrue(writes.isEmpty())
     }
 
+    private fun grouped(block: ActivityScenario<MainActivity>.() -> Unit) {
+        val raw = syntheticDoorway(faceOnly = true)
+        val thumb = Bitmap.createScaledBitmap(BitmapFactory.decodeByteArray(raw,0,raw.size), 96,96,true)
+        val encoded = ByteArrayOutputStream().also { thumb.compress(Bitmap.CompressFormat.JPEG,90,it) }
+        val jpeg = java.util.Base64.getEncoder().encodeToString(encoded.toByteArray())
+        history = listOf(unknown.dropLast(1) + ""","revision":7,"appearances":3,"group_revision":"$evidence","thumb_jpeg":"$jpeg"}""")
+        open("Needs review") {
+            await("Photos available · 3")
+            ui.onNodeWithContentDescription("Best face crop").assertExists()
+            render("groups")
+            tap("Unmatched face")
+            await("Related appearances")
+            assertTrue(privateRequests.none { it.path!!.startsWith(related) })
+            tap("Related appearances")
+            await("Selected · 1 / Excluded · 2")
+            block()
+        }
+    }
+
+    @Test fun optInRelatedExclusionsAndUndo() = grouped {
+        ui.onAllNodes(isToggleable())[1].performClick()
+        await("Selected · 2 / Excluded · 1")
+        sheet("related", "Related appearances")
+        ui.onNodeWithText("Taylor").performScrollTo().assertIsDisplayed().performClick()
+        await("Confirm changes")
+        assertTrue(writes.isEmpty())
+        tap("Confirm changes")
+        await("Undo selected reviews")
+        val selected = writes.single().json().getValue("items").jsonArray
+        assertEquals(listOf(event,other), selected.map { it.jsonObject.getValue("id").jsonPrimitive.content })
+        tap("Undo selected reviews")
+        await(app.getString(R.string.vis_undone))
+        val undo = writes.last().json().getValue("items").jsonArray
+        assertEquals(2, writes.size)
+        assertEquals(selected.map { it.jsonObject["command"]!!.jsonObject["request_id"] },
+            undo.map { it.jsonObject["command"]!!.jsonObject["undo_request_id"] })
+    }
+
+    @Test fun staleRelatedClearsAllCropsAndDoesNotRetry() = grouped {
+        tap("Ignore selected")
+        await("Confirm changes")
+        outcome = 409
+        tap("Confirm changes")
+        await(app.getString(R.string.vis_changed))
+        ui.onAllNodesWithContentDescription(app.getString(R.string.vis_crop)).assertCountEquals(0)
+        ui.onNodeWithContentDescription("Best face crop").assertDoesNotExist()
+        assertEquals(1,writes.size)
+    }
+
+    @Test fun relatedRevocationOnResume() = grouped {
+        moveToState(Lifecycle.State.CREATED)
+        status = 403
+        moveToState(Lifecycle.State.RESUMED)
+        await(app.getString(R.string.vis_people_denied))
+        ui.onAllNodesWithContentDescription(app.getString(R.string.vis_crop)).assertCountEquals(0)
+        assertTrue(writes.isEmpty())
+    }
+
+    @Test fun scopedCleanupHasNoApply() = open("Needs review") {
+        await("Preview cleanup")
+        tap("Preview cleanup")
+        await("Ignored only")
+        tap("camera.entry")
+        await("Events · 2\nIgnored · 2\nWithout a face · 0\nSnapshot paths · 1")
+        tap("All unlinked activity")
+        await("Events · 2\nIgnored · 2\nWithout a face · 0\nSnapshot paths · 1")
+        sheet("cleanup", "Preview cleanup")
+        assertEquals(3,writes.size)
+        assertTrue(writes.all { it.path == cleanup })
+        assertEquals("all_unknowns",writes.last().json()["scope"]!!.jsonPrimitive.content)
+        assertEquals("camera.entry",writes.last().json()["camera"]!!.jsonPrimitive.content)
+    }
+
     @Test fun mixedHistoryAndReview() {
         history = listOf(
             activity(1, """"outcome":"no_face","quality_reason":"not_detected","review_eligible":false,"snapshot_available":true"""),
@@ -311,7 +410,7 @@ class VisitorsTest {
             await("Faces shown · 1")
             ui.onAllNodesWithText("Unmatched face").assertCountEquals(1)
             ui.onNodeWithText("Taylor").assertDoesNotExist()
-            assertTrue(privateRequests.any { it.path == "$events?limit=100&unknowns=true" })
+            assertTrue(privateRequests.any { it.path == "$events?limit=100&unknowns=true&grouped=true" })
             tap("Unmatched face")
             preview()
             await("Identify person")

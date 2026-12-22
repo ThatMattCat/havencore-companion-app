@@ -1,8 +1,8 @@
 # Dashboard coverage on Android
 
-Updated 2026-12-22 for CAM-08c phone visits.
-The 20 dashboard pages cover 119 action groups. The phone comparison
-covers 112 groups with 77 native, 15 partial and 20 open. There are 7 dashboard-only groups.
+Updated 2026-12-22 for CAM-08d grouped face review.
+The 20 dashboard pages cover 121 action groups. The phone comparison
+covers 114 groups with 79 native, 15 partial and 20 open. There are 7 dashboard-only groups.
 Count the 6 Android extras and 9 companion settings separately. Each row describes an action group, which
 can include several controls.
 
@@ -317,22 +317,24 @@ metadata and bytes. Use server IDs, never display names, for existing people.
 | Yes | Add reference photo → separate confirmation | `POST /companion/pairing/detections/{event}/review/v2` with add_reference | Change | Require the offered action and current profile. Check the returned reference ID |
 | Yes | Undo last review → restore previous state | `POST /companion/pairing/detections/{event}/review/v2` with undo | Change | Inspect previous identity and state. Undo can remain available after expiry. Never retrain |
 
-### `/people/unknowns` · People → Needs review · HC-16, CAM-01c, CAM-03a and CAM-03d
+### `/people/unknowns` · People → Needs review · HC-16, CAM-01c, CAM-03a, CAM-03d and CAM-08d
 
 Both clients use [versioned review](wire-protocol.md#versioned-detection-review)
-for all changes. The phone needs `people_review`. The dashboard uses its
+and [grouped review](wire-protocol.md#grouped-face-review). The phone needs `people_review`. The dashboard uses its
 separate trusted LAN routes. On a conflict or lost reply, close the form
 and refresh before choosing again. Legacy confirmation can train the
 gallery and is never a fallback.
 
 | Native | Web action → phone | Contract | Access | Acceptance check |
 |---|---|---|---|---|
-| Yes | Browse and refresh review queue, inspect metadata, enlarge and dismiss → snapshot | `GET /companion/pairing/detections?unknowns=true&limit=100`, `GET /companion/pairing/detections/{event}/snapshot` | Read | Require explicit eligibility and a current photo. Changing an open event requires the selected crop and review access. Older responses allow history only |
+| Yes | Browse and refresh best crops, inspect metadata, enlarge and dismiss → snapshot | `GET /companion/pairing/detections?unknowns=true&grouped=true&limit=100`, `GET /companion/pairing/detections/{event}/snapshot` | Read | Require explicit eligibility and a current photo. Changing an open event requires the selected crop and review access. Older responses allow history only |
 | Yes | Select existing person or enter new name → save label | `GET /companion/pairing/people`, `POST /companion/pairing/detections/{event}/review/v2` with label | Change | Check the selected crop, submit one ID or name and verify no reference was added |
 | Yes | Ignore → review row | `POST /companion/pairing/detections/{event}/review/v2` with dismiss | Change | Check the selected crop and confirm first, refresh queue, retain event in history |
+| Yes | Related appearances → select events, label or ignore and undo | `GET /companion/pairing/detections/{event}/related/v1`, `POST /companion/pairing/detections/{event}/related/v1` | Change | Check every included crop and receipt. Exclude any event. No group enrollment. Clear stale or revoked previews |
+| Yes | Preview cleanup → counts | `POST /companion/pairing/detections/cleanup/v1` | Change | Choose ignored or all unlinked events and camera scope. No phone deletion token |
 | Open | Preview a rescan, follow progress, cancel, resume or apply matches → job detail | `POST /face/admin/rescan-unknowns/preview`, `GET /face/admin/rescan-unknowns`, `GET /face/admin/jobs/{job_id}`, `POST /face/admin/jobs/{job_id}/cancel`, `POST /face/admin/jobs/{job_id}/resume`, `POST /face/admin/jobs/{job_id}/apply` | Admin | No paired access. Preview leaves reviews and references unchanged. Check totals, stale reviews and recovery by reading job status. Stop polling on exit |
-| Open | Clear ignored → cleanup | `POST /face/detections/bulk-delete` scope rejected | Admin | Confirm scope, verify row/file totals, retain unreviewed events |
-| Open | Delete all unlinked activity → cleanup | `POST /face/detections/bulk-delete` scope all_unknowns | Admin | Include no-face and unreviewed activity across cameras, require typed DELETE and abort on mismatch |
+| Open | Clear ignored → cleanup | `POST /face/detections/cleanup/v1/apply` scope rejected | Admin | Confirm scope, verify row/file totals, retain unreviewed events |
+| Open | Delete all unlinked activity → cleanup | `POST /face/detections/cleanup/v1/apply` scope all_unknowns | Admin | Include no-face and unreviewed activity in the previewed scope, require typed DELETE and abort on mismatch |
 
 ## Operations
 
@@ -439,7 +441,7 @@ The dashboard calls the following routes directly.
 |---|---|---|
 | Memory and phase | `GET /agent/phase`, `GET /memory/stats`, `GET /memory/l2`, `GET /memory/l3`, `GET /memory/l3/{id}/sources`, `GET /memory/l4`, `GET /memory/l4/proposals`, `GET /memory/runs`, `POST /memory/search` | `POST /agent/phase`, `DELETE /memory/l2/{id}`, `DELETE /memory/l3/{id}`, `POST /memory/l4`, `DELETE /memory/l4/{id}`, `POST /memory/l4/proposals/{id}/approve`, `POST /memory/l4/proposals/{id}/reject`, `POST /memory/runs/trigger` |
 | Routines and reminders | `GET /autonomy/status`, `GET /autonomy/items`, `GET /autonomy/events/summary`, `GET /autonomy/runs`, `GET /autonomy/runs/awaiting`, `WS /ws/autonomy/runs`, `GET /autonomy/reminders` | `POST /autonomy/pause`, `POST /autonomy/resume`, `POST /autonomy/items`, `PATCH /autonomy/items/{id}`, `DELETE /autonomy/items/{id}`, `POST /autonomy/trigger/{id}`, `POST /autonomy/runs/{id}/confirm`, `POST /autonomy/reminders/{task_id}` |
-| Cameras and people | `GET /cameras`, `GET /face/people`, `GET /face/people/{id}`, `GET /face/face_images/{id}/bytes`, `GET /face/detections`, `GET /face/detections/{id}/snapshot`, `GET /face/detections/{id}/review/v2` | `POST /face/people`, `POST /face/detections/{id}/review/v2`. The remaining admin requests are in the open rows above. |
+| Cameras and people | `GET /cameras`, `GET /face/people`, `GET /face/people/{id}`, `GET /face/face_images/{id}/bytes`, `GET /face/detections`, `GET /face/detections/{id}/snapshot`, `GET /face/detections/{id}/review/v2`, `GET /face/detections/{id}/related/v1`, `POST /face/detections/cleanup/v1` | `POST /face/detections/{id}/related/v1`, `POST /face/people`, `POST /face/detections/{id}/review/v2`. The remaining admin requests are in the open rows above. |
 
 ## Repeat the audit
 

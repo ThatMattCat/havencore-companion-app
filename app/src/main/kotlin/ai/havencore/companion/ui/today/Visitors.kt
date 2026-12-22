@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.first
 import android.app.Activity
 import android.app.KeyguardManager
 import android.view.WindowManager
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -107,7 +109,7 @@ internal fun Visitors(url: String, page: Destination, settings: () -> Unit, swit
         else VisitorList(session)
     }
     session.panel?.let { panel ->
-        DetailSheet(session::close) { VisitorDetail(session, panel) }
+        DetailSheet(session::dismiss) { VisitorDetail(session, panel) }
     }
 }
 
@@ -181,6 +183,9 @@ private fun VisitorList(session: VisitorSession) {
                     Caption(if (queue) label(S.vis_queue_count, reviews.size)
                         else label(S.vis_count, events.size, reviews.size))
                     if (!timeline.can_review) Caption(label(S.vis_read_only))
+                    if (queue && timeline.can_review) {
+                        TextButton({ session.previewCleanup(null, false) }) { Text(label(S.vis_cleanup)) }
+                    }
                     if (legacy) Caption(label(S.vis_legacy))
                     if (missingReview) Caption(label(S.vis_retry_photos))
                     if (page == Destination.Detections) {
@@ -201,7 +206,19 @@ private fun VisitorList(session: VisitorSession) {
                         if (queue || (missing && status == S.vis_activity_only)) null else label(status),
                         if (missing) label(S.vis_photo_missing) else null,
                     )
-                    Link(row.activityTitle(),
+                    if (row.thumbnail != null) {
+                        Row(Modifier.fillMaxWidth().clickable { session.inspect(row) }.padding(vertical = Space.md),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
+                            Image(row.thumbnail.asImageBitmap(), label(S.vis_best), Modifier.widthIn(max = HavenTokens.Hero.Disc)
+                                .weight(1f).aspectRatio(1f).clip(MaterialTheme.shapes.large))
+                            Column(Modifier.weight(2f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                                Text(row.activityTitle(), style = MaterialTheme.typography.titleMedium)
+                                Caption(row.camera + "\n" + details.joinToString(" · "))
+                                row.appearances?.takeIf { it > 1 }?.let { Caption(label(S.vis_available, it)) }
+                            }
+                            Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.primary)
+                        }
+                    } else Link(row.activityTitle(),
                         if (session.needsReview(row)) Icons.Rounded.PersonSearch else Icons.Rounded.History,
                         row.camera + "\n" + details.joinToString(" · ")) {
                         session.inspect(row)

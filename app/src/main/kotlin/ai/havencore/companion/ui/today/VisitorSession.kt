@@ -11,7 +11,7 @@ import androidx.compose.runtime.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 
-internal enum class VisitorPanel { Snapshot, Event, Profile, Review, Choose, Confirm, Filters }
+internal enum class VisitorPanel { Snapshot, Event, Profile, Review, Choose, Confirm, Filters, Related, Cleanup }
 
 /** Owned by one resumed, unlocked composition. No profile, draft, photo or
  * pending review survives a pause in a ViewModel, saved state or disk cache. */
@@ -46,6 +46,12 @@ internal class VisitorSession(
     var preview by mutableStateOf<ReviewPreview?>(null)
         private set
     var choice by mutableStateOf<VisitorReview?>(null)
+        private set
+    var related by mutableStateOf<RelatedFaces?>(null)
+        private set
+    var cleanup by mutableStateOf<CleanupCounts?>(null)
+        private set
+    var savedBatch by mutableStateOf<RelatedFaces?>(null)
         private set
     var loading by mutableStateOf(false)
         private set
@@ -83,6 +89,10 @@ internal class VisitorSession(
         reset()
     }
 
+    fun dismiss() {
+        if (savedBatch != null) refresh(result = S.vis_batch_saved) else close()
+    }
+
     fun close() {
         if (saving) return
         request?.cancel()
@@ -94,6 +104,9 @@ internal class VisitorSession(
         profile = null
         photo = null
         frame = null
+        related = null
+        savedBatch = null
+        cleanup = null
         preview = null
         choice = null
         if (page != Destination.People) people = emptyList()
@@ -131,7 +144,7 @@ internal class VisitorSession(
                     status == 403 -> if (page == Destination.Cameras) S.vis_camera_denied else S.vis_people_denied
                     write && (status == 409 || status == 410) -> S.vis_changed
                     write -> S.vis_uncertain
-                    panel == VisitorPanel.Review -> S.vis_preview_failed
+                    panel == VisitorPanel.Review || panel == VisitorPanel.Related -> S.vis_preview_failed
                     status == 404 || status == 410 -> S.vis_missing
                     status == 409 -> S.vis_unavailable
                     else -> S.vis_offline
@@ -141,6 +154,17 @@ internal class VisitorSession(
                     loading = false
                     saving = false
                 }
+            }
+        }
+    }
+
+    private fun expire() {
+        expiry?.cancel()
+        expiry = scope.launch {
+            delay(120_000)
+            if (!saving) {
+                reset()
+                failure = S.vis_expired
             }
         }
     }
@@ -155,15 +179,56 @@ internal class VisitorSession(
                 Destination.People -> people = api.people()
                 else -> timeline = api.timeline(filters, page == Destination.Unknowns)
             }
-            expiry = scope.launch {
-                delay(120_000)
-                if (!saving) {
-                    reset()
-                    failure = S.vis_expired
-                }
-            }
+            expire()
         }
         notice = result
+    }
+
+    fun suggestions() {
+        val current = timeline ?: return
+        val row = event ?: return
+        if (!canReview || loading || row.group_revision == null || panel != VisitorPanel.Event) return
+        frame = null
+        panel = VisitorPanel.Related
+        run { api ->
+            val result = api.related(current, row)
+            if (result.items.size > 1) people = api.people()
+            related = result
+        }
+    }
+
+    fun applySelected(rows: List<FaceAppearance>, target: VisitorReview) {
+        val current = timeline ?: return
+        val group = related ?: return
+        if (loading || savedBatch != null || panel != VisitorPanel.Related) return
+        run(write = true) {
+            val result = it.applyRelated(current, group, rows, target)
+            saving = false
+            // Start the normal private-view timeout again after slow work.
+            expire()
+            savedBatch = result
+        }
+    }
+
+    fun undoSelected() {
+        val current = timeline ?: return
+        val saved = savedBatch ?: return
+        if (loading || panel != VisitorPanel.Related) return
+        run(write = true) {
+            it.applyRelated(current, saved, saved.items, VisitorReview(ReviewAction.Undo))
+            saving = false
+            refresh(result = S.vis_undone)
+        }
+    }
+
+    fun previewCleanup(camera: String?, all: Boolean) {
+        val current = timeline ?: return
+        if (loading || !current.can_review || page != Destination.Unknowns) return
+        panel = VisitorPanel.Cleanup
+        cleanup = null
+        run {
+            cleanup = it.cleanup(current, CleanupScope(if (all) "all_unknowns" else "rejected", camera))
+        }
     }
 
     fun filter() { panel = VisitorPanel.Filters }

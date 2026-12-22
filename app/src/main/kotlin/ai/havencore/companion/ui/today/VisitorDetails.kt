@@ -39,6 +39,8 @@ internal fun VisitorDetail(session: VisitorSession, panel: VisitorPanel) {
                 VisitorPanel.Snapshot -> camera?.name.orEmpty()
                 VisitorPanel.Profile -> person?.name ?: label(S.vis_people)
                 VisitorPanel.Event -> event?.activityTitle() ?: label(S.vis_events)
+                VisitorPanel.Related -> label(S.vis_related)
+                VisitorPanel.Cleanup -> label(S.vis_cleanup)
                 VisitorPanel.Filters -> label(S.vis_filters)
                 VisitorPanel.Review -> label(S.vis_review)
                 VisitorPanel.Choose -> label(if (event?.namedMatch == true) S.vis_correct else S.vis_identify)
@@ -50,12 +52,12 @@ internal fun VisitorDetail(session: VisitorSession, panel: VisitorPanel) {
                     else -> label(S.vis_ignore_title)
                 }
             }
-            RoutineTitle(title, session::close)
+            RoutineTitle(title, session::dismiss)
             if (session.loading) Banner(BannerSeverity.Progress, label(S.vis_loading))
             session.failure?.let { issue ->
                 Warning(label(issue)) {
                     when {
-                        panel == VisitorPanel.Review -> session.refresh()
+                        panel in listOf(VisitorPanel.Review, VisitorPanel.Related, VisitorPanel.Cleanup) -> session.refresh()
                         panel == VisitorPanel.Choose -> session.identify()
                         camera != null -> session.view(camera)
                         event != null -> session.inspect(event)
@@ -63,6 +65,11 @@ internal fun VisitorDetail(session: VisitorSession, panel: VisitorPanel) {
                         else -> session.refresh()
                     }
                 }
+            }
+            if (panel == VisitorPanel.Related || panel == VisitorPanel.Cleanup) {
+                if (panel == VisitorPanel.Related) session.related?.let { RelatedReview(session, it) }
+                else session.cleanup?.let { CleanupPreview(session, it) }
+                return@Column
             }
             if (panel == VisitorPanel.Filters) {
                 EventFilters(session)
@@ -143,6 +150,9 @@ private fun DetectionInfo(session: VisitorSession, event: Detection) {
             Spacer(Modifier.width(Space.sm))
             Text(label(if (event.review_state == "rejected" || session.photoUnavailable(event))
                 S.vis_check_undo else S.vis_review))
+        }
+        if (event.group_revision != null) {
+            OutlinedButton(session::suggestions, actionWidth) { Text(label(S.vis_related)) }
         }
     }
 }

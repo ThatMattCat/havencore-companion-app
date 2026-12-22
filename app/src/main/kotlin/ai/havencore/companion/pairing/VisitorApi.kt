@@ -42,8 +42,12 @@ internal class Detection(
     val person_id: String? = null, val person_name: String? = null, val confidence: Float? = null,
     val quality_score: Float? = null, val age: Int? = null, val sex: String? = null,
     val outcome: String? = null, val quality_reason: String? = null,
+    val group_revision: String? = null, val revision: Long? = null,
+    val appearances: Int? = null, private val thumb_jpeg: String? = null,
     val snapshot_available: Boolean? = null, val review_eligible: Boolean? = null,
 ) {
+    @kotlinx.serialization.Transient val thumbnail = thumb_jpeg?.let { decodeFaceCrop(it, 128) }
+
     // Older responses can describe activity, but cannot authorize a review.
     val reviewable get() = review_eligible == true && snapshot_available == true &&
         outcome == "unknown" && person_id == null && person_name == null &&
@@ -78,7 +82,7 @@ internal class VisitorApi(client: OkHttpClient, private val saved: Pairing) {
             filters.camera?.let { url.addQueryParameter("camera", it) }
             filters.state?.let { url.addQueryParameter("state", it) }
             url.addQueryParameter("limit", filters.limit.toString())
-            if (unknowns) url.addQueryParameter("unknowns", "true")
+            if (unknowns) url.addQueryParameter("unknowns", "true").addQueryParameter("grouped", "true")
         }
         return Request.Builder().url(url.build()).header("Authorization", "Bearer ${saved.credential}")
             .header("Cache-Control", "no-store")
@@ -106,12 +110,19 @@ internal class VisitorApi(client: OkHttpClient, private val saved: Pairing) {
     }
 
     suspend fun timeline(filters: DetectionFilters, unknowns: Boolean) =
-        read<Timeline>(request("detections", filters, unknowns)).also { page ->
+        http.studioRequest(request("detections", filters, unknowns).build(), 25) { body ->
+            require(!body.source().request(8L * 1024 * 1024))
+            json.decodeFromString<Timeline>(body.string())
+        }.also { page ->
             require(page.events.distinctBy { it.id }.size == page.events.size)
             page.events.forEach {
                 uuid(it.id)
                 it.person_id?.let(::uuid)
                 Instant.parse(it.captured_at)
+                if (it.group_revision != null) {
+                    check(unknowns && it.reviewable && it.group_revision.matches(Regex("[0-9a-f]{64}")))
+                    check(requireNotNull(it.revision) >= 0 && requireNotNull(it.appearances) > 0)
+                }
                 check(filters.camera == null || filters.camera == it.camera)
                 check(filters.state == null || filters.state == it.review_state)
             }
@@ -150,14 +161,56 @@ internal class VisitorApi(client: OkHttpClient, private val saved: Pairing) {
             json.decodeFromString<ReviewDetails>(body.string()).preview(event)
         }
 
+    private inline fun <reified T> Request.Builder.jsonPost(command: T) = post(object : RequestBody() {
+        override fun contentType() = "application/json".toMediaType()
+        override fun isOneShot() = true
+        override fun writeTo(sink: BufferedSink) { sink.writeUtf8(json.encodeToString(command)) }
+    })
+
+    suspend fun related(page: Timeline, event: Detection): RelatedFaces {
+        require(page.can_review && event in page.events && event.reviewable)
+        val revision = requireNotNull(event.group_revision)
+        require(revision.matches(Regex("[0-9a-f]{64}")))
+        val path = "detections/${uuid(event.id)}/related/v1?group_revision=$revision"
+        return http.studioRequest(request(path).build(), 25) { body ->
+            require(!body.source().request(4L * 1024 * 1024))
+            json.decodeFromString<RelatedReply>(body.string()).verified(event)
+        }
+    }
+
+    suspend fun applyRelated(page: Timeline, group: RelatedFaces, selected: List<FaceAppearance>,
+                             choice: VisitorReview): RelatedFaces {
+        require(page.can_review && group.anchor in page.events && selected.isNotEmpty())
+        require(selected.all { it in group.items } && selected.distinct().size == selected.size)
+        require(choice.name == null && choice.action in listOf(ReviewAction.Label, ReviewAction.Dismiss, ReviewAction.Undo))
+        val items = selected.map { BatchItem(it.preview.details.id, choice.command(it.preview)) }
+        val path = "detections/${uuid(group.anchor.id)}/related/v1"
+        val saved = read<List<ReviewReceipt>>(request(path).jsonPost(ReviewBatch(group.token, items)))
+        check(saved.size == selected.size)
+        val undo = selected.mapIndexed { index, item ->
+            val result = saved[index]
+            val before = item.preview.details
+            result.verify(before, choice, items[index].command)
+            val previous = PreviousReview(result.request_id, result.action, before.review_state, null, null)
+            val details = ReviewDetails(result.id, result.revision, result.review_state, result.person_id,
+                result.person_name, false, listOf(ReviewAction.Undo), null, null, previous)
+            FaceAppearance(item.time, ReviewPreview(details, null))
+        }
+        return RelatedFaces(group.token, group.anchor, undo)
+    }
+
+    suspend fun cleanup(page: Timeline, scope: CleanupScope): CleanupCounts {
+        require(page.can_review && (scope.camera == null || scope.camera in page.cameras))
+        return read<CleanupCounts>(request("detections/cleanup/v1").jsonPost(scope)).also {
+            check(it.scope == scope.scope && it.camera == scope.camera)
+            check(it.events >= 0 && listOf(it.snapshots, it.ignored, it.no_face).all { n -> n in 0..it.events })
+        }
+    }
+
     suspend fun review(page: Timeline, event: Detection, preview: ReviewPreview, choice: VisitorReview): ReviewReceipt {
         require(preview.details.id == event.id)
         val command = choice.command(preview)
-        val builder = reviewRequest(page, event).post(object : RequestBody() {
-            override fun contentType() = "application/json".toMediaType()
-            override fun isOneShot() = true
-            override fun writeTo(sink: BufferedSink) { sink.writeUtf8(json.encodeToString(command)) }
-        })
+        val builder = reviewRequest(page, event).jsonPost(command)
         return read<ReviewReceipt>(builder).also { it.verify(preview.details, choice, command) }
     }
 }

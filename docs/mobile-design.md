@@ -562,7 +562,7 @@ while a saved photo or linked profile is open. The directory uses initials
 so searching does not fetch every photo. The HC-16 screenshots below show
 the earlier labels.
 
-**Needs review** requests up to 100 eligible faces independently of the
+**Needs review** requests up to 100 unresolved subjects independently of the
 Activity filters. The Review tab opens that list. Activity retains no-face
 events and uncertain identities, including older responses without review
 flags. A photo can remain viewable after review closes.
@@ -578,6 +578,16 @@ Choose **Add reference photo** separately in Activity. The phone shows
 the current profile and asks again before using the face for recognition.
 Undo shows the previous action, profile and status. It can remain
 available after the photo expires.
+
+CAM-08d shows the best available crop and photo count. Open its scene
+and choose **Related appearances** to compare possible matches. Check
+each box individually. Only the first starts selected. Choose an existing
+profile or **Ignore selected**, check the selection again and confirm.
+Use **Undo selected reviews** before the preview expires. Individual
+undo remains in Activity. **Preview cleanup** shows counts for one camera
+or all cameras. There is no phone delete control. See the
+[paired contract](wire-protocol.md#grouped-face-review) and the synthetic
+renders `groups.png`, `related.png` and `cleanup.png`.
 
 The HC-16 review screenshot below shows the earlier confirmation.
 For the current sheets see the synthetic renders `confirm.png`,
