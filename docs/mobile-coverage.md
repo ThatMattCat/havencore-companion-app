@@ -1,6 +1,6 @@
 # Dashboard coverage on Android
 
-Updated 2026-12-22 for CAM-03d face review on both clients.
+Updated 2026-12-22 for CAM-08a visit grants in Permissions.
 The 19 dashboard pages cover 116 action groups. The phone comparison
 covers 110 groups with 76 native, 14 partial and 20 open. There are 6 dashboard-only groups.
 Count the 6 Android extras and 9 companion settings separately. Each row describes an action group, which
@@ -259,6 +259,17 @@ under `/api/companion/pairing`. Current snapshots require exact camera grants.
 Directory, gallery and event access covers household history. Review needs
 a further grant. Open rows refer to private dashboard routes under `/api`.
 
+CAM-08a adds [visit reads](wire-protocol.md#paired-visit-history-cam-08a)
+to the server. Dashboard reads use `GET /camera-visits/access`,
+`GET /camera-visits`, `GET /camera-visits/{visit_id}` and
+`GET /camera-visits/{visit_id}/evidence/{evidence_id}`. The separate phone
+routes are `GET /companion/pairing/visits/access`, `GET /companion/pairing/visits`,
+`GET /companion/pairing/visits/{visit_id}` and
+`GET /companion/pairing/visits/{visit_id}/evidence/{evidence_id}`.
+The timeline and phone UI are pending CAM-08b and CAM-08c. Grant
+editing remains part of the existing Permissions group. These service
+routes add no native coverage.
+
 ### `/cameras` · Devices → Cameras · HC-16
 
 | Native | Web action → phone | Contract | Access | Acceptance check |
@@ -356,7 +367,7 @@ tablet from a phone does not grant access to the dashboard API.
 |---|---|---|---|---|
 | Web | Find devices, revoked pairings, roles and members | `GET /permissions` | Dashboard | Match full IDs, keep revoked devices read-only |
 | Web | Create a pairing invitation | `POST /permissions/invite` | Dashboard | Show the code once, refresh after enrollment |
-| Web | Assign roles or edit individual grants and targets | `GET /permissions/catalog`, `PUT /permissions/devices/{uid}` | Dashboard | Review removals, confirm each new stream and refresh on conflict |
+| Web | Assign roles or edit individual grants and targets | `GET /permissions/catalog`, `PUT /permissions/devices/{uid}` | Dashboard | Review removals, confirm each new stream and refresh on conflict. History uses exact service IDs. Removing a history camera clears its clip and sound targets |
 | Web | Create, update or delete a role | `POST /permissions/roles`, `PUT /permissions/roles/{role_id}`, `DELETE /permissions/roles/{role_id}` | Dashboard | Check propagation and preservation of individual grants on deletion |
 | Web | End kiosk editor access | `DELETE /permissions/devices/{uid}/editor` | Dashboard | Invalidate the editor while keeping the pairing |
 | Web | Revoke a pairing | `POST /permissions/devices/{uid}/revoke` | Dashboard | Deny paired access and leave general push and chat independent |

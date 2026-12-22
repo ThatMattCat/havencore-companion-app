@@ -263,6 +263,34 @@ no request for replay. Reopen a named event in Activity to correct it or
 add a reference. Ignored events can check for undo. Read-only phones
 cannot request the crop. A missing v2 route leaves history readable.
 
+## Paired visit history (CAM-08a)
+
+Server contract for CAM-08c. The current Android app still uses the
+[earlier camera and people APIs](#paired-cameras-and-people). Keep its
+closed `/me` scope list. Discover visit grants separately. Use only the
+paired phone HTTPS client with the same origin and bearer on every GET,
+including each range. Displays are excluded. Never call the dashboard
+or private camera service as a fallback.
+
+All paths below are relative to `/api/companion/pairing/visits`. Require
+`schema_version: 1` on JSON responses. See the server's [field definitions](../../havencore/docs/api-reference.md#authorized-camera-visits).
+
+| GET | Contract |
+|---|---|
+| `/access` | `visit_cameras`, `clip_cameras` and `sound_cameras` are exact camera service ID lists. `people` controls identity details in authorized visits. HA still IDs are separate. |
+| `?camera={id}&limit=50` | `items` newest first with `visit_id`, `camera`, `started_at`, `last_at` and `labels`. Use the opaque `next` UUID as `after` until null. Limit 1–100. Ignore null dashboard fields. |
+| `/{visit_id}?camera={id}` | Summary, ordered `observations` with `member_id` for grouping, `links` and `evidence`. Optional fields can be absent. Only enabled direct links with both camera grants appear. Independent matches need people access. Refetch before following a link. |
+| `/{visit_id}/evidence/{evidence_id}?camera={id}` | `face` and `thumbnail` are PNG and need people access. `clip` is silent MP4 with separate playback access. Expect 200 or 206 for a single valid byte range. Check Content-Range. Treat 416 as unavailable for that range. |
+
+History alone excludes sound-only activity. Sound access adds labels,
+scores and times. Group IDs and sound context remain private. Do not infer
+identity from links. Never cache a route by local revision. Evidence can
+expire or be withdrawn independently. Honor no-store, disable disk caches,
+stop playback and clear private state on lock, pause, account or origin
+change and denial. Handle 401 as invalid credentials, 403 as denied access,
+404 as unavailable and 502/503 as service failure. Reset paging after a
+grant change or invalid cursor (400).
+
 ## Paired routines
 
 [Owner grants and request contract](../../havencore/docs/companion-pairing.md#automation-access-hc-15)

@@ -35,11 +35,19 @@ def check_contracts():
     for module in (server / "api").glob("*.py"):
         src = module.read_text()
         prefix = re.search(r'router = APIRouter\(prefix="([^"]+)"', src)
-        for method, path in re.findall(r'@(?:ws_)?router\.(get|post|delete|patch|put|websocket)\("([^"]*)"', src):
+        prefixes = [prefix[1] if prefix else ""]
+        if module.name == "camera_visits.py":
+            # A shared route factory binds the same GETs to two authorization dependencies.
+            pairing = (module.parent / "pairing.py").read_text()
+            base = re.search(r'router = APIRouter\(prefix="([^"]+)"', pairing)[1]
+            prefixes = re.findall(r'dashboard = routes\("([^"]+)"', src)
+            prefixes += [base + suffix for suffix in re.findall(r'camera_visits\.routes\("([^"]+)"', pairing)]
+        for method, path in re.findall(r'@(?:ws_)?router\.(get|post|delete|patch|put|websocket)\(\s*"([^"]*)"', src):
             if method == "websocket":
                 registered.add(("WS", normalize("/ws" + path)))
             else:
-                registered.add((method.upper(), normalize((prefix[1] if prefix else "") + path)))
+                for mount in prefixes:
+                    registered.add((method.upper(), normalize(mount + path)))
     if 'app.mount("/outputs"' in app:
         registered.add(("GET", "/outputs/{}"))
     cited = {(method, normalize(path)) for method, path in re.findall(
