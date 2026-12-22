@@ -757,6 +757,38 @@ The phone never opens its own camera. The synthetic renders below also
 include `coverage.png`, `guide.png`, `capture.png`, `suggestion.png` and
 `read-coverage.png`.
 
+### Camera release checks
+
+Follow the [operator runbook](../../havencore/docs/services/camera/runbook.md)
+and [owner approvals](../../havencore/docs/next-steps.md#owner-approved-rollout).
+The first decision covers private inventory only. Deploy and verify
+compatible server and dashboard support with new processing off before
+changing either device. Check the approved build, package and signing
+identity against each installation. The [rehearsal APK](companion-roadmap.md#implementation-handoff)
+was a debug build. Record each installation and physical result separately.
+Use synthetic responses until each check and any capture are authorized.
+
+1. **Personal phone.** Check the paired HTTPS origin and exact grants.
+   Keep HA stills, Face events and Needs review separate from [Camera visits](#camera-visits).
+   Check setup, visit, People, clip and sound access independently. Lock,
+   rotate, background and reconnect. After withdrawal, an open crop or
+   playing clip must close and stale links must fail. A missing route on
+   an older server grants no fallback access. Check the saved revision before
+   retrying. [Shadow pause](#camera-setup) leaves legacy routines and the
+   pilot independent. Even a paused source can open a sample on request.
+2. **Shared display.** Check its own pairing, assignment and local
+   switches. No private history, setup, review or phone notices. Test
+   [live tiles](kiosk-design.md#live-camera-tiles) separately from
+   [room messages and public previews](kiosk-design.md#public-camera-activity).
+   Verify muted startup, one audible view, opt-out, interruption and
+   revocation. After removal and reselection require fresh consent.
+3. **Stop or switch back.** If access survives revocation or a private
+   view appears on a display, close the view, stop playback, withdraw
+   affected access and follow the [server stop controls](../../havencore/docs/services/camera/runbook.md#stop-controls).
+   Muting system notices leaves the in-app list available. Recheck old
+   links, current permissions and assignment after recovery. Never
+   restore stale app state to recover a grant or resend a missed notice.
+
 ### Reproduce the camera and people review
 
 ```bash

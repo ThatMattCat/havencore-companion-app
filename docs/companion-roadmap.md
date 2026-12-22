@@ -27,6 +27,21 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **CAM-15b, 2026-12-22 UTC.** The [phone and kiosk release checks](mobile-design.md#camera-release-checks)
+  accompany the [server runbook](../../havencore/docs/services/camera/runbook.md).
+  Hold at the owner's decision on private inventory. Keep server support
+  ahead of client changes. Verified the retained `4b80b31` debug APK
+  against the CAM-15a SHA-256 below.
+  - In a disposable Git export with JDK 17 and SDK 35, ran the offline
+    debug unit tests for camera setup, rules, visits, streams, tiles,
+    room alerts, navigation and speakers. The first run passed 152/153.
+    `householdStaleReceiverLeavesFileLocal` timed out waiting for the
+    simulated receiver picker. All 15 speaker tests passed in isolation.
+    The same 153 tests then passed unchanged. The cause of the first
+    timeout remains open.
+    Mobile coverage checked 20 pages and 181 route references.
+    Documentation only. No install, physical device, household access,
+    live playback or real alerts.
 - **CAM-15a, 2026-12-22 UTC.** For the [pinned release rehearsal](../../havencore/docs/services/camera/verification.md#pinned-release-rehearsal),
   built debug APKs offline from `fd2d338` and the revision here with
   JDK 17, SDK 35 and the four local wake-word models. The revised APK
