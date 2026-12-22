@@ -27,6 +27,23 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **CAM-13a, 2026-12-22 UTC.** The [production path audit](../../havencore/docs/services/camera/readiness.md#clients-and-controls)
+  traced the paired clients against the server. Camera visits can read
+  authorized evidence. Needs review still uses legacy detections. Setup
+  tests local files and pause affects the shadow worker. Shared displays
+  use their own public inbox, optional HA preview and separate HLS grants.
+  No app or wire changes.
+  - The [alert check](../../havencore/docs/services/camera/readiness.md#delivery-boundary)
+    found that an armed agent accepted shadow facts in isolation. Keep
+    the agent's camera alert map empty outside isolated tests. The queue
+    covers delivery isolation and [rule preview limits](../../havencore/docs/services/camera/readiness.md#what-a-preview-proves).
+  - Offline debug assembly and lint passed with 11 existing warnings.
+    All 144 selected tests passed across VisitHistoryTest, VisitorsTest,
+    CameraSetupTest, CameraRulesTest, CameraStreamTest, CameraTileTest,
+    AlertPolicyTest and RoomAlertsTest. Coverage checked 20 pages, 132
+    action groups and 179 route references. These simulated checks leave
+    the full-suite timeout and physical trials open. No device access,
+    installation or real notification.
 - **CAM-12d, 2026-12-22 UTC.** The [isolated release rehearsal](../../havencore/docs/services/camera/verification.md#isolated-release-rehearsal)
   exercised the current client across camera worker rollback and an older
   agent without paired visits or an alert inbox. No new wire fields,
