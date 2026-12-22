@@ -481,8 +481,16 @@ audio and text tracks disabled, no server URL and no platform diagnostics.
 A decoder failure leaves the sequence readable. On a missing file, fetch
 fresh detail before offering the remaining evidence.
 
-The foreground view checks access around list, detail and evidence reads,
-and every ten seconds while idle. A changed grant drops the whole view.
+Evidence IDs must be unique within the visit. A face or thumbnail must
+reference an identified or unmatched face observation on the same member.
+A clip has no observation ID. It must include an object observation for
+its member at or after `start_at` and before `end_at`.
+
+The foreground view checks access around list, detail and evidence reads
+and every ten seconds. After a transfer and on each check with media open,
+refresh detail and compare the entire selected entry, including its owner
+and expiry. If the entry disappeared or changed, discard the media and
+show the refreshed sequence. A changed grant drops the whole view.
 Each page closes after two minutes. A selected file can expire earlier.
 Resume fetches the first page again without restoring the selected file.
 

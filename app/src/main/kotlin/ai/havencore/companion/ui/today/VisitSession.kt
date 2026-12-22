@@ -165,7 +165,13 @@ internal class VisitSession(
                 delay(10_000)
                 val expected = access ?: continue
                 try {
-                    grants(client(), expected)
+                    val api = client()
+                    grants(api, expected)
+                    val visit = detail
+                    val item = selection
+                    if (visit != null && item != null && media != null) {
+                        checkEvidence(api, expected, visit, item)
+                    }
                     if (delivery == null) refreshAlerts(expected)
                 } catch (e: Exception) {
                     ensureActive()
@@ -344,6 +350,19 @@ internal class VisitSession(
         }
     }
 
+    // A mask change or deletion can withdraw bytes without changing phone grants.
+    private suspend fun checkEvidence(
+        api: VisitApi, current: VisitAccess, visit: VisitDetail, item: VisitEvidence,
+    ): Boolean {
+        val fresh = api.detail(current, visit.camera, visit.visit_id)
+        grants(api, current)
+        if (detail !== visit || selection !== item) return false
+        if (item in fresh.evidence && !item.expired) return true
+        detail = fresh
+        closeMedia(S.visit_media_missing)
+        return false
+    }
+
     fun view(item: VisitEvidence) {
         val visit = detail ?: return
         if (item !in visit.evidence) return
@@ -364,8 +383,7 @@ internal class VisitSession(
                 closeMedia(S.visit_media_missing)
                 return@read
             }
-            grants(api, current)
-            if (item.expired) closeMedia(S.visit_media_missing) else media = result
+            if (checkEvidence(api, current, visit, item)) media = result
         }
     }
 }

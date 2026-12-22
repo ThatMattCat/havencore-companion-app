@@ -681,8 +681,11 @@ subjects within this visit. A possible route opens a freshly checked
 visit without transferring a name between cameras.
 
 Choose a thumbnail, face or silent clip to load just that file. Playback
-starts on a tap. Pause, resume, replay or close the clip. If playback is
-unavailable the text sequence still describes signals, sounds and gaps.
+starts on a tap. Pause, resume, replay or close the clip. The phone
+checks the selected file after loading and every ten seconds while open.
+If a mask change or deletion withdraws the file, the phone closes it and
+shows the updated sequence. If playback is unavailable the text sequence
+still describes signals, sounds and gaps.
 Closing the sheet returns to the same page. Locking the phone or leaving
 the app closes the private view. See [paired history](wire-protocol.md#paired-visit-history-cam-08a)
 for scope changes and expiry.

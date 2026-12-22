@@ -27,6 +27,22 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **CAM-14e, 2026-12-22 UTC.** [Paired visits](wire-protocol.md#paired-visit-history-cam-08a)
+  check the exact decision or member and clip interval. The phone
+  rechecks open evidence after transfer and during grant polling.
+  Withdrawal closes the media and refreshes the timeline. No new route,
+  grant or automatic recording. The compiled client read the [generated
+  replay](../../havencore/docs/services/camera/verification.md#private-evidence-and-playback)
+  through captured agent responses and verified the clip bytes.
+  - Offline debug assembly, lint (11 existing warnings) and coverage
+    (20 pages, 179 references) passed. The final full run passed all
+    463 tests, including 44 visit cases, with no skips. Earlier runs
+    saw timing failures in the denial, navigation and studio tests.
+    The denial fixture now waits for the test clock before replying.
+  - Reviewed generated API 35 renders for viewing, withdrawal, expiry
+    and decoder failure. Media3 read the RGB AVC format. The simulator
+    lacked a decoder, so first-frame and playback controls used simulated
+    events. Device decoding and installation remain untested.
 - **CAM-14a, 2026-12-22 UTC.** [Camera setup](mobile-design.md#camera-setup)
   now tests approved private RTSP roles and explains the effect of
   swapping, publishing and pausing. HA availability remains independent.

@@ -79,7 +79,7 @@ internal data class VisitLink(
 }
 
 @Serializable
-internal class VisitEvidence(
+internal data class VisitEvidence(
     val evidence_id: String, val kind: String, val member_id: String, val expires_at: String,
     val observation_id: String? = null, val start_at: String? = null, val end_at: String? = null,
 ) {
@@ -192,6 +192,7 @@ internal class VisitApi(client: OkHttpClient, private val saved: Pairing) {
                 access.checkCamera(peer.camera)
                 require(peer.camera != camera && uuid(peer.visit_id) != id)
             }
+            require(visit.evidence.distinctBy { it.evidence_id }.size == visit.evidence.size)
             for (media in visit.evidence) {
                 uuid(media.evidence_id)
                 uuid(media.member_id)
@@ -199,12 +200,18 @@ internal class VisitApi(client: OkHttpClient, private val saved: Pairing) {
                 when (media.kind) {
                     "clip" -> {
                         require(camera in access.clip_cameras)
-                        require(Instant.parse(media.start_at) < Instant.parse(media.end_at))
-                        require(rows.values.any { it.kind == "object" && it.member_id == media.member_id })
+                        val start = Instant.parse(media.start_at)
+                        val end = Instant.parse(media.end_at)
+                        require(media.observation_id == null && start < end)
+                        require(rows.values.any {
+                            it.kind == "object" && it.member_id == media.member_id &&
+                                Instant.parse(it.observed_at).let { at -> at >= start && at < end }
+                        })
                     }
                     "face", "thumbnail" -> {
                         val owner = rows[media.observation_id]
-                        require(access.people && owner?.face != null && owner.member_id == media.member_id)
+                        require(access.people && owner != null && owner.member_id == media.member_id)
+                        require(owner.face?.outcome in setOf("identified", "unmatched"))
                     }
                     else -> error("Unknown media")
                 }

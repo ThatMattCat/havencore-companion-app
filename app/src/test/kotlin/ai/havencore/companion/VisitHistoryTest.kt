@@ -186,7 +186,10 @@ class VisitHistoryTest {
                 }
                 if (path == item && withdraw) snapshot = feed(id(22), "priority")
                 if (!path.startsWith(root)) return MockResponse().setResponseCode(404)
-                if (revoke != 0) return MockResponse().setResponseCode(revoke)
+                if (revoke != 0) {
+                    if (hold) gate.await(15, TimeUnit.SECONDS)
+                    return MockResponse().setResponseCode(revoke)
+                }
                 if (path == imagePath || path == clipPath) {
                     if (hold) gate.await(15, TimeUnit.SECONDS)
                     return MockResponse().setResponseCode(mediaStatus).addHeader("Location", "$url/leak")
@@ -755,11 +758,43 @@ class VisitHistoryTest {
         showImage()
         sheet("image")
         assertEquals(1, paths.count { it == imagePath })
+        // Deliver the network denial after the test clock has finished advancing.
+        val before = paths.count { it == "$root/access" }
+        hold = true
         revoke = 403
         ui.mainClock.advanceTimeBy(11_000)
+        ui.waitUntil(5000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            paths.count { it == "$root/access" } > before
+        }
+        gate.countDown()
         await(app.getString(R.string.visit_denied))
         cleared()
         render("revoked")
+    }
+
+    @Test fun withdrawnThumbnailClearsOpenMediaWithoutLosingTheSequence() = open {
+        showImage()
+        response = details.replace(photo, id(55))
+        ui.mainClock.advanceTimeBy(11_000)
+        await(app.getString(R.string.visit_media_missing))
+        ui.onNodeWithContentDescription("View thumbnail").assertDoesNotExist()
+        ui.onNodeWithText("Close media").assertDoesNotExist()
+        await("Sequence")
+        assertEquals(1, paths.count { it == imagePath })
+        sheet("withdrawn")
+    }
+
+    @Test fun clipRemovedWhileBytesAreInFlightNeverReachesPlayback() = open {
+        tap(title)
+        hold = true
+        tap("Play silent clip")
+        ui.waitUntil(5000) { shadowOf(Looper.getMainLooper()).idle(); clipPath in paths }
+        response = details.replace(clip, id(56))
+        gate.countDown()
+        await(app.getString(R.string.visit_media_missing))
+        ui.onNodeWithText("Close media").assertDoesNotExist()
+        assertEquals(1, paths.count { it == clipPath })
     }
 
     @Test fun lostClipGrantResetsPageBeforeTransfer() = open {
@@ -917,6 +952,24 @@ class VisitHistoryTest {
         sheet("unsupported")
         await("Sequence")
         assertEquals(1, paths.count { it == clipPath })
+    }
+
+    @Test fun playbackRequiresOneExactOwnerAndAnInRangeSighting() = runBlocking {
+        val grants = api.access()
+        val earlier = "2026-12-20T15:19:59Z"
+        for (bad in listOf(
+            details.replace(photo, clip),
+            details.replace("unmatched", "no_face"),
+            details.replace(""""observation_id":"$first","kind"""", """"observation_id":"${id(10)}","kind""""),
+            details.replace(""""start_at":"$start","end_at":"$last"""", """"start_at":"$earlier","end_at":"$start""""),
+            details.replace(""""start_at":"$start"""", """"start_at":"2026-12-20T15:20:01Z""""),
+            details.replace(""""member_id":"$member","kind":"clip"""", """"member_id":"${id(11)}","kind":"clip""""),
+        )) {
+            assertNotEquals(details, bad)
+            response = bad
+            assertTrue(runCatching { api.detail(grants, "entry", visit) }.exceptionOrNull() is IllegalArgumentException)
+        }
+        assertTrue(paths.none { "/evidence/" in it })
     }
 
     @Test fun malformedAndOutOfScopeResponsesFailClosed() = runBlocking {
