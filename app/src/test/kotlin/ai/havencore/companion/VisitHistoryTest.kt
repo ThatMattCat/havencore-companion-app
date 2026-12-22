@@ -231,6 +231,8 @@ class VisitHistoryTest {
             settings.update(url, "Phone")
             settings.setDefaultAssistantPromptSeen(true)
             settings.setWallDisplayEnabled(false)
+            settings.setPushEnabled(false)
+            settings.setPushEndpoint(null)
             settings.setDynamicColor(false)
         }
     }
@@ -347,6 +349,28 @@ class VisitHistoryTest {
         inbox().sync()
         assertTrue(manager.activeNotifications.isEmpty())
         assertEquals("""{"endpoint":null}""", requests.last().body.readUtf8())
+    }
+
+    @Test fun rollbackWithdrawsNoticeAndRecoveryRetriesOnlyTheLostReceipt() = runBlocking {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        settings.setPushEnabled(true)
+        val delivery = feed()
+        snapshot = delivery
+        lost = true
+        inbox().sync()
+        assertEquals(1, manager.activeNotifications.size)
+
+        // A previous agent has no camera inbox. Keep the receipt across restarts.
+        snapshot = null
+        lost = false
+        inbox().sync()
+        assertTrue(manager.activeNotifications.isEmpty())
+        snapshot = delivery
+        inbox().sync()
+        assertTrue(manager.activeNotifications.isEmpty())
+        assertEquals(listOf("GET", "DELETE", "GET", "GET", "DELETE"),
+            requests.filter { it.path!!.startsWith(inboxPath) }.map { it.method })
+        assertTrue(requests.filter { it.method == "DELETE" }.all { it.path == "$inboxPath/${id(21)}" })
     }
 
     @Test fun postedExpiredForeignMutedAndUnpairedNeverPostOrAcknowledge() = runBlocking {
@@ -731,6 +755,26 @@ class VisitHistoryTest {
         tap("Play silent clip")
         await(app.getString(R.string.room_revoked))
         cleared()
+    }
+
+    @Test fun rollbackClearsVisibleEvidenceAndRecoveryUsesOnlyNewGrants() = open {
+        showImage()
+        revoke = 404 // A pre-visits agent no longer serves the paired routes.
+        ui.mainClock.advanceTimeBy(11_000)
+        await(app.getString(R.string.visit_missing))
+        cleared()
+
+        val before = paths.size
+        permissions = """{"schema_version":1,"visit_cameras":["drive"],"clip_cameras":[],
+            "sound_cameras":[],"people":false,"future_field":true}"""
+        revoke = 0
+        tap("Refresh")
+        await("No visits on this camera")
+        cleared()
+        val recovery = paths.drop(before)
+        assertEquals("$root/access", recovery.first())
+        assertEquals(listOf("$root?camera=drive&limit=50"), recovery.filterNot { it == "$root/access" })
+        assertEquals(1, paths.count { it == imagePath })
     }
 
     @Test fun staleCursorAndServiceFailureRestartAtAccess() = open {

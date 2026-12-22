@@ -27,6 +27,28 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **CAM-12d, 2026-12-22 UTC.** The [isolated release rehearsal](../../havencore/docs/services/camera/verification.md#isolated-release-rehearsal)
+  exercised the current client across camera worker rollback and an older
+  agent without paired visits or an alert inbox. No new wire fields,
+  grants or UI changes.
+  - Two new [visit tests](../app/src/test/kotlin/ai/havencore/companion/VisitHistoryTest.kt)
+    verified that a 404 clears visible evidence and the next refresh
+    uses only the remaining camera grant. Losing a receipt, then the
+    inbox, withdrew the simulated notice. On recovery the phone retried
+    only the receipt. The fixture resets push settings between tests.
+  - An offline OkHttp test passed paired agent responses through the
+    compiled client. The same ten observations survived worker rollback.
+    The phone had no sound grant and received no alarm. Health changed
+    from running to paused. Checked light and dark Robolectric renders of
+    history, revocation and stalled health at 390 dp and 320 dp with 150%
+    text. TalkBack, physical locks, device playback and real notification
+    behavior still need authorized trials. No install or device access.
+  - Debug assembly and lint passed with 11 existing warnings. Coverage
+    checked 20 pages, 132 action groups and 179 route references. All 39
+    visit tests passed. The last full run passed 450 of 451 tests. The
+    speaker selection timeout passed on its own. Earlier runs saw an
+    intermittent visit timeout, a wall-mode assertion and a disconnected
+    Gradle client. Both affected tests also passed on rerun.
 - **CAM-12a, 2026-12-22 UTC.** Open Camera health in [Camera visits](mobile-design.md#camera-visits)
   for the selected camera. The [report](wire-protocol.md#camera-health)
   distinguishes missing readings, past observations and a current zero.
