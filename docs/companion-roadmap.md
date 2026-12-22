@@ -27,6 +27,31 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **CAM-13b, 2026-12-22 UTC.** The [owner review](../../havencore/docs/services/camera/owner-review.md)
+  compares setup, zones, visits, face review, health and policy examples
+  on the dashboard and personal phone. The [phone guide](mobile-design.md#reproduce-the-camera-and-people-review)
+  now identifies file tests, shadow pause scope, legacy reviews and the
+  assumptions behind rule comparisons. Runtime and wire behavior are unchanged.
+  - Eight new Android 35 Robolectric checks use synthetic HTTPS, light
+    800 × 1024 dp and dark 320 × 680 dp with 150% text. Compared 14
+    pairs of renders. Verified keyboard nudging, focus travel, preview,
+    opening health and visit detail, and canceling a label. At large
+    text the camera tabs use icons alone and the visit sequence starts
+    below the first screen. Physical keyboards, TalkBack, insets,
+    movement and playback remain device checks. No installation or live access.
+  - Debug assembly and lint passed with 11 existing warnings. All 111
+    focused tests passed. Coverage checked 20 pages and 179 distinct
+    route references. The first full run passed 458 of 459. A synthetic
+    [kiosk preview](../app/src/test/kotlin/ai/havencore/companion/RoomAlertsTest.kt)
+    captured the failure banner while Hide camera was still visible.
+    All 18 room alert tests passed separately. The test now waits for
+    View camera after checking that the failed frame has disappeared.
+  - The second full run passed 457 of 459, including the kiosk check.
+    `VisitHistoryTest.withdrawalStopsVisiblePhoto` timed out waiting for
+    the denial message. All 41 visit tests passed on rerun. The existing
+    wall switch test in `CompanionNavigationTest` missed the start
+    assertion, then the stop assertion on the two-class rerun. It passed
+    alone. Recheck both failures during CAM-15a. Neither full run was clean.
 - **CAM-13a, 2026-12-22 UTC.** The [production path audit](../../havencore/docs/services/camera/readiness.md#clients-and-controls)
   traced the paired clients against the server. Camera visits can read
   authorized evidence. Needs review still uses legacy detections. Setup

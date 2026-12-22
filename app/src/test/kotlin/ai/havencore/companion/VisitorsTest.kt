@@ -291,9 +291,13 @@ class VisitorsTest {
     }
     private fun open(name: String, block: ActivityScenario<MainActivity>.() -> Unit) {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            await("More")
+            val more = (hasText("More") or hasContentDescription("More")) and isSelectable()
+            ui.waitUntil(8000) {
+                shadowOf(android.os.Looper.getMainLooper()).idle()
+                ui.onAllNodes(more).fetchSemanticsNodes().isNotEmpty()
+            }
             assertTrue(privateRequests.isEmpty())
-            ui.onNode(hasText("More") and isSelectable()).performClick()
+            ui.onNode(more).performClick()
             ui.onNode(hasSetTextAction()).performTextReplacement(name)
             if (name == "Cameras") scenario.render("shortcut")
             tap(name)
@@ -403,6 +407,23 @@ class VisitorsTest {
         assertTrue(writes.all { it.path == cleanup })
         assertEquals("all_unknowns",writes.last().json()["scope"]!!.jsonPrimitive.content)
         assertEquals("camera.entry",writes.last().json()["camera"]!!.jsonPrimitive.content)
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w320dp-h680dp-night-mdpi", fontScale = 1.5f)
+    fun narrowReviewKeyboardCancel() = reviewKeyboardCancel("narrow")
+
+    @Test @Config(qualifiers = "en-rUS-w800dp-h1024dp-mdpi")
+    fun wideReviewKeyboardCancel() = reviewKeyboardCancel("wide")
+
+    private fun reviewKeyboardCancel(size: String) = open("Needs review") {
+        await("Unmatched face")
+        render("$size-inbox")
+        identify()
+        ui.onNodeWithContentDescription(app.getString(R.string.vis_crop)).performScrollTo().assertIsDisplayed()
+        sheet("$size-crop", "Save label")
+        ui.onNodeWithText("Cancel").cameraEnter()
+        await("Identify person")
+        assertTrue(writes.isEmpty())
     }
 
     @Test fun mixedHistoryAndReview() {

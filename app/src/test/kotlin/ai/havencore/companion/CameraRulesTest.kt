@@ -159,6 +159,32 @@ class CameraRulesTest {
         onActivity { renderScreen(name, it, "camera-rules") }
     }
 
+    @Test @Config(qualifiers = "en-rUS-w320dp-h680dp-night-mdpi", fontScale = 1.5f)
+    fun narrowRuleKeyboardPreview() = ruleKeyboardPreview("narrow")
+
+    @Test @Config(qualifiers = "en-rUS-w800dp-h1024dp-mdpi")
+    fun wideRuleKeyboardPreview() = ruleKeyboardPreview("wide")
+
+    private fun ruleKeyboardPreview(size: String) = open {
+        tap("Household timing")
+        tap("Quiet hours")
+        tap(back)
+        tap("Add rule")
+        tap("History")
+        ui.onNodeWithText("Priority").performClick()
+        tap(back)
+        ui.onNodeWithText(compare).cameraEnter()
+        ui.awaitContent(confirm)
+        val away = ui.onNodeWithText("Away")
+        away.performScrollTo().assert(hasText("held by quiet hours", substring = true))
+        render("$size-comparison")
+        away.cameraEnter()
+        ui.onNodeWithText("Proposed · person_1 · Priority").performScrollTo().assertIsDisplayed()
+        render("$size-explanation")
+        assertEquals("preview", changes.single().getValue("action").jsonPrimitive.content)
+        assertFalse(opted)
+    }
+
     @Test fun editCompareAndVerifyNoImplicitConsent() = open {
         ui.awaitContent(invite)
         onActivity { assertTrue(it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0) }

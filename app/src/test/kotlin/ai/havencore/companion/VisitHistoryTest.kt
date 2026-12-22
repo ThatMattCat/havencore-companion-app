@@ -678,6 +678,29 @@ class VisitHistoryTest {
         assertTrue(paths.none { it == previewPath })
     }
 
+    @Test @Config(qualifiers = "en-rUS-w320dp-h680dp-night-mdpi", fontScale = 1.5f)
+    fun narrowVisitKeyboardDetail() = visitKeyboardDetail("narrow")
+
+    @Test @Config(qualifiers = "en-rUS-w800dp-h1024dp-mdpi")
+    fun wideVisitKeyboardDetail() = visitKeyboardDetail("wide")
+
+    private fun visitKeyboardDetail(size: String) = open {
+        await(title)
+        ui.onNodeWithText("Camera health").cameraEnter()
+        await("Receiving frames")
+        render("$size-status")
+        ui.onNodeWithText("Back to visits").cameraEnter()
+        await(title)
+        render("$size-feed")
+        ui.onNodeWithText(title).cameraEnter()
+        await("View thumbnail")
+        sheet("$size-detail")
+        ui.onAllNodes(hasScrollToIndexAction()).onLast().performScrollToNode(hasText("Coverage gap"))
+        ui.onNodeWithText("Coverage gap").assertIsDisplayed()
+        sheet("$size-sequence")
+        assertTrue(paths.none { "/evidence/" in it })
+    }
+
     @Test fun pagesAreBoundToTheSelectedCamera() = open {
         await(title)
         render("history")

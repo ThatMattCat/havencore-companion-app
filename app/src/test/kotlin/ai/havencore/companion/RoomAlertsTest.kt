@@ -586,6 +586,8 @@ class RoomAlertsTest {
         ui.mainClock.advanceTimeBy(2_200)
         ui.awaitContent("Camera unavailable. Check access or try again.")
         ui.onNodeWithContentDescription("Camera view for Front door").assertDoesNotExist()
+        // The error banner can appear one composition before the retry control.
+        ui.awaitContent("View camera")
         shot("failure")
         badFrame = false
         tap("View camera")

@@ -567,6 +567,11 @@ Activity filters. The Review tab opens that list. Activity retains no-face
 events and uncertain identities, including older responses without review
 flags. A photo can remain viewable after review closes.
 
+**Camera activity** and **Needs review** use the existing face service.
+**Camera visits** uses a separate history. An unmatched face in a visit
+does not create a review. At large text, the five camera tabs use icons.
+Use **More** to find these destinations by name.
+
 | Current snapshot | Saved events |
 |---|---|
 | ![Requested doorway still with receipt time and refresh](mobile-design/hc16-snapshot.png) | ![Detection history and camera and status filters](mobile-design/hc16-timeline.png) |
@@ -612,6 +617,9 @@ open one to edit it. Use published zone and line IDs. Return to the draft
 and choose the example rule and UTC time. **Compare dry run** uses
 synthetic observations. Expand an example to see both local times,
 presence, winning rule, alternatives and quiet-hour suppression.
+Read the summary for the effective result. Priority held by quiet hours
+stays in History. The example assumes that the required sensor and
+movement facts exist. It cannot verify that the camera generates them.
 Confirm the change or return to edit. Changing cameras, leaving, rotating
 or locking clears private drafts. If the result is uncertain, refresh
 and check the policy number before another edit.
@@ -638,6 +646,12 @@ The [owner](../../havencore/docs/companion-pairing.md#phone-camera-setup)
 grants setup by camera service ID. Choose one, then adjust the profile,
 approved inputs or retention. Blank capture fields inherit. A new profile
 becomes reusable on the dashboard. A new draft can resume a paused camera.
+
+“Active” currently refers to shadow processing. **Test main stream** and
+**Test sub stream** return dimensions from approved local files. Pausing
+stops this worker. The original face service, routines and kiosk streams
+can continue. Keep [agent camera alerts](../../havencore/docs/companion-pairing.md#camera-alerts)
+off for shadow sources.
 
 Select a zone, exclusion or line. Add a shape and name it. Tap the grid
 to place the selected vertex or select a numbered point and apply X and Y
@@ -706,8 +720,18 @@ include `coverage.png`, `guide.png`, `capture.png`, `suggestion.png` and
 ### Reproduce the camera and people review
 
 ```bash
-./gradlew :app:testDebugUnitTest --tests '*VisitorsTest' --tests '*VisitHistoryTest' --rerun-tasks
+./gradlew :app:testDebugUnitTest --tests '*VisitorsTest' --tests '*VisitHistoryTest' \
+  --tests '*CameraSetupTest' --tests '*CameraRulesTest' --rerun-tasks
 ```
+
+For [CAM-13b](../../havencore/docs/services/camera/owner-review.md#repeat-the-review),
+compare `narrow-*.png` and `wide-*.png` in `app/build/reports/` under
+`camera-setup`, `visits`, `hc16` and `camera-rules`. The new keyboard
+tests use 320 × 680 dp night mode with 150% text and 800 × 1024 dp
+day mode. They scroll and focus selected controls before injecting
+keys. Inspect the first visible screen as well as the scrolled result.
+For example, the phone shows media before the text sequence and
+puts the effective rule outcome above the expanded explanation.
 
 [VisitHistoryTest](../app/src/test/kotlin/ai/havencore/companion/VisitHistoryTest.kt)
 writes synthetic Android 35 activity and sheet renders to

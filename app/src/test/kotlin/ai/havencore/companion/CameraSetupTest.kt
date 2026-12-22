@@ -7,6 +7,7 @@ import ai.havencore.companion.ui.today.ShapeType
 import android.app.KeyguardManager
 import android.os.Looper
 import android.view.WindowManager
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.lifecycle.Lifecycle
@@ -173,6 +174,47 @@ class CameraSetupTest {
     private fun ActivityScenario<MainActivity>.render(name: String) {
         ui.waitForIdle()
         onActivity { renderScreen(name, it, "camera-setup") }
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w320dp-h680dp-night-mdpi", fontScale = 1.5f)
+    fun narrowZoneKeyboardPreview() = zoneKeyboardPreview("narrow")
+
+    @Test @Config(qualifiers = "en-rUS-w800dp-h1024dp-mdpi")
+    fun wideZoneKeyboardPreview() = zoneKeyboardPreview("wide")
+
+    @OptIn(ExperimentalTestApi::class)
+    private fun zoneKeyboardPreview(size: String) = open {
+        ui.awaitContent(geometry)
+        render("$size-start")
+        tap("Pause this camera")
+        render("$size-pause")
+        ui.onNodeWithText("Cancel").cameraEnter()
+        tap("Streams and sensors")
+        ui.onNodeWithText("Test main stream").cameraEnter()
+        ui.awaitContent("main · Pixels 640 × 480")
+        render("$size-inputs")
+        tap(back)
+        ui.onNodeWithText(geometry).cameraEnter()
+        ui.onNodeWithText("Shape name").performScrollTo()
+        render("$size-zone")
+        val point = ui.onNodeWithText("1 · X 0.2 · Y 0.2")
+        point.cameraFocus()
+        point.performKeyInput { pressKey(Key.DirectionRight) }
+        val moved = ui.onNodeWithText("1 · X 0.21 · Y 0.2")
+        moved.assertIsFocused()
+        render("$size-nudge")
+        moved.performKeyInput { pressKey(Key.Tab) }
+        ui.onNodeWithText("2 · X 0.8 · Y 0.2").assertIsFocused()
+        ui.onNodeWithText("Undo").assertIsEnabled()
+        ui.onNodeWithText(back).cameraEnter()
+        preview()
+        ui.awaitContent(confirm)
+        ui.onNodeWithText("Sample detections").performScrollTo()
+        render("$size-walk")
+        assertEquals(listOf("test", "preview"), changes.map { it.getValue("action").jsonPrimitive.content })
+        val zone = changes.last().getValue("draft").jsonObject.getValue("geometry").jsonObject
+            .getValue("zones").jsonArray.single().jsonObject
+        assertEquals("0.21", zone.getValue("polygon").jsonArray.first().jsonArray.first().toString())
     }
 
     @Test fun editsGeometryChecksPreviewAndVerifiesRevision() = open {
