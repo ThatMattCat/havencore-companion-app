@@ -196,11 +196,21 @@ upload paths have separate access rules. No LAN fallback or image URLs.
   `GET cameras/{entity}/snapshot`. Show time since receipt. The source
   does not guarantee capture time. Refresh discards the old photo first.
 - `people_read` grants household-wide history. Use `GET detections` with
-  camera, state and limit or `unknowns=true&limit=100`. Load
-  `GET detections/{id}/snapshot` only in detail. `GET people` returns
-  counts and last detections. `GET people/{id}` adds notes and photo
+  camera, state and limit. Full history includes activity without a usable
+  face. `unknowns=true&limit=100` requests open reviews with a current photo.
+  Load `GET detections/{id}/snapshot` only in detail. A 410 means the photo
+  is unavailable. `GET people` returns photo counts and the last named
+  sighting, including confirmations. `GET people/{id}` adds notes and photo
   metadata. Fetch a reference via `GET people/{id}/images/{image_id}`.
-- `people_review` enables the returned `can_review` flag. Send one
+- CAM-01b adds `outcome` (`identified`, `unknown`, `no_face`, `uncertain`),
+  `quality_reason`, `snapshot_available` and `review_eligible` to each event.
+  The outcome describes capture. Use the current person and review state
+  for later confirmations. A missing label alone cannot establish a new
+  visitor. Older servers omit these fields. The current client ignores
+  added keys. CAM-01c will use them for labels and actions.
+- `people_review` enables the page's `can_review` flag. A review also needs
+  an eligible event. A 409 can mean the evidence expired or changed.
+  A 503 means review availability could not be checked. Send one
   `POST detections/{id}/review` after explicit confirmation. Use
   `action=reject` alone, or `action=confirm` with exactly one existing
   `person_id` or new `name`. Verify event, state and identity. A false
