@@ -5,31 +5,27 @@ Edit this file for project-wide guidance. `CLAUDE.md` imports it.
 
 ## Shared HavenCore project
 
-Read `../havencore/docs/havencore-project.md` for the shared development
-board at the start of a task when the sibling checkout is available.
-Record cross-repository decisions and handoffs there. Keep companion
-implementation status in `docs/companion-roadmap.md`. If the sibling is
-unavailable, keep working here and note any assumptions. Before editing
-the server, follow its own `AGENTS.md`. Never put personal memory data,
-secrets or chat transcripts in project notes.
+The server's [active queue](../havencore/docs/next-steps.md) covers
+both checkouts. For `next` or a request for the next step, run
+`python3 ../havencore/scripts/next-step.py`. Read its output and the
+[workflow](../havencore/docs/next-steps.md#workflow). Skip completed
+items and deployment history. Report an empty queue. Verify one item
+in the current chat. For `fresh next`, follow the workflow to pass the
+entire freshly generated request to one new chat.
 
-When the user says `next` or asks for the next HavenCore step, follow
-the board's **Next steps** instructions. Implement and verify one item
-in this conversation, then update the board. The user can also say
-`fresh next` to explicitly request a new chat for that step. Follow
-the board's handoff instructions for that request.
+Update affected docs in the same change. Record checks, limitations
+and doc updates under the active item and Android implementation
+evidence in `docs/companion-roadmap.md`. Consult the relevant sections
+of the [shared board](../havencore/docs/havencore-project.md) for
+decisions, handoffs and device results. Update it when shared decisions
+or handoffs change. If the sibling is unavailable, keep working here
+and record assumptions. Read the server's AGENTS.md before editing it.
 
-HC-01 through HC-38 are complete on the shared board. For `next` and
-`fresh next`, run `python3 ../havencore/scripts/next-step.py` for the
-current item and section guidance. Read the board selectively and skip
-completed items and deployment history unless needed. For `fresh next`,
-pass the full freshly generated request to the new chat. When the
-queue is empty, report that. Keep the
-[extended tablet trial](docs/kiosk-design.md#extended-device-trial) and
-[dashboard gaps](docs/mobile-coverage.md#remaining-work) separate.
-A coding step alone does not request an install, deployment, device
-access or real notification. Record simulated and hardware results
-separately.
+Keep the [extended tablet trial](docs/kiosk-design.md#extended-device-trial)
+and [dashboard gaps](docs/mobile-coverage.md#remaining-work) separate.
+Coding alone does not request installation, deployment, device access,
+household capture or real notifications. Record simulated and hardware
+results separately. Keep personal data, secrets and transcripts out of notes.
 
 Run `python3 scripts/check-mobile-coverage.py` with the sibling checkout
 when dashboard routes or coverage change. Update the inventory, its totals

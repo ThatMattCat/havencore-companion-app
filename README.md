@@ -863,22 +863,24 @@ typography / shape / motion tokens and component patterns.
 ## Continuing work across repositories
 
 For work across both repositories, open [HavenCore.code-workspace](HavenCore.code-workspace)
-with the two checkouts side by side. The shared development board lives
-in `../havencore/docs/havencore-project.md`. Each checkout has an
-`AGENTS.md` pointing there. The repositories retain separate Git histories.
+with the two checkouts side by side. The [active queue](../havencore/docs/next-steps.md)
+holds current work and handoff instructions. The [shared board](../havencore/docs/havencore-project.md)
+keeps decisions, history and device checks. The repositories retain separate Git histories.
 
 | Where | Command or message | Result |
 |---|---|---|
 | Linux terminal | `haven-next` | Start a new interactive Codex chat with both repositories writable and work on one step. |
 | Linux terminal | `haven-next --show` | Preview the full handoff without starting Codex. |
-| Codex in either checkout | `next` | Work through one step in the current chat, verify it and update the board. |
+| Codex in either checkout | `next` | Verify one step in the current chat and update the queue and affected docs. |
 | Codex with new-thread support | `fresh next` | Request a separate chat to do that work. |
 
 The chat messages are project conventions. On a new Linux host with
 Codex installed, run `./scripts/haven-next` or link that script into a
 directory on your `PATH`. The launcher and `fresh next` use the server's
 `python3 scripts/next-step.py` to pass the first unchecked coding item,
-its description and section guidance to the new chat.
+its description and section guidance to the new chat. The camera run
+continues one verified commit at a time until the coding queue ends,
+work pauses or a decision is needed. Live rollout is separate.
 The launcher keeps normal Codex approval settings and
 opens a single session when work is queued. An empty queue ends the
 launcher without starting a chat. Let the current step finish before starting another.
@@ -886,8 +888,8 @@ launcher without starting a chat. Let the current step finish before starting an
 ## Roadmap
 
 The [shared HC plan](../havencore/docs/havencore-project.md) records
-local verification through HC-38. The server, phone and tablet remain
-on HC-37 with a separate server fix for lights and fans.
+the HC-38 rollout to server, phone and tablet. CAM-12d completed
+an isolated rehearsal. Live camera rollout remains separate.
 The [implementation handoff](docs/companion-roadmap.md#implementation-handoff)
 separates local checks from hardware evidence. The
 [mounted kiosk checks](docs/kiosk-design.md#mounted-tablet-checklist),

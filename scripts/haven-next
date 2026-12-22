@@ -15,19 +15,19 @@ fi
 script=$(realpath -- "${BASH_SOURCE[0]}")
 companion=$(dirname -- "$(dirname -- "$script")")
 server=$(dirname -- "$companion")/havencore
-board=$server/docs/havencore-project.md
+queue=$server/docs/next-steps.md
 
-for file in "$companion/AGENTS.md" "$server/AGENTS.md" "$board"; do
+for file in "$companion/AGENTS.md" "$server/AGENTS.md" "$queue"; do
     if [[ ! -r "$file" ]]; then
         echo "Missing HavenCore project file: $file" >&2
         exit 1
     fi
 done
 
-# Use the same request as fresh next. Keep board text in a single argument.
+# Use the same request as fresh next. Keep queue text in a single argument.
 prompt=$(python3 "$server/scripts/next-step.py")
 if [[ -z "$prompt" ]]; then
-    echo "No unchecked items in the Next steps section of $board"
+    echo "No unchecked items in the Next steps section of $queue"
     exit 0
 fi
 if [[ ${1:-} == --show ]]; then
