@@ -270,7 +270,10 @@ Server contract for CAM-08c. The current Android app still uses the
 closed `/me` scope list. Discover visit grants separately. Use only the
 paired phone HTTPS client with the same origin and bearer on every GET,
 including each range. Displays are excluded. Never call the dashboard
-or private camera service as a fallback.
+or private camera service as a fallback. CAM-08b keeps timeline search
+parameters beyond camera and paging, `edit_cameras`, `moves` and all
+split or merge actions on the dashboard. Refresh the paired list after
+a grouping change. A merged visit can disappear.
 
 All paths below are relative to `/api/companion/pairing/visits`. Require
 `schema_version: 1` on JSON responses. See the server's [field definitions](../../havencore/docs/api-reference.md#authorized-camera-visits).
