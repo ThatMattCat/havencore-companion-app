@@ -65,6 +65,7 @@ class CameraSetupTest {
     @Volatile private var adapter = "fixture"
     @Volatile private var revision = 3
     @Volatile private var denied = false
+    @Volatile private var offline = false
     @Volatile private var revokeOnPreview = false
     @Volatile private var writeStatus = 200
     @Volatile private var mismatched = false
@@ -85,6 +86,7 @@ class CameraSetupTest {
                 requests.add(request)
                 val path = request.path!!
                 if (!path.startsWith(root)) return MockResponse().setResponseCode(404)
+                if (offline) return MockResponse().setResponseCode(503)
                 if (denied) return MockResponse().setResponseCode(403)
                 val json = when (path) {
                     "$root/access" -> """{"schema_version":1,"config_cameras":["porch"]}"""
@@ -187,12 +189,12 @@ class CameraSetupTest {
     private fun zoneKeyboardPreview(size: String) = open {
         ui.awaitContent(geometry)
         render("$size-start")
-        tap("Pause this camera")
+        tap("Pause shadow processing")
         render("$size-pause")
         ui.onNodeWithText("Cancel").cameraEnter()
         tap("Streams and sensors")
-        ui.onNodeWithText("Test main stream").cameraEnter()
-        ui.awaitContent("main · Pixels 640 × 480")
+        ui.onNodeWithText("Test main file").cameraEnter()
+        ui.awaitContent(app.getString(R.string.setup_size, "main", "Local video file", "main", 640, 480))
         render("$size-inputs")
         tap(back)
         ui.onNodeWithText(geometry).cameraEnter()
@@ -237,7 +239,7 @@ class CameraSetupTest {
         render("walk")
         tap(confirm)
         ui.awaitContent(saved)
-        ui.onNodeWithText("Revision 4 · Active").assertExists()
+        ui.onNodeWithText("Revision 4 · Shadow processing enabled").assertExists()
         render("saved")
         assertEquals(2, changes.size)
         val initial = changes.first()
@@ -254,6 +256,29 @@ class CameraSetupTest {
         assertEquals("0.21", mask.getValue("polygon").jsonArray.first().jsonArray.first().toString())
     }
 
+    @Test fun setupOutageClearsPreviouslyTestedSource() = open {
+        tap("Streams and sensors")
+        tap("Test main file")
+        val result = app.getString(R.string.setup_size, "main", "Local video file", "main", 640, 480)
+        ui.awaitContent(result)
+        offline = true
+        tap("Test sub file")
+        ui.awaitContent(app.getString(R.string.vis_offline))
+        ui.onNodeWithText(result).assertDoesNotExist()
+        assertEquals(1, changes.size)
+    }
+
+    @Test fun mirroredBurstsHaveNoProbe() {
+        adapter = "legacy"
+        open {
+            tap("Streams and sensors")
+            ui.onNodeWithText(app.getString(R.string.setup_mirror)).assertExists()
+            ui.onNodeWithText(app.getString(R.string.setup_no_streams)).assertExists()
+            ui.onNodeWithText("Test main file").assertDoesNotExist()
+            assertTrue(changes.isEmpty())
+        }
+    }
+
     @Test fun privateStreamProbeKeepsHaLabelsSeparate() {
         adapter = "rtsp"
         open {
@@ -261,12 +286,12 @@ class CameraSetupTest {
             ui.onNodeWithText("even while paused", substring = true).assertExists()
             ui.onNodeWithText("report availability only", substring = true).assertExists()
             tap("Test sub stream")
-            ui.awaitContent("sub · Pixels 640 × 480")
+            ui.awaitContent(app.getString(R.string.setup_size, "sub", "Private RTSP stream", "sub", 640, 480))
             render("rtsp-probe")
             tap("Swap main and sub streams")
-            ui.onNodeWithText("sub · Pixels 640 × 480").assertDoesNotExist()
+            ui.onNodeWithText(app.getString(R.string.setup_size, "sub", "Private RTSP stream", "sub", 640, 480)).assertDoesNotExist()
             tap("Test main stream")
-            ui.awaitContent("main · Pixels 640 × 480")
+            ui.awaitContent(app.getString(R.string.setup_size, "main", "Private RTSP stream", "sub", 640, 480))
             val change = changes.last()
             assertEquals("main", change.getValue("role").jsonPrimitive.content)
             assertTrue(change.getValue("draft").jsonObject.getValue("reverse_streams").jsonPrimitive.boolean)
@@ -282,8 +307,8 @@ class CameraSetupTest {
 
     @Test fun changingDraftExitsReviewAndStreamTestOnlyReturnsDimensions() = open {
         tap("Streams and sensors")
-        tap("Test main stream")
-        ui.awaitContent("main · Pixels 640 × 480")
+        tap("Test main file")
+        ui.awaitContent(app.getString(R.string.setup_size, "main", "Local video file", "main", 640, 480))
         tap("Analyze microphone sounds")
         tap("Knock")
         tap(back)
@@ -294,10 +319,12 @@ class CameraSetupTest {
         tap(scope)
         render("profile")
         tap(back)
-        tap("Pause this camera")
+        tap("Pause shadow processing")
         assertEquals(2, changes.size)
-        tap("Confirm pause")
-        ui.awaitContent("Revision 4 · Paused")
+        ui.onNodeWithText("routines continue", substring = true).assertExists()
+        tap("Confirm shadow pause")
+        ui.awaitContent("Revision 4 · Shadow processing paused")
+        ui.onNodeWithText(app.getString(R.string.setup_pause_saved)).assertExists()
         assertEquals(setOf("camera","action","expected","schema_version"),changes.last().keys)
     }
 
@@ -319,7 +346,7 @@ class CameraSetupTest {
         tap(confirm)
         ui.awaitContent(app.getString(R.string.setup_unknown))
         tap("Refresh")
-        ui.awaitContent("Revision 4 · Active")
+        ui.awaitContent("Revision 4 · Shadow processing enabled")
         assertEquals(2, changes.size)
     }
 
@@ -351,7 +378,7 @@ class CameraSetupTest {
         ui.onNodeWithText("porch").assertDoesNotExist()
         revision++
         tap("Refresh")
-        ui.awaitContent("Revision 4 · Active")
+        ui.awaitContent("Revision 4 · Shadow processing enabled")
         assertEquals(2, changes.size)
     }
 

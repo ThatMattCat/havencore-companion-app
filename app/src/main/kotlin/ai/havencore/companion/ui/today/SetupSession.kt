@@ -146,7 +146,7 @@ internal class SetupSession(
         if (revision != null) {
             require(current.revision == revision && current.camera.effective == expected)
             require(current.camera.draft.geometry == geometry)
-            notice = S.setup_saved
+            notice = if (expected?.enabled == false) S.setup_pause_saved else S.setup_saved
         }
         settings = current
     }

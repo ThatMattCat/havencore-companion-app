@@ -206,11 +206,11 @@ upload paths have separate access rules. No LAN fallback or image URLs.
   `quality_reason`, `snapshot_available` and `review_eligible` to each event.
   The outcome describes capture. Use the current person and review state
   for later confirmations. A missing label alone cannot establish a new
-  visitor. CAM-01c keeps older responses readable in Activity. The legacy
+  visitor. CAM-01c keeps older responses readable in Face events. The legacy
   zero-quality, null-confidence signature with no person can indicate
   no usable face. Missing eligibility never enables Identify or Ignore.
 - Needs review counts only open (`auto` or `pending`), unlinked `unknown`
-  events with both `review_eligible` and `snapshot_available` true. Activity
+  events with both `review_eligible` and `snapshot_available` true. Face events
   counts this subset within its filtered page. Skip explicitly unavailable
   images. A failed photo load removes the event from the local review count
   until retry or refresh. A queue action also requires a decoded
@@ -284,7 +284,7 @@ foreground, lock, origin, no-store and grant checks as single reviews.
   dismiss, then check the ordered receipt array. Undo with the same
   token, each receipt revision and request ID as `undo_request_id`.
   No new profiles, training or automatic retries. After a conflict
-  or lost reply check Activity. Individual undo remains available there.
+  or lost reply check Face events. Individual undo remains available there.
 - `POST detections/cleanup/v1` also requires `people_review`. Send
   `scope` of `rejected` or `all_unknowns` and optional `camera`.
   Verify scope and camera and show `events`, `ignored`, `no_face` and
@@ -319,7 +319,7 @@ credentials to the dashboard or fall back from a label to legacy confirm.
 
 The current app sends a one-shot POST on confirmation. An uncertain or
 stale result clears the form and requires a list refresh. The app keeps
-no request for replay. Reopen a named event in Activity to correct it or
+no request for replay. Reopen a named event in Face events to correct it or
 add a reference. Ignored events can check for undo. Read-only phones
 cannot request the crop. A missing v2 route leaves history readable.
 
@@ -435,6 +435,7 @@ For `adapter: fixture` or `adapter: rtsp`, use `test` with `role: sub`
 or, when `camera.main` is true, `role: main`. Send the draft to honor
 `reverse_streams`. The supervisor may briefly open this input even
 while paused. Require the matching role and positive `width` and `height`.
+Display the requested role and its input after applying the draft swap.
 Discard previous dimensions on a swap or failed request. Both role
 references, endpoints and their timing stay on the worker. HA main
 and sub labels report availability independently. No video is transferred.
@@ -461,6 +462,12 @@ or private camera service as a fallback. CAM-08b keeps timeline search
 parameters beyond camera and paging, `edit_cameras`, `moves` and all
 split or merge actions on the dashboard. Refresh the paired list after
 a grouping change. A merged visit can disappear.
+
+Visit detail carries no alert decision. Display only an active
+[phone inbox](#camera-alerts) outcome matching both the camera and
+visit ID. Only `posted: true` indicates that the phone reported posting
+a notification. A digest points to the latest included visit. An absent
+entry says nothing about delivery or suppression.
 
 All paths below are relative to `/api/companion/pairing/visits`. Require
 `schema_version: 1` on JSON responses. See the server's [field definitions](../../havencore/docs/api-reference.md#authorized-camera-visits).

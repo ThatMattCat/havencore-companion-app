@@ -129,10 +129,7 @@ internal class RuleSession(
     private suspend fun read(api: CameraRulesApi, camera: String, expected: RuleSettings? = null) {
         val result = api.load(camera, access!!)
         checked()
-        if (expected != null) {
-            require(result == expected)
-            notice = S.setup_saved
-        }
+        if (expected != null) require(result == expected)
         current = result
     }
 
@@ -165,12 +162,18 @@ internal class RuleSession(
 
     private fun save(change: RuleChange) {
         val s = current ?: return
+        val receipt = when {
+            change.action == "consent" -> S.rules_consent_saved
+            review?.unsupported?.isEmpty() == true -> S.rules_saved
+            else -> S.rules_saved_draft
+        }
         request(writing = true) { api ->
             api.save(change)
             if (change.action == "consent") consentChanged()
             guard()
             read(api, s.camera, s.copy(revision = s.revision + 1,
                 settings = change.settings ?: s.settings, opted_in = change.opted_in ?: s.opted_in))
+            notice = receipt
         }
     }
 }

@@ -48,12 +48,12 @@ class CameraRulesTest {
     private val compare = "Compare dry run"
     private val confirm = "Confirm and save rules"
     private val back = "Back to draft"
-    private val saved = "Saved and verified against the active revision."
     @Volatile private var policy = """{"schema_version":1,"delivery":"dry_run","timezone":"UTC",
         "presence_max_age_s":300,"rules":[]}"""
     @Volatile private var revision = 1
     @Volatile private var editor = true
     @Volatile private var revoked = false
+    @Volatile private var offline = false
     @Volatile private var opted = false
     @Volatile private var loseReply = false
     @Volatile private var conflict = false
@@ -85,6 +85,7 @@ class CameraRulesTest {
                 requests.add(request)
                 val path = request.path!!
                 if (!path.startsWith(root)) return MockResponse().setResponseCode(404)
+                if (offline) return MockResponse().setResponseCode(503)
                 if (revoked) return MockResponse().setResponseCode(403)
                 val target = """"schema_version":1,"camera":"${if (wrong) "other" else camera}""""
                 val json = when (path) {
@@ -182,6 +183,8 @@ class CameraRulesTest {
         render("$size-comparison")
         away.cameraEnter()
         ui.onNodeWithText("Proposed · person_1 · History (Priority held by quiet hours)").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Away · person_1 · History (Priority held by quiet hours)").assertExists()
+        ui.onNodeWithText(app.getString(R.string.rules_activation)).assertExists()
         render("$size-explanation")
         assertEquals("preview", changes.single().getValue("action").jsonPrimitive.content)
         assertFalse(opted)
@@ -209,7 +212,7 @@ class CameraRulesTest {
         ui.onNodeWithText("Proposed · person_1 · History (Priority held by quiet hours)").performScrollTo()
         render("explanation")
         tap(confirm)
-        ui.awaitContent(saved)
+        ui.awaitContent(app.getString(R.string.rules_saved))
         ui.onNodeWithText("porch · Policy 2").assertExists()
         assertFalse(opted)
         assertEquals(2, changes.size)
@@ -237,11 +240,11 @@ class CameraRulesTest {
             ui.onNodeWithText(accept).performScrollTo()
             render("invite")
             tap(accept)
-            ui.awaitContent(saved)
+            ui.awaitContent(app.getString(R.string.rules_consent_saved))
             assertTrue(opted)
             tap(invite)
             tap("Opt out of alerts")
-            ui.awaitContent(saved)
+            ui.awaitContent(app.getString(R.string.rules_consent_saved))
             assertFalse(opted)
             assertEquals(2, changes.size)
             assertTrue(changes.all { it["settings"] == JsonNull && "targets" !in it })
@@ -265,6 +268,26 @@ class CameraRulesTest {
             ui.awaitContent(app.getString(R.string.rules_unchecked))
             assertTrue(changes.all { it.getValue("action").jsonPrimitive.content == "preview" })
         }
+    }
+
+    @Test fun unavailableInputsSaveOnlyADraft() {
+        unsupported = null
+        open {
+            tap(compare)
+            ui.awaitContent(app.getString(R.string.rules_unchecked))
+            tap(confirm)
+            ui.awaitContent(app.getString(R.string.rules_saved_draft))
+            assertFalse(opted)
+        }
+    }
+
+    @Test fun interruptedComparisonCannotSave() = open {
+        ui.awaitContent(compare)
+        offline = true
+        tap(compare)
+        ui.awaitContent(app.getString(R.string.vis_offline))
+        ui.onNodeWithText(confirm).assertDoesNotExist()
+        assertTrue(changes.isEmpty())
     }
 
     @Test fun revocationAfterPreviewStopsSave() = open {

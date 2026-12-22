@@ -153,8 +153,9 @@ internal fun CameraSetup(session: SetupSession) {
                 null -> S.setup_unused
             }
             Caption(label(S.setup_revision, settings.revision, label(status)))
+            Caption(label(row.sourceLabel()))
             session.notice?.let {
-                Banner(if (it == S.setup_saved) BannerSeverity.Info else BannerSeverity.Warning, label(it),
+                Banner(if (it == S.setup_saved || it == S.setup_pause_saved) BannerSeverity.Info else BannerSeverity.Warning, label(it),
                     Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
             when {
@@ -256,22 +257,40 @@ private fun Profile(form: Form) {
         form.profileName.isNotEmpty() && !setupName.matches(form.profileName)) { form.profileName = it }
 }
 
+private fun SetupCamera.sourceLabel() = when (adapter) {
+    "fixture" -> S.setup_file
+    "rtsp" -> S.setup_stream
+    "legacy" -> S.setup_mirror
+    "ha" -> S.setup_ha
+    "microphone" -> S.setup_mic
+    else -> S.setup_source_unknown
+}
+
 @Composable
 private fun Inputs(form: Form, session: SetupSession) {
     val row = form.row
     val draft = form.draft
     if (row.adapter == "fixture" || row.adapter == "rtsp") {
-        if (row.adapter == "rtsp") Caption(label(S.setup_rtsp_test))
-        if (row.main) SetupCheck(label(S.setup_swap), draft.reverse_streams) {
+        val file = row.adapter == "fixture"
+        Caption(label(if (file) S.setup_file_test else S.setup_rtsp_test))
+        if (row.main) SetupCheck(label(if (file) S.setup_swap_files else S.setup_swap), draft.reverse_streams) {
             session.discardReview()
             form.draft = draft.copy(reverse_streams = it)
         }
         for (role in if (row.main) listOf("sub", "main") else listOf("sub")) {
             OutlinedButton({
                 session.inspect(SetupChange(row.id, form.current.revision, "test", 1, draft, role = role))
-            }, Modifier.fillMaxWidth()) { Text(label(if (role == "main") S.setup_test_main else S.setup_test_sub)) }
+            }, Modifier.fillMaxWidth()) {
+                Text(label(when (role) {
+                    "main" -> if (file) S.setup_file_main else S.setup_test_main
+                    else -> if (file) S.setup_file_sub else S.setup_test_sub
+                }))
+            }
         }
-        session.tested?.let { Banner(BannerSeverity.Info, label(S.setup_size, it.role, it.width, it.height)) }
+        session.tested?.let {
+            val input = if (!draft.reverse_streams) it.role else if (it.role == "main") "sub" else "main"
+            Banner(BannerSeverity.Info, label(S.setup_size, it.role, label(row.sourceLabel()), input, it.width, it.height))
+        }
     } else Caption(label(S.setup_no_streams))
     if (row.inputs.any { it.label == "main" || it.label == "sub" }) Caption(label(S.setup_ha_status))
     for (input in row.inputs) {

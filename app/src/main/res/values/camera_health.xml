@@ -6,6 +6,8 @@
     <string name="ch_missing">No report available for this camera.</string>
     <string name="ch_offline">Camera health unavailable. Check the connection and refresh.</string>
     <string name="ch_unknown">Unavailable</string>
+    <string name="ch_gaps_summary">Scan gaps since restart · %1$d. Activity may be missing.</string>
+    <string name="ch_sensor_summary">Sensors offline · %1$d</string>
     <string name="ch_running">Receiving frames</string>
     <string name="ch_waiting">Waiting for video</string>
     <string name="ch_stalled">Stream stalled</string>
@@ -13,7 +15,7 @@
     <string name="ch_idle">Between bursts</string>
     <string name="ch_sensor_only">Sensors only</string>
     <string name="ch_ended">Stream ended</string>
-    <string name="ch_paused">Camera paused</string>
+    <string name="ch_paused">Camera worker paused</string>
     <string name="ch_stopped">Service stopped</string>
     <string name="ch_stream">Stream quality</string>
     <string name="ch_last_sample">Last sample · %1$s</string>

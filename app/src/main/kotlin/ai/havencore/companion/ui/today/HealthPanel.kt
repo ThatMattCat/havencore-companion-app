@@ -63,26 +63,12 @@ internal fun HealthPanel(session: VisitSession, report: CameraHealth) {
                     else -> S.ch_waiting
                 }), colors.secondaryContainer, colors.onSecondaryContainer)
                 if (report.status == "stalled") Caption(label(S.ch_gap))
-                report.started_at?.let { Caption(label(S.ch_since, timestamp(it))) }
             }
         }
         if (report.status == "paused" || report.status == "stopped") return@LazyColumn
+        val stream = report.stream
         if (report.status != "sensor_only") {
-            val stream = report.stream
             item {
-                Group(S.ch_stream)
-                Caption(label(S.ch_last_sample, report.last_sample?.let { timestamp(it) } ?: label(S.ch_unknown)))
-                if (stream == null) Caption(label(S.ch_no_stream))
-                else {
-                    Metric(S.ch_lag, stream.lag_ms, S.ch_ms)
-                    Metric(S.ch_limit, stream.target_fps, S.ch_fps)
-                    Metric(S.ch_samples, stream.samples)
-                    Metric(S.ch_repeats, stream.repeated)
-                    Metric(S.ch_gaps, stream.gaps)
-                }
-            }
-            item {
-                Group(S.ch_detector)
                 val fallback = report.backend == "cpu" && stream?.preferred == "coral_usb"
                 val detector = when (report.backend) {
                     "cpu" -> if (fallback) S.ch_fallback else S.ch_cpu
@@ -100,7 +86,29 @@ internal fun HealthPanel(session: VisitSession, report: CameraHealth) {
                 val message = listOfNotNull(label(detector), reason?.let { label(it) }).joinToString("\n")
                 Banner(if (fallback || reason != null) BannerSeverity.Warning else BannerSeverity.Info,
                     message, Modifier.padding(vertical = Space.sm), Icons.Rounded.MonitorHeart)
+                stream?.gaps?.takeIf { it > 0 }?.let {
+                    Text(label(S.ch_gaps_summary, it), color = colors.error)
+                }
                 Caption(label(S.ch_last_scan, report.last_scan?.let { timestamp(it) } ?: label(S.ch_unknown)))
+                Caption(label(S.ch_last_sample, report.last_sample?.let { timestamp(it) } ?: label(S.ch_unknown)))
+            }
+        }
+        report.sensor_offline?.takeIf { it > 0 }?.let { item { Text(label(S.ch_sensor_summary, it), color = colors.error) } }
+        report.started_at?.let { item { Caption(label(S.ch_since, timestamp(it))) } }
+        if (report.status != "sensor_only") {
+            item {
+                Group(S.ch_stream)
+                if (stream == null) Caption(label(S.ch_no_stream))
+                else {
+                    Metric(S.ch_lag, stream.lag_ms, S.ch_ms)
+                    Metric(S.ch_limit, stream.target_fps, S.ch_fps)
+                    Metric(S.ch_samples, stream.samples)
+                    Metric(S.ch_repeats, stream.repeated)
+                    Metric(S.ch_gaps, stream.gaps)
+                }
+            }
+            item {
+                Group(S.ch_detector)
                 if (stream == null) Caption(label(S.ch_no_load))
                 else {
                     Metric(S.ch_scans, stream.scans)

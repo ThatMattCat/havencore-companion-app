@@ -27,6 +27,28 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **CAM-14i, 2026-12-22 UTC.** [Camera controls](mobile-design.md#camera-setup)
+  identify the input and scope a pause to shadow processing. Check
+  [Camera visits](mobile-design.md#camera-visits) for gaps, the last
+  observation and review availability. Face events have a separate
+  queue. Only a current [inbox item](wire-protocol.md#camera-alerts)
+  for that camera and visit supplies an outcome. Posting is a phone
+  receipt. A policy comparison sends no alert. Grants are unchanged.
+  - [Owner review](../../havencore/docs/services/camera/owner-review.md#camera-controls-and-visit-decisions)
+    passed with 19 setup, 52 visit, 45 people and 12 rule tests using
+    synthetic HTTPS responses. Covered empty, offline and denied states,
+    expired media, later identification, revocation, missing inputs and
+    quiet hours. Narrow renders keep the destination names visible.
+    Check individual controls and focus in CAM-14i2.
+  - Debug assembly and lint passed with 11 existing warnings. Mobile
+    coverage checked 20 pages and 181 route references. The first full
+    run passed 472 of 476. The wall listener start assertion at
+    `CompanionNavigationTest.kt:197` passed alone. Three speaker picker
+    waits timed out at `SpeakerTest.kt:224`, `:270` and `:280`. All 15
+    speaker tests passed together on repeat. The second full run
+    passed all 476 tests without code or fixture changes.
+    Keep the CAM-15a recheck. No installation, hardware, TalkBack,
+    rollout or real notifications.
 - **CAM-14h, 2026-12-22 UTC.** [Camera rules](mobile-design.md#camera-rules)
   shows unavailable camera inputs, the affected rule and the effective
   example outcome. Retain the warning before confirmation. Saving a

@@ -99,6 +99,22 @@
         <item quantity="one">%1$d sighting</item>
         <item quantity="other">%1$d sightings</item>
     </plurals>
+    <string name="visit_gap_summary">Coverage interrupted at %1$s · Duration unknown</string>
+    <string name="visit_last">Last observation · %1$s · %2$s</string>
+    <string name="visit_alert_unknown">Recorded alert decision unavailable. Delivery unknown.</string>
+    <string name="visit_alert_record">Phone inbox · %1$s · %2$s</string>
+    <string name="visit_alert_posted">This phone reported posting a notification.</string>
+    <string name="visit_alert_unconfirmed">Delivery unconfirmed.</string>
+    <string name="visit_review_offered">Visit review available. Open the full crop to check it.</string>
+    <string name="visit_review_read_only">Visit review unavailable. This phone needs face review access.</string>
+    <string name="visit_review_poor">No review · No usable face in this view.</string>
+    <string name="visit_review_resolved">No unmatched review · Another view of this track has a match.</string>
+    <string name="visit_review_dismissed">No review · This sighting was dismissed.</string>
+    <string name="visit_review_missing">No review · No full crop available.</string>
+    <string name="visit_review_expired">No review · Crop expired or unavailable.</string>
+    <string name="visit_review_none">No review · No face decision available in this visit.</string>
+    <string name="visit_review_multiple">No visit review available. See each sighting in the sequence.</string>
+    <string name="visit_review_unavailable">No review offered for this crop. Only selected crops in closed visits qualify.</string>
     <string name="visit_review">Review face</string>
     <string name="visit_review_ignore">Remove any name and hide this crop. This decision stays in the visit and cannot be undone.</string>
     <string name="visit_review_dismiss">Confirm dismissal</string>

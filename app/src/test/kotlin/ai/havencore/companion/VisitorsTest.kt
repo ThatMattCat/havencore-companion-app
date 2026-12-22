@@ -438,8 +438,9 @@ class VisitorsTest {
             activity(6, """"outcome":"unknown","snapshot_available":false,"review_eligible":true"""),
             activity(7, """"outcome":"unknown","snapshot_available":true,"review_eligible":true""", "rejected"),
         )
-        open("Camera activity") {
+        open("Face events") {
             await("Events shown · 9 | Needs review · 1")
+            ui.onNodeWithText(app.getString(R.string.vis_source)).assertExists()
             render("mixed")
             await("Taylor")
             tap("Face quality too low")
@@ -470,7 +471,7 @@ class VisitorsTest {
             activity(2, """"quality_score":0.8,"confidence":null"""),
             legacyKnown,
         )
-        open("Camera activity") {
+        open("Face events") {
             await("Events shown · 3 | Needs review · 0")
             await("No usable face")
             await("Taylor")
@@ -489,7 +490,7 @@ class VisitorsTest {
     fun explicitIneligibilityStillAllowsInspection() {
         runBlocking { settings.setDynamicColor(true) }
         history = listOf(activity(1, """"outcome":"unknown","snapshot_available":true,"review_eligible":false"""))
-        open("Camera activity") {
+        open("Face events") {
             await("Events shown · 1 | Needs review · 0")
             render("ineligible")
             tap("Unmatched face")
@@ -573,7 +574,7 @@ class VisitorsTest {
 
     @Test fun wrongMatchRetractsReferenceWithoutLearning() {
         contributed = true
-        open("Camera activity") {
+        open("Face events") {
             await("Taylor")
             tap("Taylor")
             preview()
@@ -598,7 +599,7 @@ class VisitorsTest {
     @Test @Config(qualifiers = "en-rUS-w480dp-h900dp-mdpi")
     fun learningIsSeparateAndUsesTheCurrentProfile() {
         runBlocking { settings.setDynamicColor(true) }
-        open("Camera activity") {
+        open("Face events") {
             await("Taylor")
             tap("Taylor")
             preview()
@@ -621,7 +622,7 @@ class VisitorsTest {
     fun undoIgnoredMatchWithoutPhoto() {
         undoOnly = true
         history = listOf(unknown.replace("auto", "rejected").replace("true", "false"))
-        open("Camera activity") {
+        open("Face events") {
             await("Unmatched face")
             tap("Unmatched face")
             await("Check for undo")
@@ -873,7 +874,7 @@ class VisitorsTest {
         assertEquals(listOf("capture", "save_reference"), actions())
     }
 
-    @Test fun filterAndOpenLinkedProfile() = open("Camera activity") {
+    @Test fun filterAndOpenLinkedProfile() = open("Face events") {
         await("Filter events")
         await("All cameras · Any status · Up to 50")
         render("timeline")
@@ -901,7 +902,7 @@ class VisitorsTest {
         ui.onNodeWithContentDescription("Reference photo").assertDoesNotExist()
     }
 
-    @Test fun filterAllStatesAndLimits() = open("Camera activity") {
+    @Test fun filterAllStatesAndLimits() = open("Face events") {
         await("Filter events")
         for ((choice, wire, limit) in listOf(
             Triple("Automatic", "auto", 100), Triple("Ignored", "rejected", 200),
@@ -917,7 +918,7 @@ class VisitorsTest {
         }
     }
 
-    @Test fun separateSnapshotsNeverReuseTheLastFrame() = open("Camera activity") {
+    @Test fun separateSnapshotsNeverReuseTheLastFrame() = open("Face events") {
         await("Unmatched face")
         repeat(3) {
             imageStatus = 0
@@ -1050,7 +1051,7 @@ class VisitorsTest {
         val lock = shadowOf(app.getSystemService(KeyguardManager::class.java))
         lock.setIsDeviceLocked(true)
         try {
-            open("Camera activity") {
+            open("Face events") {
                 ui.waitForIdle()
                 assertTrue(privateRequests.isEmpty())
             }
@@ -1099,7 +1100,7 @@ class VisitorsTest {
     }
 
     @Test @Config(qualifiers = "en-rUS-w800dp-h1024dp-mdpi")
-    fun personalTabletFilters() = open("Camera activity") {
+    fun personalTabletFilters() = open("Face events") {
         await("Filter events")
         render("tablet")
         tap("Filter events")

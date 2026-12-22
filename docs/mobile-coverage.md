@@ -288,28 +288,28 @@ action group to the comparison and gives ordinary chat no visit access.
 
 | Native | Web action → phone | Contract | Access | Acceptance check |
 |---|---|---|---|---|
-| Part | Filter visits, page through history and inspect a sequence or linked visit → Camera visits | Paired access, list and detail above | Read | Camera filter only. Date, label, zone, direction, person and outcome filters remain dashboard-only. Label gaps and recheck links |
+| Part | Filter visits, page through history and inspect a sequence or linked visit → Camera visits | Paired access, list and detail above | Read | Camera filter only. Date, label, zone, direction, person and outcome filters remain dashboard-only. Show gaps and the last observation before media. Recheck links |
 | Yes | Browse the activity recap, wildlife encounters, clip frames and source visits → Camera visits | `GET /camera-visits/recap`, `GET /camera-visits/{visit_id}/wildlife/{observation_id}`, `GET /companion/pairing/visits/recap`, `GET /companion/pairing/visits/{visit_id}/wildlife/{observation_id}` | Read | Show uncertainty and partial windows. Respect sound and clip grants, discard stale frames and return to the timeline on resume |
 | Yes | Inspect stills and play a silent clip → Camera visits | Paired evidence above | Read | Require people or clip access as appropriate. Start muted, release private media on interruption and recheck access |
-| Yes | Identify, correct or dismiss a face → Camera visits | `POST /camera-visits/{visit_id}/reviews/{evidence_id}`, `POST /companion/pairing/visits/{visit_id}/reviews/{evidence_id}` | Change | Require camera history and review access. Inspect the full crop, confirm once, check the receipt and refresh. No gallery update |
+| Yes | Identify, correct or dismiss a face → Camera visits | `POST /camera-visits/{visit_id}/reviews/{evidence_id}`, `POST /companion/pairing/visits/{visit_id}/reviews/{evidence_id}` | Change | Require camera history and review access. Explain missing offers. Inspect the authorized full crop, confirm once, check the receipt and refresh. No gallery update |
 | Web | Split a track or signal into a new visit or merge closed visits | `POST /camera-visits/{visit_id}/move` | Dashboard | Confirm scope and revisions. Clear stale history and never retry a lost write |
 
 ### `/cameras` · Devices → Cameras · HC-16, CAM-08e–g and CAM-12a–b
 
 | Native | Web action → phone | Contract | Access | Acceptance check |
 |---|---|---|---|---|
-| Yes | Check per-camera coverage, lag, recognition, rejection reasons and load → [Camera visits](mobile-design.md#camera-visits) | `GET /camera-visits/health`, `GET /companion/pairing/visits/health` | Read | Exact visit grant. Gate face and sound metrics separately. Mark expired readings and missing metrics. Keep shared storage and broker status on the dashboard |
+| Yes | Check per-camera coverage, lag, recognition, rejection reasons and load → [Camera visits](mobile-design.md#camera-visits) | `GET /camera-visits/health`, `GET /companion/pairing/visits/health` | Read | Exact visit grant. Gate face and sound metrics separately. Lead with fallback and gaps. Mark expired readings and missing metrics. Keep shared storage and broker status on the dashboard |
 | Part | Inspect camera, linked sensor, availability and zone → list | `GET /companion/pairing/cameras` | Read | Unavailable and unmapped cameras are distinct. Zone suggestions stay in the dashboard |
 | Open | Assign or edit zone and optional display label → camera editor | `PUT /cameras/{entity:path}/zone` | Change | Encode entity, enable Save only for changes, refresh that mapping |
 | Open | Clear assignment by saving a blank zone → remove mapping | `DELETE /cameras/{entity:path}/zone` | Change | Confirm cleared mapping, camera survives |
 | Web | Rehearse camera sensitivity and delay changes on a simulated device | `POST /camera-calibration` | Dashboard | Synthetic examples only. Check bounds and affected automations, review change and restore separately, verify readback and stop on conflicts |
 | Web | Discover HA devices and inspect operator bindings across cameras | `GET /camera-setup` | Dashboard | No registry IDs, secrets, raw states or device writes |
-| Yes | Test approved files or private RTSP streams, tune a camera, preview and save a profile, compare, restore or pause → [Camera setup](mobile-design.md#camera-setup) | `GET /companion/pairing/camera-setup/access`, `GET /companion/pairing/camera-setup`, `POST /companion/pairing/camera-setup`. Dashboard uses `POST /camera-setup` | Change | Require exact configuration grants, fresh preview and expected revision. Read back after a save. No kiosk or automatic retry |
+| Yes | Test approved files or private RTSP streams, tune a camera, preview and save a profile, compare, restore or pause → [Camera setup](mobile-design.md#camera-setup) | `GET /companion/pairing/camera-setup/access`, `GET /companion/pairing/camera-setup`, `POST /companion/pairing/camera-setup`. Dashboard uses `POST /camera-setup` | Change | Show source and shadow pause scope. Require exact configuration grants, fresh preview and expected revision. Read back after a save. No kiosk or automatic retry |
 | Yes | Draw and edit zones, privacy exclusions and directional lines → Camera setup | Same paired setup routes | Change | Named vertex lists, nudges and undo. Keep host masks fixed. Compare synthetic walks and flag exposed areas before confirmation |
 | Yes | Edit activity rules, schedules and quiet hours and compare a dry run → [Camera rules](mobile-design.md#camera-rules) | `GET /companion/pairing/camera-rules/access`, `GET /companion/pairing/camera-rules`, `POST /companion/pairing/camera-rules` | Change | Require setup and explicit editor selection for this camera. Check mode, supported camera inputs, quiet hours and the effective example outcome before confirming. Verify the saved policy revision |
 | Web | Choose private recipients, public room assignments and phone editors | `GET /camera-rules`, `POST /camera-rules` | Dashboard | Recheck pairing, exact grants and assignment. No phone roster access or implied acceptance |
 | Extra | Accept or withdraw private alerts for this phone → Camera rules | Same paired rules routes | Change | Require a current invitation and visit history. Confirm separately |
-| Extra | Open private alerts and digests → Camera visits or notification | [Camera pickup](wire-protocol.md#camera-alerts) and paired visits | Recipient + Read, optional Notify | Fresh delivery and visit checks. Lock, expiry or grant loss closes the view |
+| Extra | Open private alerts and digests → Camera visits or notification | [Camera pickup](wire-protocol.md#camera-alerts) and paired visits | Recipient + Read, optional Notify | Match a current inbox outcome by camera and visit. Missing decisions leave delivery unknown. Lock, expiry or grant loss closes the view |
 | Extra | Open current camera view (implemented) | `GET /companion/pairing/cameras/{entity}/snapshot` | Read | Show receipt age and unknown capture time. Clear on pause and never substitute an event photo |
 
 ### `/people` · More → People · HC-16
@@ -337,7 +337,7 @@ metadata and bytes. Use server IDs, never display names, for existing people.
 | Open | Remove image → gallery | `DELETE /face/people/{person_id}/images/{face_image_id}` | Change | Confirm exact photo, reload when last image disappears |
 | Open | Delete person → profile settings | `DELETE /face/people/{person_id}` | Admin | Confirm identity, inspect cleanup counts, remove cached thumbnails and return to list |
 
-### `/people/detections` · People → Activity · HC-16, CAM-01c and CAM-03d
+### `/people/detections` · People → Face events · HC-16, CAM-01c and CAM-03d
 
 | Native | Web action → phone | Contract | Access | Acceptance check |
 |---|---|---|---|---|

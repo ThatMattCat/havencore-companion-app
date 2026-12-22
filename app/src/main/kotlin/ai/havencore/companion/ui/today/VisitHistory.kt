@@ -166,13 +166,38 @@ internal fun Sequence(session: VisitSession, visit: VisitDetail) {
     LaunchedEffect(selected, session.mediaError) {
         if (selected != null || session.mediaError != null) scroll.scrollToItem(0)
     }
+    val unavailable = session.unavailable
+    val evidence = visit.evidence.filterNot { it.expired || it.evidence_id in unavailable }
+    val reviews = remember(visit, evidence, session.access) {
+        reviewLabels(visit, evidence, session.access?.review == true)
+    }
+    // Only an active, authorized inbox entry for this visit supplies a recorded outcome.
+    val alert = (session.currentAlert?.let { listOf(it) } ?: session.alerts).firstOrNull {
+        it.camera == visit.camera && it.visit_id == visit.visit_id && it.current(Instant.now())
+    }
     LazyColumn(state = scroll, verticalArrangement = Arrangement.spacedBy(Space.md)) {
-        session.currentAlert?.takeIf { it.visit_id == visit.visit_id }?.let { alert ->
-            item { Banner(BannerSeverity.Info, alert.description(), icon = Icons.Rounded.Notifications) }
-        }
         item {
             Text(visit.camera, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             Caption(interval(visit.started_at, visit.last_at))
+            if (selected == null) {
+                val gap = visit.observations.lastOrNull { it.kind == "gap" }
+                if (gap != null) {
+                    Text(label(S.visit_gap_summary, timestamp(gap.observed_at)), color = MaterialTheme.colorScheme.error)
+                    visit.observations.lastOrNull { it.kind != "gap" }
+                        ?.let { Caption(label(S.visit_last, label(visitLabel(it.label)), timestamp(it.observed_at))) }
+                }
+                if (alert == null) Caption(label(S.visit_alert_unknown))
+                else {
+                    val outcome = when (alert.outcome) {
+                        "priority" -> S.rules_priority
+                        "digest" -> S.rules_digest
+                        else -> S.rules_notify
+                    }
+                    Caption(label(S.visit_alert_record, label(outcome), timestamp(alert.observed_at)))
+                    Caption(alert.description())
+                    Caption(label(if (alert.posted) S.visit_alert_posted else S.visit_alert_unconfirmed))
+                }
+            }
         }
         if (selected != null) item {
             EvidenceViewer(session, selected, caption(selected))
@@ -189,9 +214,18 @@ internal fun Sequence(session: VisitSession, visit: VisitDetail) {
         }
         item {
             SectionTitle(S.visit_evidence)
-            if (visit.evidence.isEmpty()) Caption(label(S.visit_no_media))
+            if (evidence.isEmpty()) Caption(label(S.visit_no_media))
+            if ("person" in visit.labels) {
+                val reason = when {
+                    session.access?.review != true -> S.visit_review_read_only
+                    reviews.isEmpty() -> S.visit_review_none
+                    S.visit_review_offered in reviews.values -> S.visit_review_offered
+                    else -> reviews.values.distinct().singleOrNull() ?: S.visit_review_multiple
+                }
+                Caption(label(reason))
+            }
         }
-        items(visit.evidence) { item ->
+        items(evidence) { item ->
             Link(label(item.action()), if (item.clip) Icons.Rounded.PlayCircle else Icons.Rounded.Photo,
                 caption(item)) { session.view(item) }
         }
@@ -205,7 +239,29 @@ internal fun Sequence(session: VisitSession, visit: VisitDetail) {
             SectionTitle(S.visit_sequence)
             if (visit.observations.isEmpty()) Caption(label(S.visit_no_sequence))
         }
-        items(visit.observations) { row -> Observation(row, numbers.getValue(row.member_id)) }
+        items(visit.observations) { row -> Observation(row, numbers.getValue(row.member_id), reviews[row.id]) }
+    }
+}
+
+// Scores and thumbnails never authorize review. A match on this member can
+// explain a missing offer, but never supplies a name for another sighting.
+private fun reviewLabels(visit: VisitDetail, available: List<VisitEvidence>, canReview: Boolean): Map<String, Int> {
+    val faces = visit.observations.filter { it.face != null }
+    val matched = faces.filter { it.face?.outcome == "identified" }.map { it.member_id }.toSet()
+    val crops = visit.evidence.filter { it.kind == "face" }.groupBy { it.observation_id }
+    val current = available.filter { it.kind == "face" }.groupBy { it.observation_id }
+    return faces.associate { row ->
+        val face = checkNotNull(row.face)
+        row.id to when {
+            !canReview -> S.visit_review_read_only
+            current[row.id].orEmpty().any { it.review != null } -> S.visit_review_offered
+            face.reason == "dismissed" -> S.visit_review_dismissed
+            face.outcome == "no_face" || face.reason == "below_quality_floor" -> S.visit_review_poor
+            face.outcome == "unmatched" && row.member_id in matched -> S.visit_review_resolved
+            row.id !in crops -> S.visit_review_missing
+            row.id !in current -> S.visit_review_expired
+            else -> S.visit_review_unavailable
+        }
     }
 }
 
@@ -282,7 +338,7 @@ private fun ReviewVisit(session: VisitSession, before: ReviewPreview) {
 }
 
 @Composable
-private fun Observation(row: VisitObservation, number: Int) {
+private fun Observation(row: VisitObservation, number: Int, review: Int?) {
     val colors = MaterialTheme.colorScheme
     val gap = row.kind == "gap"
     Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
@@ -308,6 +364,7 @@ private fun Observation(row: VisitObservation, number: Int) {
             }
             row.score?.let { Caption(label(S.visit_score, it)) }
             row.face?.let { FaceResult(it) }
+            review?.let { Caption(label(it)) }
             row.spatial.forEach { fact ->
                 val action = when (fact.kind) {
                     "entry" -> S.visit_enter

@@ -453,6 +453,7 @@ class VisitHistoryTest {
             lock.setKeyguardLocked(false)
             tap("Refresh")
             await("3 events · Latest visit")
+            await(app.getString(R.string.visit_alert_posted))
             await("View thumbnail")
             onActivity {
                 assertTrue(it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
@@ -519,7 +520,10 @@ class VisitHistoryTest {
     fun privatePriorityAlertRotationAndExpiry() {
         snapshot = feed(outcome = "priority")
         alert {
-            await("Play silent clip")
+            ui.waitUntil(8000) {
+                shadowOf(Looper.getMainLooper()).idle()
+                ui.onAllNodesWithText("Phone inbox · Priority", substring = true).fetchSemanticsNodes().isNotEmpty()
+            }
             onActivity { renderScreen("priority", it, "visits") }
             snapshot = feed(ttl = 0)
             recreate()
@@ -549,6 +553,9 @@ class VisitHistoryTest {
         await(app.getString(R.string.ch_missing))
         refreshHealth("full")
         await("Receiving frames")
+        ui.onNodeWithText(app.getString(R.string.ch_gaps_summary, 3)).assertExists()
+        ui.onNodeWithText(app.getString(R.string.ch_sensor_summary, 1)).assertExists()
+        ui.onNodeWithText("Coral worker disconnected", substring = true).assertExists()
         render("health")
         scrollTo("Repeated frames")
         ui.onAllNodesWithText("0").onFirst().assertExists()
@@ -572,7 +579,9 @@ class VisitHistoryTest {
             tap("Camera health")
             await("Stream stalled")
             render("health-narrow")
-            scrollTo("Scan gaps")
+            scrollTo("Scan gaps since restart")
+            ui.onNodeWithText(app.getString(R.string.ch_gaps_summary, 7)).assertExists()
+            ui.onAllNodes(hasScrollToIndexAction()).onLast().performScrollToNode(hasText("Scan gaps"))
             ui.onNodeWithText("7").assertExists()
             render("health-gaps")
             scrollTo("Inputs")
@@ -721,9 +730,13 @@ class VisitHistoryTest {
         render("$size-status")
         ui.onNodeWithText("Back to visits").cameraEnter()
         await(title)
+        ui.onNodeWithText("Faces").assertIsDisplayed()
+        ui.onNodeWithText("Review").assertIsDisplayed()
         render("$size-feed")
         ui.onNodeWithText(title).cameraEnter()
-        await("View thumbnail")
+        await(app.getString(R.string.visit_alert_unknown))
+        ui.onNodeWithText("Coverage interrupted", substring = true).assertExists()
+        ui.onNodeWithText("Last observation", substring = true).assertExists()
         sheet("$size-detail")
         ui.onAllNodes(hasScrollToIndexAction()).onLast().performScrollToNode(hasText("Coverage gap"))
         ui.onNodeWithText("Coverage gap").assertIsDisplayed()
@@ -750,6 +763,8 @@ class VisitHistoryTest {
 
     @Test fun checksLinkAgainAndNeverTransfersIdentity() = open {
         tap(title)
+        await(app.getString(R.string.visit_alert_unknown))
+        scrollTo(route)
         await(route)
         sheet("detail")
         tap(route)
@@ -761,6 +776,8 @@ class VisitHistoryTest {
 
     @Test fun linkWithdrawnAtDestinationClearsBothViews() = open {
         tap(title)
+        await(app.getString(R.string.visit_alert_unknown))
+        scrollTo(route)
         await(route)
         destination = other.replace(link, "")
         tap(route)
@@ -772,6 +789,8 @@ class VisitHistoryTest {
 
     @Test fun staleLinkCannotOpenPeer() = open {
         tap(title)
+        await(app.getString(R.string.visit_alert_unknown))
+        scrollTo(route)
         await(route)
         response = details.replace(link, "")
         tap(route)
@@ -805,10 +824,72 @@ class VisitHistoryTest {
         response = if (namedFace) named else offer
     }
 
+    @Test fun visitShowsOnlyMatchingActiveInboxRecord() {
+        snapshot = feed(outcome = "priority")
+        open {
+            await("Active alerts")
+            tap(title)
+            await("Evidence")
+            ui.onNodeWithText("Phone inbox · Priority", substring = true).assertExists()
+            ui.onNodeWithText(app.getString(R.string.visit_alert_unconfirmed)).assertExists()
+            ui.onNodeWithText(app.getString(R.string.visit_alert_unknown)).assertDoesNotExist()
+            scrollTo(route)
+            tap(route)
+            await(app.getString(R.string.visit_alert_unknown))
+            ui.onNodeWithText("Phone inbox", substring = true).assertDoesNotExist()
+        }
+    }
+
+    @Test fun expiredOfferAndPoorViewNeverInviteReview() {
+        reviewVisit()
+        response = offer.replace("2099-", "2001-")
+        open {
+            tap(title)
+            await(app.getString(R.string.visit_review_expired))
+            ui.onNodeWithText("Review face").assertDoesNotExist()
+            ui.onAllNodesWithContentDescription("Close").onLast().performClick()
+            response = details.substringBefore("\"evidence\"") + "\"evidence\":[]}"
+            response = response.replace("\"unmatched\"", "\"no_face\",\"reason\":\"below_quality_floor\"")
+            tap(title)
+            await(app.getString(R.string.visit_review_poor))
+            ui.onNodeWithText("Review face").assertDoesNotExist()
+            assertTrue(paths.none { "/evidence/" in it || "/reviews/" in it })
+        }
+    }
+
+    @Test fun anotherMatchExplainsMissingOfferWithoutCopyingIdentity() {
+        reviewVisit()
+        val match = """{"id":"${id(88)}","member_id":"$member","observed_at":"$last","kind":"object",
+            "label":"person","validity":"current","face":{"outcome":"identified","person_id":"${id(43)}"}}"""
+        response = details.replace("],\n        \"links\"", ",$match],\n        \"links\"")
+        open {
+            tap(title)
+            await(app.getString(R.string.visit_review_resolved))
+            ui.onNodeWithText("Review face").assertDoesNotExist()
+            assertTrue(paths.none { "/evidence/" in it || "/reviews/" in it })
+        }
+    }
+
+    @Test fun failedReviewCropLeavesSequenceWithoutStaleOffer() {
+        reviewVisit()
+        mediaStatus = 404
+        open {
+            tap(title)
+            tap("Review face")
+            await(app.getString(R.string.visit_media_missing))
+            await(app.getString(R.string.visit_review_expired))
+            ui.onNodeWithText("Review face").assertDoesNotExist()
+            assertTrue(reviewPath !in paths)
+            assertEquals(1, paths.count { it == imagePath })
+        }
+    }
+
     @Test fun reviewVisitLabelOnlyAndCancel() {
         reviewVisit()
         open {
             tap(title)
+            await(app.getString(R.string.visit_review_offered))
+            ui.onAllNodesWithText("Review face").assertCountEquals(1)
             tap("Review face")
             await("Identify person")
             sheet("owner-label")
@@ -838,6 +919,8 @@ class VisitHistoryTest {
         lost = true
         open {
             tap(title)
+            await(app.getString(R.string.visit_alert_unknown))
+            scrollTo("Review face")
             tap("Review face")
             await("Correct name")
             sheet("owner-correct")
@@ -991,8 +1074,8 @@ class VisitHistoryTest {
     @Test fun expiredEvidenceIsNeverRequested() = open {
         response = details.replace("2099-", "2001-")
         tap(title)
-        tap("Play silent clip")
-        await(app.getString(R.string.visit_media_missing))
+        await(app.getString(R.string.visit_no_media))
+        ui.onNodeWithText("Play silent clip").assertDoesNotExist()
         assertFalse(clipPath in paths)
         await("Sequence")
     }
@@ -1025,6 +1108,8 @@ class VisitHistoryTest {
         render("narrow")
         mediaStatus = 404
         tap(title)
+        await(app.getString(R.string.visit_alert_unknown))
+        scrollTo("View thumbnail")
         tap("View thumbnail")
         await(app.getString(R.string.visit_media_missing))
         sheet("unavailable")

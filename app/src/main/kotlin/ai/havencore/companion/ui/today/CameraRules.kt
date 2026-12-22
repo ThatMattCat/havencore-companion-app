@@ -93,7 +93,7 @@ internal fun CameraRules(session: RuleSession) {
                 color = MaterialTheme.colorScheme.primary)
             Caption(label(if (policy == null) S.rules_consent_only else S.rules_dry))
             session.notice?.let {
-                Banner(if (it == S.setup_saved) BannerSeverity.Info else BannerSeverity.Warning, label(it),
+                Banner(if (it == S.rules_invalid || it == S.rules_saved_draft) BannerSeverity.Warning else BannerSeverity.Info, label(it),
                     Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
             when {
@@ -324,8 +324,9 @@ private fun ReviewCases(review: RuleReview, policy: RulePolicy, session: RuleSes
         }
         HorizontalDivider()
     }
-    review.cases.firstOrNull { it.case == expanded }?.let {
-        Caption(label(S.rules_example, outcomeLabel(it.after)))
+    val example = review.cases.firstOrNull { it.case == expanded } ?: review.cases.firstOrNull()
+    example?.let {
+        Caption(term(it.case) + " · " + (it.after.rule_id ?: label(S.rules_default)) + " · " + outcomeLabel(it.after))
     }
     Caption(label(if (missing?.isEmpty() == true) S.rules_activation else S.rules_draft_only))
     Button({ session.confirm() }, Modifier.fillMaxWidth().heightIn(min = Layout.TouchTarget)) { Text(label(S.rules_save)) }

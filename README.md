@@ -250,20 +250,30 @@ The phone camera permission and chat camera settings are separate.
 - Open **Devices → Cameras** or search **More** for **Cameras**. Tap a
   camera to request one still. The timer shows when it arrived. The
   camera may supply an older frame. Request a new snapshot to check again.
-- **Activity** lists saved detections. Filter by camera, review status
-  and count. Open the photo or follow a match to **Profiles**. The
+- Open **Face events** (the **Faces** tab) for saved face service
+  detections. Filter by camera, review status and count. Open the
+  photo or follow a match to **Profiles**. The
   people grant includes history and photos from every household camera,
   even those outside the current snapshot list.
 - With review permission, open **Review** for unmatched faces. Open an
   event and tap **Review face**. Check the selected face before saving
   a label. Leave an ambiguous face unassigned. Ignoring keeps the event
-  in Activity.
-- In **Activity**, open a named event to correct or remove a wrong name.
+  in Face events.
+- In **Face events**, open a named event to correct or remove a wrong name.
   A correction can withdraw a reference and affect related matches.
   Labels never add a reference. To use the face for future recognition,
   review the current match and confirm **Add reference photo** separately
   when available. **Undo last review** restores the previous label or
   removes an added reference. It leaves created profiles in place.
+- In **Camera visits**, check the sequence, coverage gaps and
+  [visit reviews](docs/mobile-design.md#camera-visits). Only a current
+  phone inbox entry for that camera and visit can show a recorded
+  alert outcome. An empty inbox leaves delivery unknown.
+- [Camera setup](docs/mobile-design.md#camera-setup) controls shadow
+  processing. Face capture continues after a pause and existing routines
+  can still send alerts. Use [Camera rules](docs/mobile-design.md#camera-rules)
+  to compare examples. Saving preferences, opting in and activating
+  delivery on the server are separate steps.
 
 Leaving the app closes the photo and discards any pending selection.
 If a result is uncertain, refresh history before acting again. These

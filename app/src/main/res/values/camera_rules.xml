@@ -2,7 +2,10 @@
     <string name="rules_title">Camera rules</string>
     <string name="rules_search">Private alerts, recipients, opt in, quiet hours, dry run</string>
     <string name="rules_denied">Ask the owner to select this phone under Rules and recipients for a camera.</string>
-    <string name="rules_dry">Comparisons send no alerts. Delivery needs separate server activation. Leaving clears your draft.</string>
+    <string name="rules_saved">Policy revision saved. Phone consent and server activation are separate.</string>
+    <string name="rules_saved_draft">Policy saved with unverified inputs. Review and save again before activation.</string>
+    <string name="rules_consent_saved">Phone preference saved. Server activation is separate.</string>
+    <string name="rules_dry">Examples test configured inputs and send no alerts. Face capture and existing routines continue independently. Leaving clears your draft.</string>
     <string name="rules_invalid">Check unique rule IDs, the time zone, times, days and conditions. Select at least one mode.</string>
     <string name="rules_header">%1$s · Policy %2$d</string>
     <string name="rules_invite">Private alerts on this phone</string>
@@ -53,8 +56,8 @@
     <string name="rules_sensor">Sensor</string>
     <string name="rules_no_facts">%1$s (camera inputs unverified)</string>
     <string name="rules_example">Example only · %1$s · No alert sent</string>
-    <string name="rules_activation">Saving sends no alerts. Phone consent and server activation are separate.</string>
-    <string name="rules_draft_only">Example only · No alert sent. Review and save again with verified inputs before activation.</string>
+    <string name="rules_activation">Example only · No alert sent. Saving the policy, phone consent and server activation are separate.</string>
+    <string name="rules_draft_only">Example only · No alert sent. Review and save again with verified inputs before activation. Phone consent is separate.</string>
     <string name="rules_review">Current to proposed</string>
     <string name="rules_delta">%1$s to %2$s</string>
     <string name="rules_default">Default</string>

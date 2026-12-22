@@ -140,19 +140,24 @@ internal fun Visitors(url: String, page: Destination, settings: () -> Unit, swit
 @Composable
 private fun VisitorTabs(page: Destination, switch: (Destination) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val compact = LocalDensity.current.fontScale > 1.25f
-    Row(Modifier.fillMaxWidth().padding(bottom = Space.md), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-        visitorPages.forEach { (item, title) ->
-            val selected = page == item
-            val foreground = if (selected) colors.onPrimaryContainer else colors.secondary
-            val name = label(title)
-            Column(Modifier.weight(1f).clip(MaterialTheme.shapes.medium)
-                .background(if (selected) colors.primaryContainer else colors.surface)
-                .selectable(selected, role = Role.Tab) { if (!selected) switch(item) }
-                .heightIn(min = HavenTokens.Layout.TouchTarget).padding(vertical = Space.sm),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Icon(item.icon, if (compact) name else null, tint = foreground)
-                if (!compact) Text(name, style = MaterialTheme.typography.labelMedium, color = foreground)
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = Space.sm)) {
+        val compact = maxWidth < HavenTokens.Layout.TouchTarget * (7 * LocalDensity.current.fontScale)
+        Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+            visitorPages.entries.chunked(if (compact) 3 else visitorPages.size).forEach { group ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    group.forEach { (item, title) ->
+                        val selected = page == item
+                        val foreground = if (selected) colors.onPrimaryContainer else colors.secondary
+                        Column(Modifier.weight(1f).clip(MaterialTheme.shapes.medium)
+                            .background(if (selected) colors.primaryContainer else colors.surface)
+                            .selectable(selected, role = Role.Tab) { if (!selected) switch(item) }
+                            .heightIn(min = HavenTokens.Layout.TouchTarget).padding(vertical = Space.xs),
+                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            if (!compact) Icon(item.icon, null, tint = foreground)
+                            Text(label(title), style = MaterialTheme.typography.labelMedium, color = foreground)
+                        }
+                    }
+                }
             }
         }
     }
@@ -204,6 +209,7 @@ private fun VisitorList(session: VisitorSession) {
             }
             else -> if (timeline != null) {
                 item {
+                    Caption(label(S.vis_source))
                     Caption(if (queue) label(S.vis_queue_count, reviews.size)
                         else label(S.vis_count, events.size, reviews.size))
                     if (!timeline.can_review) Caption(label(S.vis_read_only))

@@ -1,6 +1,8 @@
 <resources>
     <string name="vis_cameras">Cameras</string>
-    <string name="vis_events">Activity</string>
+    <string name="vis_source">Face service events. Review visit crops separately in Visits.</string>
+    <string name="vis_not_offered">No review available for this face event.</string>
+    <string name="vis_events">Faces</string>
     <string name="vis_people">Profiles</string>
     <string name="vis_queue">Review</string>
     <string name="vis_pair">Pair this phone with the selected HTTPS server to open private views.</string>
@@ -22,7 +24,7 @@
     <string name="vis_empty_people">No profiles yet</string>
     <string name="vis_empty_events">No activity in this view</string>
     <string name="vis_empty_unknowns">No faces to review</string>
-    <string name="vis_history">Recent activity</string>
+    <string name="vis_history">Recent face events</string>
     <string name="vis_pending">Pending</string>
     <string name="vis_read_only">View only</string>
     <string name="vis_directory">Known people</string>
@@ -45,7 +47,7 @@
     <string name="vis_queue_heading">Unmatched faces</string>
     <string name="vis_queue_count">Faces shown · %1$d</string>
     <string name="vis_retry_photos">Photo unavailable. Refresh to check again.</string>
-    <string name="vis_legacy">Some events lack review information. You can still view them in Activity.</string>
+    <string name="vis_legacy">Some events lack review information. You can still view them in Face events.</string>
     <string name="vis_access_unknown">Unassigned</string>
     <string name="vis_resident">Resident</string>
     <string name="vis_guest">Guest</string>
@@ -89,7 +91,7 @@
     <string name="vis_create">Create a profile for %1$s?</string>
     <string name="vis_confirm">Save label</string>
     <string name="vis_ignore_title">Ignore this event?</string>
-    <string name="vis_ignore_detail">Clear any name and keep this event in Activity as ignored.</string>
+    <string name="vis_ignore_detail">Clear any name and keep this event in Face events as ignored.</string>
     <string name="vis_review">Review face</string>
     <string name="vis_preview_failed">No verified review is available. Refresh to check the current event.</string>
     <string name="vis_correct">Correct name</string>
@@ -129,7 +131,7 @@
     <string name="vis_selection">Selected · %1$d / Excluded · %2$d</string>
     <string name="vis_ignore_batch">Ignore selected</string>
     <string name="vis_save_batch">Confirm changes</string>
-    <string name="vis_batch_saved">Review saved. You can undo individual changes in Activity.</string>
+    <string name="vis_batch_saved">Review saved. You can undo individual changes in Face events.</string>
     <string name="vis_restore_batch">Restore the selection to Needs review? Selected · %1$d</string>
     <string name="vis_batch_undo">Undo selected reviews</string>
     <string name="vis_batch_done">Done</string>

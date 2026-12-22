@@ -32,6 +32,8 @@ internal class VisitSession(
         private set
     var media by mutableStateOf<VisitMedia?>(null)
         private set
+    var unavailable by mutableStateOf(emptySet<String>())
+        private set
     var review by mutableStateOf<ReviewPreview?>(null)
         private set
     var people by mutableStateOf(emptyList<Person>())
@@ -92,6 +94,7 @@ internal class VisitSession(
         closeMedia()
         hidePreview()
         detail = null
+        unavailable = emptySet()
         opening = false
     }
 
@@ -170,6 +173,9 @@ internal class VisitSession(
                     if (!healthExpired && health?.current(Instant.now()) == false) healthExpired = true
                     if (alerts.isNotEmpty()) alerts = alerts.filter { it.current(Instant.now()) }
                     if (image?.expires?.isAfter(Instant.now()) == false) hidePreview()
+                    detail?.evidence?.forEach {
+                        if (it.evidence_id !in unavailable && it.expired) unavailable += it.evidence_id
+                    }
                     if (selection?.expired == true) closeMedia(S.visit_media_missing)
                 }
             }
@@ -379,7 +385,7 @@ internal class VisitSession(
         val visit = detail ?: return
         if (item !in visit.evidence) return
         closeMedia()
-        if (item.expired) return closeMedia(S.visit_media_missing)
+        if (item.expired || item.evidence_id in unavailable) return closeMedia(S.visit_media_missing)
         selection = item
         read(access) { api, current ->
             val result = try {
@@ -392,6 +398,7 @@ internal class VisitSession(
                 val fresh = api.detail(current, visit.camera, visit.visit_id)
                 grants(api, current)
                 detail = fresh
+                unavailable += item.evidence_id
                 closeMedia(S.visit_media_missing)
                 return@read
             }

@@ -141,8 +141,12 @@ private fun PrivateImage(session: VisitorSession) {
 @Composable
 private fun DetectionInfo(session: VisitorSession, event: Detection) {
     val colors = MaterialTheme.colorScheme
+    Caption(label(S.vis_source))
     StatusPill(label(event.statusTitle(session)), colors.secondaryContainer, colors.onSecondaryContainer)
     if (session.photoUnavailable(event)) Caption(label(S.vis_photo_missing))
+    else if (!session.loading && !session.canReview) {
+        Caption(label(if (session.timeline?.can_review == true) S.vis_not_offered else S.vis_read_only))
+    }
     if (!event.noFace) {
         event.confidence?.let { Caption(label(S.vis_confidence, it)) }
         event.quality_score?.let { Caption(label(S.vis_quality, it)) }

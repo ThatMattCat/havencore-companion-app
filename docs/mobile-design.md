@@ -556,21 +556,21 @@ show time since receipt and a button to request another frame.
 |---|---|
 | ![Camera list with two available cameras and one unavailable](mobile-design/hc16-light.png) | ![Same cameras in the dark theme](mobile-design/hc16-night.png) |
 
-In CAM-01c, open **Camera activity** for history. The counts cover events
+Open **Face events** or the **Faces** tab for history. The counts cover events
 shown and how many need review. Filters preserve camera, status and limit
 while a saved photo or linked profile is open. The directory uses initials
 so searching does not fetch every photo. The HC-16 screenshots below show
 the earlier labels.
 
 **Needs review** requests up to 100 unresolved subjects independently of the
-Activity filters. The Review tab opens that list. Activity retains no-face
+filters in **Face events**. The Review tab opens that list. History retains no-face
 events and uncertain identities, including older responses without review
 flags. A photo can remain viewable after review closes.
 
-**Camera activity** and **Needs review** use the existing face service.
+**Face events** and **Needs review** use the existing face service.
 **Camera visits** keeps its own history and reviews. An unmatched visit
-stays out of **Needs review**. At large text, the five camera tabs use icons.
-Use **More** to find these destinations by name.
+stays out of **Needs review**. On narrow screens or with large text, the five camera tabs
+wrap into labeled rows. **More** also lists these destinations by name.
 
 | Current snapshot | Saved events |
 |---|---|
@@ -579,7 +579,7 @@ Use **More** to find these destinations by name.
 CAM-03d adds **Review face** after opening an event. Check the selected
 crop, camera, time and current name. A label changes the event without
 adding a reference. A correction warns when it will retract a reference.
-Choose **Add reference photo** separately in Activity. The phone shows
+Choose **Add reference photo** separately in Face events. The phone shows
 the current profile and asks again before using the face for recognition.
 Undo shows the previous action, profile and status. It can remain
 available after the photo expires.
@@ -589,7 +589,7 @@ and choose **Related appearances** to compare possible matches. Check
 each box individually. Only the first starts selected. Choose an existing
 profile or **Ignore selected**, check the selection again and confirm.
 Use **Undo selected reviews** before the preview expires. Individual
-undo remains in Activity. **Preview cleanup** shows counts for one camera
+undo remains in Face events. **Preview cleanup** shows counts for one camera
 or all cameras. There is no phone delete control. See the
 [paired contract](wire-protocol.md#grouped-face-review) and the synthetic
 renders `groups.png`, `related.png` and `cleanup.png`.
@@ -617,7 +617,8 @@ open one to edit it. Use published zone and line IDs. Return to the draft
 and choose the example rule and UTC time. **Compare dry run** uses
 synthetic observations. Expand an example to see both local times,
 presence, winning rule, alternatives and quiet-hour suppression.
-The summary and expanded result show the effective outcome. Priority
+The expanded result shows the effective outcome. The save section
+repeats the expanded case or the first case when all are collapsed. Priority
 held by quiet hours stays in History. If the camera lacks a requested
 input, check the rule ID and condition. A dwell time needs an exact
 timer for that zone and class. A failed check or unavailable camera
@@ -651,14 +652,17 @@ grants setup by camera service ID. Choose one, then adjust the profile,
 approved inputs or retention. Blank capture fields inherit. A new profile
 becomes reusable on the dashboard. A new draft can resume a paused camera.
 
-“Active” currently refers to shadow processing. **Test main stream** and
-**Test sub stream** briefly open the selected file or private RTSP
-feed, even while paused. Only dimensions return. Home Assistant main
+The revision shows whether shadow processing is enabled. The source
+identifies a local file, private RTSP stream, mirrored face service
+bursts or sensor input. Only files and RTSP offer sample tests. These
+can read a sample even while paused. Read the requested role, actual
+input after any swap and dimensions together. Home Assistant main
 and sub labels report availability independently. Swapping the video
 roles moves their timing with them. Publishing a new RTSP session opens
 the preview. Positive pre-roll also buffers main video in memory.
-Pausing stops this worker. The original face service, routines and kiosk streams
-can continue. Keep [agent camera alerts](../../havencore/docs/companion-pairing.md#camera-alerts)
+**Pause shadow processing** stops only this worker. Face capture,
+routines and kiosk streams can continue. Existing routines can still
+send alerts. Keep [agent camera alerts](../../havencore/docs/companion-pairing.md#camera-alerts)
 off for shadow sources.
 
 Select a zone, exclusion or line. Add a shape and name it. Tap the grid
@@ -684,6 +688,14 @@ page. Open a row to see the sequence in local time. Numbers distinguish
 subjects within this visit. A possible route opens a freshly checked
 visit without transferring a name between cameras.
 
+Check the most recent coverage gap and last visible observation above
+the evidence. **Phone inbox** shows a recorded outcome only for a current
+entry matching the camera and visit. The app distinguishes a reported
+notification post from unconfirmed delivery. A digest points to its
+latest visit.
+An empty or unavailable inbox leaves the decision unknown. A rule example
+cannot establish delivery.
+
 Choose a thumbnail, face or silent clip to load just that file. Playback
 starts on a tap. Pause, resume, replay or close the clip. The phone
 checks the selected file after loading and every ten seconds while open.
@@ -696,6 +708,9 @@ for scope changes and expiry.
 
 CAM-14e2 · In a closed visit, **Review face** opens an eligible crop
 when the server offers [review](wire-protocol.md#visit-face-review).
+Check the sequence for reasons a review may be missing. A poor view,
+expired crop or later match on the same track may leave no unmatched
+review. A match never assigns a name to the earlier view.
 Check the picture, then choose **Identify person** or **Correct name**.
 Select an existing profile and confirm with **Save label**. This changes
 visit history only. **Ignore event** asks for confirmation before hiding
@@ -714,7 +729,8 @@ of private notifications.
 
 CAM-12a · Choose **Camera health** after selecting a camera. The report
 shows when the camera last sent a sample, when detection ran, load and
-any fallback. Between bursts is expected on an idle mirror. A stalled
+any fallback. Receiving frames can coexist with scan gaps or offline
+sensors. Between bursts is expected on an idle mirror. A stalled
 stream may have missed activity. **Refresh** checks again. The report
 expires after five seconds and stays readable as a past observation. A report
 that already expired before display has no readings. People access adds
@@ -726,7 +742,7 @@ adds microphone status. **Back to visits** reloads this camera.
 CAM-09b · In **More → People and profiles**, open a profile and choose
 **Reference coverage**. The sheet lists missing views, counts and saved
 sources. A reviewer can check one suggestion at a time. **Skip suggestion**
-leaves the event and label alone. Correct a mistaken label in Activity.
+leaves the event and label alone. Correct a mistaken label in Face events.
 
 With [guided enrollment](wire-protocol.md#guided-enrollment) enabled,
 ask the person first. Choose a home camera and a missing angle. Request
@@ -746,14 +762,15 @@ include `coverage.png`, `guide.png`, `capture.png`, `suggestion.png` and
 For CAM-14a, `app/build/reports/camera-setup/rtsp-probe.png` and
 `rtsp-preview.png` show the synthetic probe and publication review.
 
-For [CAM-13b](../../havencore/docs/services/camera/owner-review.md#repeat-the-review),
+To [repeat the owner review](../../havencore/docs/services/camera/owner-review.md#repeat-the-review),
 compare `narrow-*.png` and `wide-*.png` in `app/build/reports/` under
 `camera-setup`, `visits`, `hc16` and `camera-rules`. The new keyboard
 tests use 320 × 680 dp night mode with 150% text and 800 × 1024 dp
 day mode. They scroll and focus selected controls before injecting
 keys. Inspect the first visible screen as well as the scrolled result.
-For example, the phone shows media before the text sequence and
-puts the effective rule outcome above the expanded explanation.
+Check that the gap summary precedes the media, the face review
+explains which service supplied the crop and the effective rule
+outcome appears with the expanded example and again before saving.
 
 [VisitHistoryTest](../app/src/test/kotlin/ai/havencore/companion/VisitHistoryTest.kt)
 writes synthetic Android 35 activity and sheet renders to
