@@ -601,6 +601,49 @@ show the refreshed sequence. A changed grant drops the whole view.
 Each page closes after two minutes. A selected file can expire earlier.
 Resume fetches the first page again without restoring the selected file.
 
+### Recorded visit playback
+
+CAM-29a defines the [server contract](../../havencore/docs/api-reference.md#recorded-visit-playback).
+The existing phone ignores the new optional `recording` in closed detail.
+CAM-29c will add controls. Use only the personal HTTPS visit prefix above.
+Every request requires the exact camera in both `visit_cameras` and
+`clip_cameras`. Kiosks have no access. Keep the unchanged member-owned
+`evidence` list and text sequence available on older servers.
+
+The visit owns one recording across report amendments. Read `recording_id`
+(UUID), `review_at` (offset timestamp), `duration_ms` and `expires_at`
+from `recording`. Require the same fresh detail's `path_version`.
+A recording can appear or disappear without a change in report stage or
+version. Neither a face nor finished analysis is needed to play video.
+
+| GET below `/api/companion/pairing/visits` | Contract |
+|---|---|
+| `/{visit_id}/recordings/{recording_id}?camera={id}&version={path_version}` | Schema 1, `camera`, `visit_id`, `path_version`, the same four reference fields at top level and ordered `parts` and `gaps`. Check every binding. Add `annotations=true` to request `strokes`. |
+| `/{visit_id}/recordings/{recording_id}/parts/{part}?camera={id}&version={path_version}` | Silent H.264 Baseline, YUV 4:2:0 MP4 up to 1280 × 720. Use one bounded full GET per part and in-memory playback. Single ranges use the same 206 and 416 behavior as evidence. |
+
+- Each interval is `[start_ms,end_ms)` from `review_at`. Parts and gaps
+  together partition the full duration. For a seek, select the zero-based
+  part index containing the target. Subtract its start for Media3 and add
+  it back to player position for overlays. A gap has no picture. The
+  entire interval may be missing. A new part can have different dimensions.
+- A stroke has `member_id`, `anchor_id`, `anchor_ms`, `label` and ordered
+  `samples`. Match the current measured path and anchor. Seek a path point
+  at `anchor_ms + point.ms`. Never join strokes or map a first-pass path
+  by proximity. Fit the full image within the player before scaling
+  `box`, normalized left, top, right and bottom. Draw a sample only at
+  `ms <= position < end_ms` on the recording clock. Empty strokes leave
+  clean playback available. Limit the total to 8,192 samples.
+- Label is `person`, `animal` or `vehicle`. Each sample has class `score`
+  and optional tentative animal or vehicle `detail`. Only with `people`
+  can a stroke include `person_name` and `identity_observation_id`.
+  Match this ID to a current identified person observation on this member.
+  Never carry names between strokes or use class confidence for identity.
+- Refresh detail and the index before play, on seek and every ten seconds
+  while open. Check grants around every transfer and enforce expiry locally.
+  A changed version or 409 requires fresh detail. Discard stale parts,
+  paths, boxes and names on failed rechecks, expiry, denial, lock or pause.
+  Honor no-store. Never fall back to dashboard access.
+
 ### Visit face review
 
 CAM-14e2 adds an optional [review action](../../havencore/docs/api-reference.md#visit-face-review)

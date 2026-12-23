@@ -27,6 +27,13 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **CAM-29a, 2026-12-23 UTC.** Documented [recorded visit playback](wire-protocol.md#recorded-visit-playback)
+  and both grant boundaries in the [inventory](mobile-coverage.md).
+  An offline copy of `a7e8923` passed two Android 35 Robolectric checks.
+  The existing reader ignored the new reference and preserved evidence.
+  Media3 parsed the generated five-second silent AVC part and sought to
+  800 ms. Path and clip interval checks passed. No production Android
+  changes, installation or physical decoding check. CAM-29c owns the UI.
 - **CAM-26c, 2026-12-23 UTC.** [Camera visits](mobile-design.md#camera-visits)
   updates the open report and its history row on a personal phone.
   The [paired reader](wire-protocol.md#paired-visit-history-cam-08a)

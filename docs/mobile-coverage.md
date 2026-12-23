@@ -1,6 +1,6 @@
 # Dashboard coverage on Android
 
-Updated 2026-12-23 for two-pass visit reports on the dashboard and phone.
+Updated 2026-12-23 for the recorded visit API on both server prefixes.
 The 20 dashboard pages cover 135 action groups. The phone comparison
 covers 124 groups with 89 native, 15 partial and 20 open. There are 11 dashboard-only groups.
 Count the 8 Android extras and 9 companion settings separately. Each row describes an action group, which
@@ -278,6 +278,13 @@ routes are `GET /companion/pairing/visits/access`, `GET /companion/pairing/visit
 `GET /companion/pairing/visits/{visit_id}` and
 `GET /companion/pairing/visits/{visit_id}/evidence/{evidence_id}`.
 Grant editing remains part of Permissions. [Camera visits](mobile-design.md#camera-visits) opens the paired reads.
+
+CAM-29a adds [recording reads](wire-protocol.md#recorded-visit-playback)
+on both prefixes. The dashboard has `GET /camera-visits/{visit_id}/recordings/{recording_id}`
+and `GET /camera-visits/{visit_id}/recordings/{recording_id}/parts/{part}`.
+The paired routes are `GET /companion/pairing/visits/{visit_id}/recordings/{recording_id}`
+and `GET /companion/pairing/visits/{visit_id}/recordings/{recording_id}/parts/{part}`.
+No new client control or action group yet. CAM-29b and CAM-29c cover the players.
 
 CAM-11e adds `POST /companion/pairing/visits/ask` for
 [private history questions](wire-protocol.md#private-history-questions).
