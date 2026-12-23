@@ -27,6 +27,14 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **Lakeside installations, 2026-12-23 UTC.** Updated the Android 17
+  phone and Android 16 tablet in place over Wireless ADB with the signed
+  debug APK from `8ede938`. Both installed APKs matched the build by SHA-256
+  (`d50de55431e1c0a7253722ae1eedfd039414382b52e0e23b99b0bcb320d31426`).
+  Each device retained its app UID and original installation date and
+  resolved the launcher and text and JPEG share targets. HavenCore
+  resumed on the tablet and stayed in the background on the phone.
+  No on-device visual review or mounted tablet trial.
 - **Lakeside artwork, 2026-12-23 UTC.** [New chat and Create](mobile-design.md#chat-and-create)
   use seven bundled WebP illustrations shared with Conversations and
   the [kiosk clock](kiosk-design.md#display-and-screensaver). A prompt
