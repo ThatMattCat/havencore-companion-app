@@ -112,11 +112,37 @@ internal data class DashboardReview(
         val room = state.room ?: return false
         if (state.pending != null || state.connection != Connection.Online || room.pairing_id != pairing ||
             room.assignment != assignment || room.revision != revision) return false
+        val layout = room.dashboard ?: legacyLayout(state.favorites)
         return items.all { choice ->
-            room.dashboard?.tiles?.singleOrNull { it.entity_id == choice.id } == choice.device.tile &&
+            layout.tiles.singleOrNull { it.entity_id == choice.id } == choice.device.tile &&
                 room.entities.singleOrNull { it.entity_id == choice.id } == choice.device.row
         }
     }
+}
+
+/** Model output is a proposal. Do not parse words in a spoken answer as commands. */
+internal fun Context.conversationAnswer(reply: DisplayReply, state: DisplayState): VoiceAnswer {
+    val room = checkNotNull(state.room)
+    reply.answer?.let { return VoiceAnswer(null, it) }
+    val commands = reply.commands
+    val layout = room.dashboard ?: legacyLayout(state.favorites)
+    val devices = layout.devices(state.favorites, getString(S.grid_unnamed), ::measurementName)
+    val items = commands.map { command ->
+        val device = devices.single { it.row.entity_id == command.entity_id }
+        check(state.allows(listOf(command)))
+        if (room.dashboard != null) check(command.expected_area == device.row.area_id.orEmpty())
+        RequestItem(device, command, null)
+    }
+    check(items.isNotEmpty() && items.distinctBy { it.id }.size == items.size)
+    val bulk = reply.together && commands.size > 1
+    if (bulk) check(state.allows(commands))
+    val review = DashboardReview(room.pairing_id, room.assignment, room.revision, items, bulk, read = false)
+    val caption = when {
+        bulk -> S.selene_review_all
+        items.size > 1 -> S.selene_which
+        else -> S.selene_review
+    }
+    return VoiceAnswer(null, getString(caption), review = review)
 }
 
 /** Explicit names search the whole selection. Unqualified categories keep the room default.

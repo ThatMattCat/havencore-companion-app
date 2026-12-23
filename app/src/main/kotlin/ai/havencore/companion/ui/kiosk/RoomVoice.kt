@@ -2,6 +2,8 @@ package ai.havencore.companion.ui.kiosk
 
 import ai.havencore.companion.R.string as S
 import ai.havencore.companion.pairing.DisplayCommand
+import ai.havencore.companion.pairing.DisplayReply
+import ai.havencore.companion.pairing.Exchange
 import ai.havencore.companion.ui.components.RoomIntent
 import ai.havencore.companion.ui.components.RoomRequest
 import ai.havencore.companion.ui.components.RoomTarget
@@ -43,7 +45,7 @@ internal data class VoiceAnswer(
     }
 }
 
-/** A shared display has no chat session. Keep free-form transcripts, names and IDs out of TTS. */
+/** Compatibility only for agents predating paired conversations. */
 internal fun Context.roomAnswer(text: String, state: DisplayState): VoiceAnswer {
     val room = checkNotNull(state.room)
     if (room.dashboard != null) return dashboardAnswer(text, state)
@@ -118,6 +120,7 @@ internal class RoomVoice(
     private val context: Context,
     private val scope: CoroutineScope,
     private val current: () -> DisplayState,
+    private val converse: suspend (DisplayState, String, List<Exchange>) -> DisplayReply,
     private val createSpeech: () -> RoomSpeech,
 ) {
     var turn by mutableStateOf<VoiceTurn?>(null)
@@ -127,6 +130,7 @@ internal class RoomVoice(
     private var task: Job? = null
     private var audio: RoomSpeech? = null
     private var finishAfterSpeech = false
+    private var history = emptyList<Exchange>()
 
     // A ring may accompany the current spoken caption. Never open another
     // microphone or retain a pending choice behind the alert.
@@ -142,11 +146,21 @@ internal class RoomVoice(
         audio?.stop()
         audio = null
         turn = null
+        history = emptyList()
         amplitude.value = 0
         mouth.value = MouthShape.Closed
     }
 
-    fun start() {
+    fun reply() {
+        if (turn?.step !in listOf(VoiceStep.Answer, VoiceStep.Error)) return
+        val previous = history
+        stop()
+        start(previous)
+    }
+
+    fun start() = start(emptyList())
+
+    private fun start(previous: List<Exchange>) {
         val initial = current()
         val room = initial.room ?: return
         val options = initial.preferences
@@ -154,8 +168,11 @@ internal class RoomVoice(
         fun authorized(): DisplayState {
             val state = current()
             if (state.room?.assignment != room.assignment || state.room.pairing_id != room.pairing_id ||
-                state.room.revision != room.revision ||
+                state.room.revision != room.revision || state.room.voice_chat != room.voice_chat ||
+                state.order != initial.order || state.connection != Connection.Online ||
                 !state.preferences.voice || state.preferences.avatar != options.avatar ||
+                state.preferences.keepListening != options.keepListening ||
+                state.preferences.onlineAnswers != options.onlineAnswers ||
                 state.preferences.followUp != options.followUp || state.preferences.handsFree != options.handsFree ||
                 state.origin != initial.origin || state.pending != null) {
                 throw CancellationException("Display changed")
@@ -164,6 +181,7 @@ internal class RoomVoice(
         }
 
         finishAfterSpeech = false
+        history = previous
         turn = VoiceTurn(VoiceStep.Listening)
         task = scope.launch {
             var failure = S.selene_busy
@@ -172,10 +190,12 @@ internal class RoomVoice(
                 audio = speech
                 try {
                     check(speech.takeFocus(::stop))
-                    for (follow in listOf(false, true)) {
+                    var follow = false
+                    while (true) {
                         authorized()
                         amplitude.value = 0
-                        turn = VoiceTurn(if (follow) VoiceStep.FollowUp else VoiceStep.Listening)
+                        turn = if (follow) VoiceTurn(VoiceStep.FollowUp, turn?.answer.takeIf { room.voice_chat })
+                            else VoiceTurn(VoiceStep.Listening)
                         failure = S.selene_capture_failed
                         val text = withTimeout(45_000) {
                             roomMicrophone.withLock {
@@ -193,10 +213,20 @@ internal class RoomVoice(
                             turn = VoiceTurn(VoiceStep.Error, error = S.selene_empty)
                             break
                         }
-                        val reply = context.roomAnswer(text, authorized())
+                        val before = authorized()
+                        val reply = if (room.voice_chat) {
+                            failure = S.selene_chat_failed
+                            val result = withTimeout(65_000) { converse(before, text, history) }
+                            ensureActive()
+                            val state = authorized()
+                            failure = S.display_changed
+                            val answer = context.conversationAnswer(result, state)
+                            history = (history + Exchange(text, answer.caption)).takeLast(6)
+                            answer
+                        } else context.roomAnswer(text, before)
                         failure = S.selene_tts_failed
                         turn = VoiceTurn(VoiceStep.Thinking, reply)
-                        withTimeout(35_000) {
+                        withTimeout(if (room.voice_chat) 80_000L else 35_000L) {
                             speech.speak(reply.caption, {
                                 ensureActive()
                                 authorized()
@@ -207,10 +237,12 @@ internal class RoomVoice(
                         authorized()
                         mouth.value = MouthShape.Closed
                         if (finishAfterSpeech) return@launch
-                        val again = !follow && options.followUp && !reply.awaitingChoice
+                        val again = options.followUp && !reply.awaitingChoice &&
+                            (!follow || room.voice_chat && options.keepListening)
                         turn = VoiceTurn(VoiceStep.Answer, reply, willFollow = again)
                         if (!again) break
-                        // Drain the speaker tail before reopening the microphone. Never chain follow-ups.
+                        // Drain the speaker tail before reopening the microphone.
+                        follow = true
                         delay(750)
                     }
                 } finally {
@@ -219,7 +251,11 @@ internal class RoomVoice(
                         audio = null
                     }
                 }
-                delay(if (turn?.answer?.awaitingChoice != true) 5_000 else 20_000)
+                delay(when {
+                    turn?.answer?.awaitingChoice == true -> 20_000L
+                    room.voice_chat -> 15_000L
+                    else -> 5_000L
+                })
             } catch (e: Throwable) {
                 ensureActive()
                 if (finishAfterSpeech || e is CancellationException && e !is TimeoutCancellationException) return@launch
@@ -228,6 +264,7 @@ internal class RoomVoice(
                 delay(8_000)
             } finally {
                 if (isActive) {
+                    history = emptyList()
                     turn = null
                     mouth.value = MouthShape.Closed
                 }

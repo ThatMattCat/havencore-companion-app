@@ -32,6 +32,7 @@ internal data class Dashboard(
     val management: String? = null,
     val camera_alerts: Boolean = false,
     val camera_previews: Boolean = false,
+    val voice_chat: Boolean = false,
 ) {
     fun grants(row: Reading): List<String> = if (dashboard == null) legacyActions(row.domain)
         else dashboard.tiles.singleOrNull { it.entity_id == row.entity_id }?.actions.orEmpty()

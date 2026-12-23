@@ -2099,6 +2099,217 @@ class RoomDashboardTest {
         return kitchen.copy(entities = lamps, revision = 7, dashboard = LayoutDocument(tiles))
     }
 
+    private fun say(text: String, board: Dashboard, vararg commands: DisplayCommand) {
+        val result = DisplayReply(board.pairing_id, board.assignment, board.revision,
+            text.takeIf { commands.isEmpty() }, commands.toList())
+        server.enqueue(MockResponse().setBody(Json.encodeToString(result)))
+    }
+
+    private fun question(): DisplayQuestion {
+        val request = server.takeRequest(2, TimeUnit.SECONDS)!!
+        assertEquals("POST", request.method)
+        assertEquals("$path/conversation", request.path)
+        assertEquals("Bearer synthetic", request.getHeader("Authorization"))
+        assertNull(request.getHeader("X-Display-Editor"))
+        assertEquals("no-store", request.getHeader("Cache-Control"))
+        return Json.decodeFromString(request.body.readUtf8())
+    }
+
+    @Test fun voiceConversationContinuesByTapAndForgetsOnExit() {
+        val fake = FakeSpeech()
+        val board = kitchen.copy(voice_chat = true)
+        talking(DisplayPreferences(voice = true, avatar = true), fake, board) {
+            val first = "Why does the moon look bigger near the horizon?"
+            val answer = "Your eyes compare it to familiar objects like trees and rooftops. " +
+                "That makes the moon seem bigger, even though its size in the sky barely changes."
+            say(answer, board)
+            ui.onNodeWithText("Ask Selene").performClick()
+            ui.awaitContent("Listening")
+            shot("chat-listening")
+            fake.captured.trySend(true)
+            ui.awaitContent("Thinking")
+            shot("chat-thinking")
+            fake.transcript.trySend(first)
+            ui.awaitContent("Speaking")
+            assertEquals("GET", server.takeRequest().method)
+            val sent = question()
+            assertEquals(first, sent.question)
+            assertTrue(sent.history.isEmpty())
+            assertFalse(sent.online)
+            assertEquals(board.entities.map { it.entity_id }, sent.selection)
+            assertEquals(listOf(answer), fake.replies)
+            shot("chat-speaking")
+            fake.finished.trySend(Unit)
+            ui.awaitContent("Reply")
+            ui.onNodeWithText("Reply").assertIsDisplayed().assertHeightIsAtLeast(HavenTokens.Layout.TouchTarget)
+            shot("chat-answer")
+            say("Try comparing it to your little finger at arm’s length.", board)
+            press("Reply")
+            ui.awaitContent("Listening")
+            fake.captured.trySend(true)
+            ui.awaitContent("Thinking")
+            fake.transcript.trySend("How can I check that?")
+            ui.awaitContent("Speaking")
+            val previous = question().history.single()
+            assertEquals(first, previous.question)
+            assertEquals(answer, previous.answer)
+            press("Stop")
+            ui.awaitContent("Ask Selene")
+            say("Let us start fresh.", board)
+            fake.ask("Hello again")
+            assertTrue(question().history.isEmpty())
+            fake.finished.trySend(Unit)
+            ui.awaitContent("Reply")
+            server.enqueue(reply(board))
+            ui.mainClock.advanceTimeBy(15_500)
+            ui.awaitContent("Ask Selene")
+            assertFalse(fake.focus)
+        }
+    }
+
+    @Test @Config(qualifiers = "+night")
+    fun voiceConversationHandsFreeUntilSilence() {
+        val fake = FakeSpeech()
+        val board = requestBoard().copy(voice_chat = true)
+        talking(DisplayPreferences(voice = true, onlineAnswers = true, followUp = true, keepListening = true), fake, board) {
+            assertEquals(path, server.takeRequest().path)
+            ui.onNodeWithText("Ask Selene").performClick()
+            ui.awaitContent("Listening")
+            for (i in 1..8) {
+                say("Here is idea $i.", board)
+                fake.captured.trySend(true)
+                ui.awaitContent("Thinking")
+                fake.transcript.trySend("Give me idea $i")
+                ui.awaitContent("Speaking")
+                val sent = question()
+                assertTrue(sent.online)
+                assertEquals((maxOf(1, i - 6) until i).map { "Give me idea $it" }, sent.history.map { it.question })
+                fake.finished.trySend(Unit)
+                ui.awaitContent("Selene")
+                ui.mainClock.advanceTimeBy(900)
+                ui.awaitContent("Listening for a follow-up")
+            }
+            shot("chat-follow")
+            fake.captured.trySend(false)
+            ui.awaitContent("Ask Selene")
+            assertEquals(listOf(false) + List(8) { true }, fake.captures)
+            assertFalse(fake.focus)
+            assertEquals(9, server.requestCount)
+        }
+    }
+
+    @Test @Config(qualifiers = "+night")
+    fun voiceConversationReviewsNaturalRequestBeforeSendingAnyCommand() {
+        val fake = FakeSpeech()
+        val lamp = light.copy(area_id = "kitchen", actions = listOf("brightness"))
+        val camera = Reading("camera.entry", "Entry", "idle", camera_mode = "snapshot_only")
+        val layout = LayoutDocument(listOf(
+            Tile(lamp.entity_id, mapOf("1" to Cell(0, 0, 1, 1)), lamp.liveActions),
+            Tile(camera.entity_id, mapOf("1" to Cell(0, 1, 1, 2)), listOf("stream"))))
+        val board = kitchen.copy(voice_chat = true, entities = listOf(lamp, camera), revision = 8, dashboard = layout)
+        val command = lamp.levelCommand(board, 35)!!.copy(expected_area = "kitchen")
+        talking(DisplayPreferences(voice = true, avatar = true, followUp = true, keepListening = true), fake, board) {
+            say("", board, command)
+            fake.ask("Could we make it a little darker in here?")
+            assertEquals(path, server.takeRequest().path)
+            assertEquals(listOf(lamp.entity_id), question().selection)
+            assertEquals(listOf("Check the device and tap to confirm."), fake.replies)
+            fake.finished.trySend(Unit)
+            ui.awaitContent("Reply")
+            ui.mainClock.advanceTimeBy(1_100)
+            assertEquals(listOf(false), fake.captures)
+            assertEquals(2, server.requestCount)
+            shot("chat-review")
+            server.enqueue(MockResponse().setBody(Json.encodeToString(
+                DisplayResult("confirmed", lamp.copy(brightness = 35, updated = NEW)))))
+            ui.onNodeWithText("35%", substring = true).performScrollTo().performClick()
+            awaitDisplay { it.progress == RequestProgress(1, 1) }
+            val sent = server.takeRequest()
+            assertEquals(path, sent.path)
+            assertEquals(command, Json.decodeFromString<DisplayCommand>(sent.body.readUtf8()))
+        }
+    }
+
+    @Test fun voiceConversationRefusesUnknownCommandsAndNeverFallsBackAfterError() {
+        val fake = FakeSpeech()
+        val board = requestBoard().copy(voice_chat = true)
+        talking(DisplayPreferences(voice = true), fake, board) {
+            val command = light.command(board)!!.copy(expected_area = "kitchen")
+            say("", board, command.copy(entity_id = "light.elsewhere"))
+            ui.onNodeWithText("Ask Selene").performClick()
+            ui.awaitContent("Listening")
+            fake.captured.trySend(true)
+            ui.awaitContent("Thinking")
+            fake.transcript.trySend("Turn off the lights")
+            val failure = app.getString(R.string.selene_chat_failed)
+            ui.awaitContent(failure)
+            shot("chat-error")
+            server.enqueue(MockResponse().setResponseCode(503).setHeader("Retry-After", "0"))
+            press("Ask again")
+            ui.awaitContent("Listening")
+            fake.captured.trySend(true)
+            ui.awaitContent("Thinking")
+            fake.transcript.trySend("Turn off the lights")
+            ui.awaitContent(failure)
+            assertEquals(3, server.requestCount)
+            assertTrue(fake.replies.isEmpty())
+            assertEquals(path, server.takeRequest().path)
+            repeat(2) { assertTrue(question().history.isEmpty()) }
+        }
+    }
+
+    @Test fun voiceConversationOwnerOptInsRemainLocal() {
+        configure()
+        shadowOf(app).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
+        server.enqueue(reply(sources.copy(voice_chat = true)))
+        open {
+            ui.awaitContent("Kitchen")
+            icon("Owner settings")
+            pin()
+            ui.awaitContent("Arrange favorites")
+            tap("Display and screensaver")
+            tap("Allow voice requests")
+            ui.onNodeWithText("Allow online lookups").assertIsOff()
+            tap("Wait for a tap")
+            tap("Keep listening until quiet")
+            tap("Allow online lookups")
+            ui.onNodeWithText("Selene in this room").performScrollTo()
+            shot("chat-options")
+            tap("Save and lock")
+            ui.awaitContent("Ask Selene")
+            val prefs = store.snapshot()!!.preferences
+            assertTrue(prefs.onlineAnswers && prefs.followUp && prefs.keepListening)
+        }
+    }
+
+    @Test fun voiceConversationRejectsLateAnswerAfterRevisionChange() {
+        val fake = FakeSpeech()
+        val board = requestBoard().copy(voice_chat = true)
+        talking(DisplayPreferences(voice = true), fake, board) {
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    if (request.path == path) return reply(board.copy(revision = 8))
+                    gate.await(5, TimeUnit.SECONDS)
+                    return MockResponse().setBody(Json.encodeToString(DisplayReply(ID, ASSIGNMENT, 7, "Late answer")))
+                }
+            }
+            press("Ask Selene")
+            ui.awaitContent("Listening")
+            fake.captured.trySend(true)
+            ui.awaitContent("Thinking")
+            fake.transcript.trySend("Any ideas for dinner?")
+            awaitDisplay { server.requestCount == 2 }
+            ui.runOnIdle { display.refresh() }
+            awaitDisplay { it.room?.revision == 8L }
+            ui.awaitContent("Ask Selene")
+            gate.countDown()
+            ui.mainClock.advanceTimeBy(800)
+            ui.onNodeWithText("Late answer").assertDoesNotExist()
+            assertFalse(fake.focus)
+            assertTrue(fake.replies.isEmpty())
+        }
+    }
+
     private fun FakeSpeech.ask(text: String) {
         ui.onNodeWithText("Ask Selene").performClick()
         ui.awaitContent("Listening")

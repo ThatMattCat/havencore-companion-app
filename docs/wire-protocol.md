@@ -163,7 +163,7 @@ skip the slower doorbell wake check for that source, including at night.
 
 ### Kiosk voice
 
-HC-22 reuses the existing speech routes on the display’s exact HTTPS
+Kiosk reuses the existing speech routes on the display’s exact HTTPS
 origin. These are ordinary agent services, so keep the gateway private.
 Send no display bearer or personal settings to either endpoint. Disable
 redirects and connection retries. The authenticated display feed supplies
@@ -174,12 +174,22 @@ all room data and remains the sole route for device changes.
   `language=en` and `response_format=json`. Drop silence locally. Remove
   the temporary WAV after the attempt, including cancellation. A later
   capture clears leftovers from a process crash.
-- Parse the response’s `text` with the same room resolver as the local
-  menu. Never forward it to chat or read arbitrary text back. Show only
-  standard captions, readings and matching devices. Legacy displays use
-  local favorites. Published displays use the [full selection](#published-kiosk-requests-hc-34).
-  Changes always require a tap.
-- POST a plain, locally composed reply to `/api/tts/speak/stream`.
+- If `GET /display` advertises `voice_chat: true`, send every transcript
+  to `POST /api/companion/pairing/display/conversation` with the display
+  bearer, no editor token and no retries. Send `assignment`, `revision`,
+  `selection` (up to 64 non-camera IDs), `question` (up to 1,000 characters),
+  `history` (last six question and answer pairs) and `online` (local
+  owner opt-in for public queries). Keep history only in the active panel.
+  Never use personal chat, saved messages or a session ID. Only agents
+  without the flag use the original local room resolver.
+- Verify `pairing_id`, `assignment` and `revision` on the reply.
+  Expect either plain `answer` text (up to 480 characters) or a list of
+  proposed `commands` and a `together` flag. Rebuild each command using
+  current readings, allowed actions, area and timestamp. Discard the
+  proposal if any check fails. A tap sends the ordinary
+  [display commands](#published-kiosk-requests-hc-34). Never interpret
+  answer text as an action. See the [server contract](../../havencore/docs/companion-pairing.md#ask-selene-conversations).
+- POST the spoken answer or local review prompt to `/api/tts/speak/stream`.
   Check WAV sequence, byte limit and final sentence count. With the
   optional avatar, associate each sentence with its matching cues before
   queuing it and shift cues by `offset_ms` for the playback clock.
@@ -1430,11 +1440,9 @@ Recover an uncertain write with GET only. See the
 
 ## Published kiosk requests (HC-34)
 
-Resolve typed input and transcripts locally against the current paired
-`GET /display` document and readings. Exclude cameras, owner inventory,
-personal sessions, memory and tool access. The server receives no query
-or name list on the control path. Speech uses the [existing endpoints](#kiosk-voice)
-with a plain reply built from fixed phrases and known quantities.
+Resolve typed input locally against the current paired `GET /display`
+document and readings. [Kiosk voice](#kiosk-voice) uses the same
+selection for conversation. Neither path gets camera or editor access.
 
 Each confirmed change uses the [same action contract](#display-controls-hc-33)
 with an extra `expected_area` string. Send the reviewed HA area ID,
@@ -1443,7 +1451,7 @@ dispatch and after readback. A mismatch returns 409. Omitting the field
 retains ordinary touch behavior. Update the agent first. An older strict
 parser may reject the new field. Never retry without the guard.
 
-An explicit bulk power request expands on Android to a fixed list of
+An explicit bulk power request produces a fixed list of
 eligible IDs. Send one POST at a time against the reviewed assignment,
 revision and individual timestamps. Stop at the first changed, denied,
 failed or unconfirmed result. Earlier changes may stand. Discard

@@ -20,6 +20,8 @@ internal data class DisplayPreferences(
     val voice: Boolean = false,
     val handsFree: Boolean = false,
     val followUp: Boolean = false,
+    val keepListening: Boolean = false,
+    val onlineAnswers: Boolean = false,
     val avatar: Boolean = false,
     val alerts: Boolean = false,
     val alertCamera: Boolean = false,
@@ -29,7 +31,9 @@ internal data class DisplayPreferences(
     val managementGrant: String? = null,
     val liveCameras: Set<String> = emptySet(),
 ) {
-    fun valid() = (alerts || !alertCamera) && (cameraAlerts || !publicPreviews) && (voice || (!handsFree && !followUp)) && audio.limit in 1..100 &&
+    fun valid() = (alerts || !alertCamera) && (cameraAlerts || !publicPreviews) &&
+        (voice || (!handsFree && !followUp && !onlineAnswers)) && (followUp || !keepListening) &&
+        audio.limit in 1..100 &&
         idleMinutes in timeouts && dayStart in 0..23 && nightStart in 0..23 && dayStart != nightStart &&
         dayLevel in 10..100 && nightLevel in 10..100
 

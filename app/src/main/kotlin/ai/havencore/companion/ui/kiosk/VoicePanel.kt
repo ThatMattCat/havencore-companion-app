@@ -70,6 +70,7 @@ internal fun VoicePanel(
     }
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
+    val chat = state.room?.voice_chat == true
     Surface(Modifier.fillMaxSize(), color = colors.background) {
         BoxWithConstraints(contentAlignment = Alignment.Center) {
             val wide = maxWidth >= Layout.ReadingWidth + Hero.Disc * 2 && maxHeight >= Hero.Disc * 4
@@ -104,7 +105,9 @@ internal fun VoicePanel(
                 Column(Modifier.widthIn(max = Layout.ReadingWidth).fillMaxSize().padding(vertical = Space.lg),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(Space.lg)) {
-                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                    val scroll = rememberScrollState()
+                    LaunchedEffect(turn.answer) { scroll.scrollTo(0) }
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(Space.lg, Alignment.CenterVertically)) {
                         Text(if (turn.answer?.review != null) label(S.selene_devices) else state.room?.room.orEmpty(),
@@ -124,10 +127,19 @@ internal fun VoicePanel(
                         turn.answer?.question?.let {
                             Text(label(it), style = type.titleLarge, color = colors.secondary, textAlign = TextAlign.Center)
                         }
-                        val caption = turn.answer?.caption ?: label(turn.error ?: if (turn.step == VoiceStep.Thinking)
-                            S.selene_processing else if (state.room?.dashboard != null) S.selene_prompt_devices else S.selene_prompt)
-                        Text(caption, style = (if (wide) type.displaySmall else type.headlineSmall)
-                            .copy(lineBreak = LineBreak.Heading), textAlign = TextAlign.Center)
+                        val caption = turn.answer?.caption ?: label(turn.error ?: when {
+                            turn.step == VoiceStep.Thinking -> if (chat) S.selene_chat_thinking else S.selene_processing
+                            chat -> S.selene_chat_prompt
+                            state.room?.dashboard != null -> S.selene_prompt_devices
+                            else -> S.selene_prompt
+                        })
+                        val long = chat && caption.length > 110
+                        Text(caption, style = when {
+                            long && !wide -> type.titleLarge
+                            long || !wide -> type.headlineSmall
+                            else -> type.displaySmall
+                        }.copy(lineBreak = if (long) LineBreak.Simple else LineBreak.Heading),
+                            textAlign = if (long) TextAlign.Start else TextAlign.Center)
                         if (turn.willFollow) Text(label(S.selene_next), style = type.titleLarge,
                             color = colors.primary, textAlign = TextAlign.Center)
                         if (turn.error != null && turn.answer != null) Banner(BannerSeverity.Warning, label(turn.error))
@@ -166,11 +178,12 @@ internal fun VoicePanel(
                         }
                     }
                     val finished = !turn.willFollow && turn.step in listOf(VoiceStep.Answer, VoiceStep.Error)
-                    if (finished) HavenButton({ voice.stop(); voice.start() },
+                    if (finished) HavenButton(voice::reply,
                         Modifier.heightIn(min = Layout.VoiceControl)) {
                         Icon(Icons.Rounded.Mic, null)
                         Spacer(Modifier.width(Space.sm))
-                        Text(label(S.selene_retry), style = type.titleLarge)
+                        Text(label(if (chat && turn.answer != null) S.selene_reply else S.selene_retry),
+                            style = type.titleLarge)
                     }
                     val speaking = turn.step == VoiceStep.Speaking
                     HavenButton(voice::stop, Modifier.heightIn(min = Layout.VoiceControl),

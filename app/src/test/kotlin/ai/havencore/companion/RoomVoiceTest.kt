@@ -63,6 +63,8 @@ class RoomVoiceTest {
         assertFalse(old.voice || old.handsFree || old.avatar || old.followUp)
         assertFalse(old.copy(handsFree = true).valid())
         assertFalse(old.copy(followUp = true).valid())
+        assertFalse(old.copy(onlineAnswers = true).valid())
+        assertFalse(old.copy(voice = true, keepListening = true).valid())
         assertTrue(old.copy(avatar = true).valid())
     }
 
@@ -195,7 +197,7 @@ class RoomVoiceTest {
                 awaitCancellation()
             }
         }
-        val voice = RoomVoice(app, this, { display }) { audio }
+        val voice = RoomVoice(app, this, { display }, { _, _, _ -> error("Older agent") }) { audio }
         voice.start()
         val cue = withTimeout(2_000) {
             fake.captured.send(true)
@@ -281,7 +283,7 @@ class RoomVoiceTest {
                 Settings.Global.putFloat(app.contentResolver, key, 0f)
                 assertFalse(android.animation.ValueAnimator.areAnimatorsEnabled())
             }
-            val state = display.copy(preferences = display.preferences.copy(avatar = true))
+            val state = display.copy(room = room.copy(voice_chat = true), preferences = display.preferences.copy(avatar = true))
             val now = ZonedDateTime.parse("2026-12-20T09:10Z")
             var clock by mutableStateOf(false)
             val phase = mutableStateOf<VoiceTurn?>(null)
@@ -291,7 +293,7 @@ class RoomVoiceTest {
                 activity.setContent {
                     HavenCoreTheme(dynamicColor = dynamic) {
                         val scope = rememberCoroutineScope()
-                        val voice = remember { RoomVoice(app, scope, { state }) { FakeSpeech() } }
+                        val voice = remember { RoomVoice(app, scope, { state }, { _, _, _ -> error("Preview") }) { FakeSpeech() } }
                         val turn = phase.value
                         when {
                             clock -> Screensaver(state, now, failed = false) { clock = false }
@@ -315,6 +317,15 @@ class RoomVoiceTest {
                     if (phaseName == "turn on lights") ui.onNodeWithText(lamp.entity_id).performScrollTo().assertIsDisplayed()
                     shot(if (phaseName == "temperature") "reply" else "light")
                 }
+                val caption = "Look for the three bright stars in a short line. " +
+                    "Those mark the belt of Orion. Follow the line down toward the horizon and you may see Sirius, " +
+                    "the brightest star in the night sky. Its light has been travelling for more than eight years."
+                ui.runOnIdle { phase.value = VoiceTurn(VoiceStep.Answer, VoiceAnswer(null, caption)) }
+                ui.onNodeWithText("Reply").assertIsDisplayed().assertHeightIsAtLeast(HavenTokens.Layout.TouchTarget)
+                ui.onNodeWithText("Back to room").assertIsDisplayed().assertHeightIsAtLeast(HavenTokens.Layout.TouchTarget)
+                shot("conversation")
+                ui.onNodeWithText(caption).performScrollTo().assertIsDisplayed()
+                shot("scrolled")
             }
         } finally {
             Settings.Global.putFloat(app.contentResolver, key, previous)

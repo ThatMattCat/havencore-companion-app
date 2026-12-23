@@ -47,14 +47,29 @@ internal fun DisplayOptions(room: Dashboard, options: DisplayPreferences, change
     OptionSwitch(S.selene_avatar, options.avatar) { change(options.copy(avatar = it)) }
     Text(label(S.selene_avatar_hint), color = colors.secondary)
     OptionSwitch(S.selene_touch, options.voice) {
-        change(options.copy(voice = it, handsFree = false, followUp = false))
+        change(options.copy(voice = it, handsFree = false, followUp = false, keepListening = false, onlineAnswers = false))
     }
-    Text(label(S.selene_consent), color = colors.secondary)
+    Text(label(if (room.voice_chat) S.selene_chat_consent else S.selene_consent), color = colors.secondary)
     if (options.voice) {
         OptionSwitch(S.selene_hands_free, options.handsFree) { change(options.copy(handsFree = it)) }
         Text(label(S.selene_hands_free_hint), color = colors.secondary)
-        OptionSwitch(S.selene_follow, options.followUp) { change(options.copy(followUp = it)) }
-        Text(label(S.selene_follow_hint), color = colors.secondary)
+        if (room.voice_chat) {
+            val mode = when {
+                options.keepListening -> S.selene_until_quiet
+                options.followUp -> S.selene_follow
+                else -> S.selene_wait
+            }
+            Choice(label(S.selene_after), mode,
+                listOf(S.selene_wait, S.selene_follow, S.selene_until_quiet).associateWith { label(it) }) {
+                change(options.copy(followUp = it != S.selene_wait, keepListening = it == S.selene_until_quiet))
+            }
+            Text(label(S.selene_after_hint), color = colors.secondary)
+            OptionSwitch(S.selene_online, options.onlineAnswers) { change(options.copy(onlineAnswers = it)) }
+            Text(label(S.selene_online_hint), color = colors.secondary)
+        } else {
+            OptionSwitch(S.selene_follow, options.followUp) { change(options.copy(followUp = it, keepListening = false)) }
+            Text(label(S.selene_follow_hint), color = colors.secondary)
+        }
     }
     HorizontalDivider()
     Text(label(S.display_wake), style = type.titleLarge, modifier = Modifier.semantics { heading() })

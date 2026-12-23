@@ -134,7 +134,7 @@ internal class OwnerDraft(
     }
 }
 
-private fun legacyLayout(rows: List<Reading>) = LayoutDocument(rows.mapIndexed { index, row ->
+internal fun legacyLayout(rows: List<Reading>) = LayoutDocument(rows.mapIndexed { index, row ->
     val actions = when {
         !row.controllable -> emptyList()
         row.domain == "light" -> listOf("power")

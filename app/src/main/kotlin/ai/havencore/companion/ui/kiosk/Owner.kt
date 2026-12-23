@@ -165,8 +165,9 @@ internal fun KioskScreen(
     var editing by remember { mutableStateOf(false) }
     val dashboard = display.resumed && room != null && panel == Panel.Dashboard && !turnActive
     val voice = if (dashboard && options.voice && state.origin != null) {
-        remember(room?.pairing_id, room?.assignment, room?.revision, state.origin, options.avatar, options.handsFree, options.followUp) {
-            RoomVoice(context, scope, { controller.state }) {
+        remember(room?.pairing_id, room?.assignment, room?.revision, room?.voice_chat, state.order,
+            state.origin, options.avatar, options.handsFree, options.followUp, options.keepListening, options.onlineAnswers) {
+            RoomVoice(context, scope, { controller.state }, controller::converse) {
                 speech?.invoke(state.origin, options.avatar) ?: AndroidRoomSpeech(context, state.origin, options.avatar)
             }
         }.also { session ->

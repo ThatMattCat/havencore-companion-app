@@ -141,29 +141,30 @@ tablet with one feed and then two before choosing any stream limit.
 
 HC-34 · Android and agent · 2026-12-20
 
-Open **Room request** to browse the devices or type. With voice enabled,
-**Ask Selene** accepts the same phrases. The tablet resolves requests
-locally. It can use every published tile except cameras, even when a
-filter hides it or it is off screen. The editor, personal chat, memory,
-general tools and camera frames stay outside the request.
+Open **Room request** to browse devices or type. The tablet resolves
+typed requests locally. [Ask Selene](#room-voice) accepts natural
+speech. Both can use every published tile except cameras, even when
+a filter hides it or it is off screen. The editor, personal chat,
+memory and camera frames stay outside the request.
 
 | Typed requests | Spoken choices |
 |---|---|
 | ![Daytime device list with real rooms and available controls](mobile-design/hc34-devices.png) | ![Two lamps with the same alias awaiting confirmation at night](mobile-design/hc34-voice.png) |
 
-| Try with your tile and room names | What happens |
+| Try typing these with your tile and room names | What happens |
 |---|---|
 | “Temperature here” | Shows matching readings in the tablet’s assigned room. |
-| “What’s the humidity in Loft?” | Uses the reported area and tile precision. Only known quantities and fixed phrases go to speech synthesis. |
+| “What’s the humidity in Loft?” | Shows readings using the reported area and tile precision. |
 | “Turn off Reading lamp” | Looks across rooms by tile label, device or channel. If two match, check the room and ID and tap the one you want. |
 | “Turn on Porch plug in Unassigned” | Matches a device with no HA area. An unknown room never falls back to the local one. |
 | “Set Breeze to 66 percent” | Proposes a supported fan speed or light brightness when the device is already on. |
 | “Raise thermostat here” | Proposes one exact step within range. Display rounding never changes that step. |
 | “Turn off all lights” | Reviews eligible lights across the whole selection. Add “in Loft” or “here” to narrow the list. |
 
-An unqualified type such as “the lights” defaults to the tablet’s room.
+In a typed request, “the lights” defaults to the tablet’s room.
 An explicit “all” can group power changes for lights, switches or fans.
 If two areas share the requested name, choose one exact device instead.
+When you speak, Selene interprets the request, so check her choices.
 Every change requires a tap. A marked list has one confirmation button
 with the count. Check the [agent and tablet versions](wire-protocol.md#published-kiosk-requests-hc-34)
 before use. The tablet stops on the first unconfirmed change. Check
@@ -617,17 +618,28 @@ Run with JDK 17. Android 35 Robolectric writes synthetic renders to
 
 ## Room voice
 
-HC-22 · 2026-12-20 · Android main app
+Paired conversations · 2026-12-23 · Android and agent
 
 [Enable voice under the owner PIN](../README.md#ask-selene-in-kiosk).
 The dashboard places **Ask Selene** below the clock. Listening gives
 the microphone priority over incoming clips. Thinking closes the mic
-and shows a caption as soon as the room request resolves. Speaking starts
+and shows a caption as soon as the reply arrives. Speaking starts
 when the player reports playback. Stop and Back dismiss the interaction.
 The answer stays visible briefly after playback.
-A [playback failure](mobile-design/hc22-error.png) leaves the caption and a retry. An optional second
-request starts after a short pause and ends on silence. Requests never
-enter personal chat.
+A [playback failure](mobile-design/hc22-error.png) leaves the caption and a way to speak again.
+Use **Reply** within 15 seconds to continue. With automatic follow-ups,
+the microphone reopens after a short pause and waits five seconds for
+speech. **Keep listening until quiet** repeats this after each reply.
+The existing single follow-up preference still opens the mic only once.
+Device proposals wait up to 20 seconds for a tap. **Reply** discards
+the proposal. The tablet clears the conversation on Stop, Back, silence,
+timeout or leaving the dashboard. It keeps no personal chat session.
+
+| Continue the conversation | Review a brightness change |
+|---|---|
+| ![Reply and Back to room below a spoken answer](mobile-design/kiosk-conversation.png) | ![Current brightness and the proposed level on the confirmation button](mobile-design/kiosk-voice-review.png) |
+
+The original HC-22 screens below show the controls without the moon.
 
 | Day | Night |
 |---|---|
@@ -640,10 +652,13 @@ and phase indicators work on their own. HC-23 replaced the original
 in-app model with [Selene’s moon](#selenes-moon).
 
 The [speech contract](wire-protocol.md#kiosk-voice) uses the display’s
-paired origin. Legacy kiosks understand temperature and light requests.
-[Published kiosks](#requests-on-a-published-dashboard) support names and other controls.
-Multiple readings stay on screen. Device names never go to the speech
-synthesizer. A light needs a tap on an exact ID and a verified report.
+paired origin. On updated agents Selene interprets every utterance.
+The server uses only this tablet’s local favorites or
+[published devices](#requests-on-a-published-dashboard), excluding cameras.
+The tablet speaks the answer or shows the exact changes for review.
+The owner can enable public information lookups independently of
+hands-free listening. Older agents retain local phrase matching.
+Changes need a tap and a verified report.
 A new revision invalidates the old choice. Assignment changes clear the
 voice settings. Pausing cancels the detector, recording and playback.
 
@@ -663,8 +678,10 @@ Run with JDK 17. The current voice renders are under `app/build/reports/hc23/`.
   at tablet size and in reduced Chromium grids. Checked 800 × 1024
   portrait, 480 × 900 dynamic color, 320 × 680 night with 130% type,
   reduced motion, long labels, phase text and 48 dp action targets.
-- The renders above show voice with the avatar off. See the
-  [moon checks](#moon-checks) for current animation coverage.
+- The paired conversation tests cover tap replies, eight turns until
+  silence, the six-pair history limit, stale replies, selection changes,
+  rejected proposals, a confirmed brightness change and owner settings.
+  See the [moon checks](#moon-checks) for animation coverage.
 - Verify actual microphone handoff, room noise and echo, Android audio
   focus, output routing, interruption latency, speech providers, timing
   against live audio, insets, viewing distance,

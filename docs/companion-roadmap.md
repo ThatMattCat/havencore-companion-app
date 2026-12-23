@@ -27,6 +27,29 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **Ask Selene conversations, 2026-12-23 UTC.** The [voice panel](kiosk-design.md#room-voice)
+  sends every spoken turn to the [paired agent](wire-protocol.md#kiosk-voice)
+  when supported. The current selection supplies device context.
+  Proposals reuse tap confirmation and verified writes. Updated the
+  [owner guide](../README.md#ask-selene-in-kiosk), kiosk design, builder
+  notes, wire protocol, server guides and shared board.
+  - JDK 17 and SDK 35 debug assembly passed. Lint reported no errors
+    and 46 warnings outside changed files, including 36 version checks.
+    After the combined run was interrupted, 496 tests across 38 classes
+    passed in two batches and a rerun of all 11 phone room tests. The
+    first batch timed out waiting for the pending brightness message in
+    `RoomsTest.kt:194`. Dashboard coverage and changed links passed.
+  - Mock HTTPS and Robolectric exercised manual replies, eight hands-free
+    turns, silence, clearing recent context, denied actions, a changed
+    selection during inference and a confirmed dimmer adjustment.
+    Inspected tablet, portrait, dynamic color and 320 dp night renders
+    at 130 percent text with reduced motion. Checked long answers,
+    scrolling, owner choices, device review and retry. The server passed
+    106 isolated tests with simulated HA and model output.
+  - No deployment, installation or device access. Live model choices,
+    lookup providers, microphone and speaker timing, echo, insets,
+    touch reach and TalkBack remain unverified.
+
 - **Kiosk power and mountain banner, 2026-12-23 UTC.** Kiosk now
   keeps the screen awake on external power through charging pauses.
   The [phone report](wire-protocol.md#remote-display-management) keeps

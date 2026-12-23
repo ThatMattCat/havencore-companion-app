@@ -32,6 +32,26 @@ internal data class DisplayState(
         val rows = room?.entities?.associateBy { it.entity_id }.orEmpty()
         return order.mapNotNull(rows::get)
     }
+
+    /** Reconstruct from current grants and values, both before showing a proposal and at the tap. */
+    fun allows(commands: List<DisplayCommand>): Boolean {
+        val room = room ?: return false
+        if (connection != Connection.Online || pending != null || commands.isEmpty()) return false
+        if (commands.distinctBy { it.entity_id }.size != commands.size) return false
+        if (commands.size > 1 && commands.any {
+                it.expected_area == null || it.power == null || it.power != commands.first().power ||
+                    it.entity_id.substringBefore('.') != commands.first().entity_id.substringBefore('.')
+            }) return false
+        val rows = favorites
+        return commands.all { command ->
+            val row = rows.singleOrNull { it.entity_id == command.entity_id } ?: return false
+            if (command.expected_area != null && (room.dashboard == null || command.expected_area != row.area_id.orEmpty())) return false
+            val action = command.copy(expected_area = null)
+            val level = action.speed ?: action.brightness
+            if (level != null) action == row.levelCommand(room, level)
+            else action == row.command(room, 1) || action == row.command(room, -1)
+        }
+    }
 }
 
 /** Main thread. Polling and Retry can fetch snapshots but never repeat a write. */
@@ -203,7 +223,26 @@ internal class DisplayController(
         return api.stream(snapshot, latest, id)
     }
 
-    fun streamDenied(room: Dashboard, status: Int) {
+    suspend fun converse(before: DisplayState, text: String, history: List<Exchange>): DisplayReply {
+        val current = session
+        val room = checkNotNull(before.room)
+        val snapshot = withContext(Dispatchers.IO) { checkNotNull(store.snapshot()) }
+        check(session === current && foreground != null && !editing && store.active.value &&
+            snapshot.pairing.id == room.pairing_id && snapshot.pairing.origin == before.origin &&
+            snapshot.assignment == room.assignment && snapshot.revision == room.revision &&
+            snapshot.preferences.voice && snapshot.preferences.onlineAnswers == before.preferences.onlineAnswers &&
+            state.room == room && state.order == before.order && state.pending == null && room.voice_chat)
+        val selection = before.favorites.filterNot { it.domain == "camera" }.map { it.entity_id }
+        return try {
+            api.converse(snapshot.pairing, DisplayQuestion(room.assignment, room.revision, selection, text,
+                history, before.preferences.onlineAnswers))
+        } catch (e: StudioHttpError) {
+            if (current === session && e.code in listOf(401, 403, 409)) accessDenied(room, e.code)
+            throw e
+        }
+    }
+
+    fun accessDenied(room: Dashboard, status: Int) {
         val latest = state.room ?: return
         if (latest.pairing_id != room.pairing_id || latest.assignment != room.assignment ||
             latest.revision != room.revision || editing) return
@@ -232,23 +271,7 @@ internal class DisplayController(
     fun change(command: DisplayCommand) = changeAll(listOf(command))
 
     fun changeAll(commands: List<DisplayCommand>) {
-        val room = state.room ?: return
-        if (editing || state.pending != null || commands.isEmpty()) return
-        if (commands.distinctBy { it.entity_id }.size != commands.size) return
-        if (commands.size > 1 && commands.any {
-                it.expected_area == null || it.power == null || it.power != commands.first().power ||
-                    it.entity_id.substringBefore('.') != commands.first().entity_id.substringBefore('.')
-            }) return
-        val rows = state.favorites
-        for (command in commands) {
-            val row = rows.singleOrNull { it.entity_id == command.entity_id } ?: return
-            if (command.expected_area != null && (room.dashboard == null || command.expected_area != row.area_id.orEmpty())) return
-            val action = command.copy(expected_area = null)
-            val level = action.speed ?: action.brightness
-            if (level != null) {
-                if (action != row.levelCommand(room, level)) return
-            } else if (action != row.command(room, 1) && action != row.command(room, -1)) return
-        }
+        if (editing || !state.allows(commands)) return
         request(commands.toList())
     }
 

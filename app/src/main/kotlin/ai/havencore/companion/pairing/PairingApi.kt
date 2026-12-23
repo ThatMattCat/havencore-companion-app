@@ -65,6 +65,7 @@ internal class PairingApi(builder: OkHttpClient.Builder = OkHttpClient.Builder()
     private val client = builder.followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).callTimeout(15, TimeUnit.SECONDS)
         .build()
+    private val conversationClient by lazy { client.newBuilder().readTimeout(60, TimeUnit.SECONDS).build() }
 
     fun enroll(origin: String, label: String, invitation: String): Pairing =
         request(origin, invitation, label)
@@ -155,6 +156,22 @@ internal class PairingApi(builder: OkHttpClient.Builder = OkHttpClient.Builder()
         room.management?.let { check(UUID.fromString(it).toString() == it) }
         check(room.room.isNotBlank() && room.area_id.isNotBlank())
         check(room.entities.size <= 64 && room.entities.distinctBy { it.entity_id }.size == room.entities.size)
+    }
+
+    suspend fun converse(saved: Pairing, question: DisplayQuestion): DisplayReply {
+        require(!saved.reminders)
+        val request = management(saved, "display/conversation")
+            .post(oneShot(Json.encodeToString(question))).build()
+        return conversationClient.studioRequest(request, 60) {
+            Json.decodeFromString<DisplayReply>(it.limitedText()).also { reply ->
+                check(reply.pairing_id == saved.id && reply.assignment == question.assignment &&
+                    reply.revision == question.revision)
+                check((reply.answer != null) == reply.commands.isEmpty())
+                reply.answer?.let { text -> check(text.isNotBlank() && text.length <= 480) }
+                check(reply.commands.size <= question.selection.size &&
+                    reply.commands.all { command -> command.entity_id in question.selection })
+            }
+        }
     }
 
     private fun editorPost(saved: Pairing, path: String, body: String, grant: EditorGrant? = null): String {

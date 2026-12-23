@@ -114,6 +114,29 @@ class DashboardRequestTest {
         }
     }
 
+    @Test fun conversationProposalsUseExactGrantsAndRejectTheWholeInvalidGroup() {
+        val state = display(room)
+        fun proposal(vararg changes: DisplayCommand, together: Boolean = false) = app.conversationAnswer(
+            DisplayReply(room.pairing_id, room.assignment, room.revision, commands = changes.toList(), together = together),
+            state)
+        val change = lamp.levelCommand(room, 40)!!.copy(expected_area = "den")
+        val first = lamp.command(room)!!.copy(expected_area = "den")
+        val second = remote.command(room)!!.copy(expected_area = "loft")
+        val review = proposal(change)
+        assertEquals(change, review.command(lamp.entity_id, state))
+        assertNull(review.command(lamp.entity_id, display(room.copy(revision = 5))))
+        assertTrue(proposal(first, second, together = true).review!!.bulk)
+        for (invalid in listOf(change.copy(expected_area = "loft"), change.copy(expected_area = null),
+            change.copy(expected_updated = "old"), change.copy(revision = 3), change.copy(brightness = 101),
+            change.copy(entity_id = remote.entity_id, expected_area = "loft"), change.copy(power = false),
+            first.copy(entity_id = "light.unknown"), first)) {
+            assertTrue(runCatching { proposal(first, invalid, together = true) }.isFailure)
+        }
+        val text = app.conversationAnswer(
+            DisplayReply("tablet", "grant", 4, answer = "Turn off all the lights"), state)
+        assertTrue(text.commands.isEmpty())
+    }
+
     @Test fun bulkIncludesOnlyEligibleExactIdsAndDuplicateRoomsNeedIndividualChoice() {
         val all = resolve("Turn off all the lights")
         assertTrue(all.bulk)

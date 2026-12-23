@@ -223,7 +223,7 @@ internal class CameraPlayback(
                 422 -> if (e.detail == "snapshot_only") CameraStatus.Snapshot else CameraStatus.Unsupported
                 else -> CameraStatus.Stalled
             }
-            if (code != null && status == CameraStatus.Denied) controller.streamDenied(room, code)
+            if (code != null && status == CameraStatus.Denied) controller.accessDenied(room, code)
         } finally {
             clear()
         }

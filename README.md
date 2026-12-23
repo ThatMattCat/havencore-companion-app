@@ -47,7 +47,7 @@ and [tablet setup](#shared-room-display) for the separate device steps.
   approved readings, lights, fans, switches, thermostats and media
   under a separate pairing and owner PIN. Set day and night brightness
   and choose how the room wakes from a dim clock. Optionally
-  [ask Selene](#ask-selene-in-kiosk) about devices on this tablet,
+  [talk with Selene](#ask-selene-in-kiosk) and control devices on this tablet,
   [show household alerts](#household-alerts-in-kiosk) or enable
   [live camera tiles](#live-camera-tiles).
 - **Legacy personal wall-display mode** (off by default) — a
@@ -587,7 +587,7 @@ Tablets with a [legacy room assignment](../havencore/docs/companion-pairing.md#s
 can still arrange favorites with stars and arrows until the owner publishes
 the first dashboard.
 
-Kiosk keeps personal screens, chat, camera capture and notifications off.
+Kiosk keeps personal screens, chat history, camera capture and notifications off.
 [Incoming room audio](#share-a-household-announcement-or-clip) defaults off. To retire the tablet, use the lock and confirm
 **Switch to Companion**, then revoke the display pairing on the server.
 See [the two tablet layouts and checks](docs/kiosk-design.md#room-dashboard).
@@ -720,20 +720,32 @@ microphone access. Use a trusted HTTPS server with speech recognition and
 speech synthesis. The tablet needs the [Silero model](docs/wake-word.md#onnx-asset-layout)
 for touch voice and the three wake models for hands-free use.
 
-Tap **Ask Selene** on the dashboard. When **Listening** appears, ask
-“What’s the temperature?” or “Turn off the lights”. The tablet sends
-the short recording to the paired server. It uses the same devices and
-phrases as the [room request menu](#make-a-room-request). Anyone nearby
-can hear the reply. If several devices match, check the room, tile name
-and ID. Changes require a tap on the tablet. Wait for confirmation from
-each device. Personal chat and history stay closed.
+Tap **Ask Selene** and speak naturally when **Listening** appears. Try
+“Why does the moon look bigger near the horizon?” and then “How can I
+check that?” Tap **Reply** to keep talking. The tablet keeps the last
+six exchanges in memory while the panel is open. Anyone nearby can hear
+the answer. **Back to room** ends the conversation. Personal chat,
+History and saved memories stay separate.
+
+Try “Could we make it a little darker in here?” Selene can see the
+readings and allowed actions for this tablet’s devices, including
+other rooms on the dashboard. Camera tiles stay private. Check the
+device, room and proposed change, then tap to confirm. Wait for the
+device report. Use [Room request](#make-a-room-request) to pick a
+device yourself. Update the agent first. Older agents still use
+the limited room phrases for voice.
 
 - **Ask with “Hey Selene”** starts a request from the dashboard or
   dim clock. Detection stays local. Speech after detection goes to the
   server. Leave this off for touch requests only. The older **Wake with
   “Hey Selene”** switch just returns from the clock.
-- **Listen for one follow-up** gives you five seconds to start another
-  request after a spoken answer. A list of choices waits for touch.
+- **After Selene speaks** defaults to **Wait for a tap**. Choose
+  **Listen for one follow-up** or **Keep listening until quiet** to
+  reply without touching the tablet. Start speaking within five seconds.
+  Silence ends the conversation. Device proposals always wait for touch.
+- **Allow online lookups** lets Selene send search terms to the server’s
+  available public search, weather, Wikipedia and Wolfram services.
+  Leave this off for local answers.
 - **Show Selene** adds [a moon](docs/kiosk-design.md#selenes-moon) to the
   idle clock and voice panel. With reduced motion, Selene holds still.
   The moon works without microphone access. Voice, captions and Stop

@@ -237,12 +237,13 @@ camera requires its own permission and delivery path.
 ### 5. Give Selene the same boundaries
 
 The [local resolver](../app/src/main/kotlin/ai/havencore/companion/ui/kiosk/DashboardRequest.kt)
-serves [typed and spoken requests](kiosk-design.md#requests-on-a-published-dashboard).
-Use each tile's
+serves [typed requests](kiosk-design.md#requests-on-a-published-dashboard)
+and voice on older agents. Use each tile's
 actual area and name. If two lights match, ask which one. A request for
 “all lights” can only include approved lights on this dashboard.
 
-If natural language needs a model, start a separate kiosk turn. The
+With [paired voice conversations](wire-protocol.md#kiosk-voice), every
+spoken request starts a separate kiosk turn. The
 server derives the permitted names, readings and actions from the
 authenticated display and published revision. Let the model propose a
 typed action from that list. Keep unrestricted home tools, personal
