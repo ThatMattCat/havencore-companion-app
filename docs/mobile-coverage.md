@@ -1,8 +1,8 @@
 # Dashboard coverage on Android
 
-Updated 2026-12-22 for the CAM-14i2 camera control checks.
-The 20 dashboard pages cover 133 action groups. The phone comparison
-covers 123 groups with 88 native, 15 partial and 20 open. There are 10 dashboard-only groups.
+Updated 2026-12-23 for the Home Assistant camera list.
+The 20 dashboard pages cover 134 action groups. The phone comparison
+covers 123 groups with 88 native, 15 partial and 20 open. There are 11 dashboard-only groups.
 Count the 8 Android extras and 9 companion settings separately. Each row describes an action group, which
 can include several controls.
 
@@ -303,6 +303,7 @@ action group to the comparison and gives ordinary chat no visit access.
 | Open | Assign or edit zone and optional display label → camera editor | `PUT /cameras/{entity:path}/zone` | Change | Encode entity, enable Save only for changes, refresh that mapping |
 | Open | Clear assignment by saving a blank zone → remove mapping | `DELETE /cameras/{entity:path}/zone` | Change | Confirm cleared mapping, camera survives |
 | Web | Rehearse camera sensitivity and delay changes on a simulated device | `POST /camera-calibration` | Dashboard | Synthetic examples only. Check bounds and affected automations, review change and restore separately, verify readback and stop on conflicts |
+| Web | Browse all HA camera entities and enable, request or disable dashboard stills individually | `GET /cameras/overview`, `PUT /cameras/{entity}/preview`, `GET /cameras/{entity}/snapshot` | Dashboard | No media on discovery or enable. Phone snapshots and display streams keep their own grants |
 | Web | Discover HA devices and inspect operator bindings across cameras | `GET /camera-setup` | Dashboard | No registry IDs, secrets, raw states or device writes |
 | Yes | Test approved files or private RTSP streams, tune a camera, preview and save a profile, compare, restore or pause → [Camera setup](mobile-design.md#camera-setup) | `GET /companion/pairing/camera-setup/access`, `GET /companion/pairing/camera-setup`, `POST /companion/pairing/camera-setup`. Dashboard uses `POST /camera-setup` | Change | Show source and shadow pause scope. Require exact configuration grants, fresh preview and expected revision. Read back after a save. No kiosk or automatic retry |
 | Yes | Draw and edit zones, privacy exclusions and directional lines → Camera setup | Same paired setup routes | Change | Check named vertices, 0.01 arrow steps, 0.001 with Shift and undo. Keep host masks fixed. Compare synthetic walks and flag exposed areas before confirmation |

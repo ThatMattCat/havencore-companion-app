@@ -191,6 +191,9 @@ all room data and remains the sole route for device changes.
 Use only the [paired HTTPS endpoints](../../havencore/docs/companion-pairing.md#camera-and-people-access-hc-16)
 under `/api/companion/pairing`. The ordinary dashboard and phone camera
 upload paths have separate access rules. No LAN fallback or image URLs.
+The [dashboard overview](../../havencore/docs/api-reference.md#dashboard-camera-overview)
+and its per-camera still settings are dashboard-only. Enabling a still
+there never adds a paired camera or permits a kiosk stream.
 
 - `camera_read` lists granted HA entities via `GET cameras`. A tap calls
   `GET cameras/{entity}/snapshot`. Show time since receipt. The source

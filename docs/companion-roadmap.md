@@ -5,8 +5,8 @@ the [HC-38 rollout](../../havencore/docs/havencore-project.md#deployment-and-har
 to the server, phone and tablet. The server includes the lights and fans
 fix and the Permissions page for managing paired devices and roles.
 The [current inventory](mobile-coverage.md) covers 20 dashboard pages.
-Of 123 phone action groups, 88 are native, 15 partial and 20 open. Ten
-additional groups cover administration, discovery, camera recipients,
+Of 123 phone action groups, 88 are native, 15 partial and 20 open. Eleven
+additional groups cover administration, dashboard still access, discovery, camera recipients,
 visit grouping and the dashboard calibration simulator. Dated milestone
 counts below reflect the original audits. See [phone coverage](mobile-coverage.md),
 [room displays](kiosk-design.md) and the [device trial](kiosk-design.md#extended-device-trial)
@@ -27,6 +27,10 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **Camera first run, 2026-12-23 UTC.** The [dashboard](../../havencore/docs/services/camera/runbook.md#first-run)
+  can list HA cameras without a worker. The [coverage inventory](mobile-coverage.md)
+  keeps still administration separate from phone and kiosk access.
+  Documentation only. No paired API, app, installation or device changes.
 - **CAM-15b, 2026-12-22 UTC.** The [phone and kiosk release checks](mobile-design.md#camera-release-checks)
   accompany the [server runbook](../../havencore/docs/services/camera/runbook.md).
   Hold at the owner's decision on private inventory. Keep server support

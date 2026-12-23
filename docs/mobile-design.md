@@ -761,7 +761,9 @@ include `coverage.png`, `guide.png`, `capture.png`, `suggestion.png` and
 
 Follow the [operator runbook](../../havencore/docs/services/camera/runbook.md)
 and [owner approvals](../../havencore/docs/next-steps.md#owner-approved-rollout).
-The first decision covers private inventory only. Deploy and verify
+The [dashboard camera list](../../havencore/docs/services/camera/runbook.md#first-run)
+needs no manual inventory or mobile changes. A processing trial still
+requires a separate review. Deploy and verify
 compatible server and dashboard support with new processing off before
 changing either device. Check the approved build, package and signing
 identity against each installation. The [rehearsal APK](companion-roadmap.md#implementation-handoff)
