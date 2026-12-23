@@ -1,6 +1,6 @@
 # Dashboard coverage on Android
 
-Updated 2026-12-23 for measured paths in camera visits.
+Updated 2026-12-23 for the dashboard's two-pass visit reports.
 The 20 dashboard pages cover 135 action groups. The phone comparison
 covers 124 groups with 89 native, 15 partial and 20 open. There are 11 dashboard-only groups.
 Count the 8 Android extras and 9 companion settings separately. Each row describes an action group, which
@@ -284,11 +284,16 @@ CAM-11e adds `POST /companion/pairing/visits/ask` for
 This server feature has no Android or dashboard control. It adds no
 action group to the comparison and gives ordinary chat no visit access.
 
-### `/activity` · Camera visits · CAM-08b, CAM-08c, CAM-11d, CAM-14e2 and CAM-21e
+### `/activity` · Camera visits · CAM-08b, CAM-08c, CAM-11d, CAM-14e2, CAM-21e and CAM-26b
+
+The [dashboard check](../../havencore/docs/services/camera/verification.md#two-pass-dashboard)
+updates a single expanded visit through preliminary, improved and closed
+reports. The phone still ignores [report stages](wire-protocol.md#paired-visit-history-cam-08a).
+Keep this in the existing partial history row. Shared displays have no history.
 
 | Native | Web action → phone | Contract | Access | Acceptance check |
 |---|---|---|---|---|
-| Part | Filter visits, page through history and inspect a sequence or linked visit → Camera visits | Paired access, list and detail above | Read | Camera filter only. Date, label, zone, direction, person and outcome filters remain dashboard-only. Show gaps and the last observation before media. Recheck links |
+| Part | Filter visits, page through history and inspect or refresh a sequence or linked visit → Camera visits | Paired access, list and detail above | Read | Camera filter only. Date, label, zone, direction, person and outcome filters remain dashboard-only. Show gaps and the last observation before media. Recheck links. In-place report updates remain on the dashboard |
 | Yes | Browse the activity recap, wildlife encounters, clip frames and source visits → Camera visits | `GET /camera-visits/recap`, `GET /camera-visits/{visit_id}/wildlife/{observation_id}`, `GET /companion/pairing/visits/recap`, `GET /companion/pairing/visits/{visit_id}/wildlife/{observation_id}` | Read | Show uncertainty and partial windows. Respect sound and clip grants, discard stale frames and return to the timeline on resume |
 | Yes | Inspect stills and play a silent clip → Camera visits | Paired evidence above | Read | Keep the selected media type, subject and time readable. Require people or clip access as appropriate. Start muted, release private media on interruption and recheck access |
 | Yes | Play or read a measured object path → Camera visits | `GET /camera-visits/{visit_id}/paths`, `GET /companion/pairing/visits/{visit_id}/paths` | Read | Require history, recheck the version and visible anchor, preserve breaks and explain face quality with people access. Seek only a permitted clip for the same member. Clear withdrawn points |
@@ -441,7 +446,7 @@ groups cover all 35 rows. Each row above keeps its acceptance check.
 | Speech and announcements | 3 | 3 | Add voice administration with consent and scoped defaults, uploads and deletion. Resolve Music Assistant targets, interruption and resume before enabling additional routes. |
 | Memory | 1 | 1 | Add separate authority for phase changes and manual consolidation. Keep the phone read and manage grants separate. |
 | Routines, excluding announcements | 5 | 0 | Complete the editor settings above, authorize binding reads and live events, and verify each additional actuator before supporting more approvals. |
-| Cameras and people | 4 | 10 | Extend paired visit filters. Cover zone suggestions and changes, directory thumbnails, standalone creation, profile and reference photo administration, rescans and bulk cleanup. |
+| Cameras and people | 4 | 10 | Update an open visit in place and extend paired visit filters. Cover zone suggestions and changes, directory thumbnails, standalone creation, profile and reference photo administration, rescans and bulk cleanup. |
 | System | 0 | 2 | Gate provider switching on separate admin authority and explicit off-host consent. Build a bounded, authorized, redacted log stream before exposing logs. |
 
 ## Audit evidence
