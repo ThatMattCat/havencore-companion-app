@@ -11,8 +11,11 @@ that the implementation has to compensate for.
 
 The assistant overlay belongs to personal mode. `HavenAssistSession`
 checks the display role on entry and stops when Kiosk becomes active.
-[Room voice](kiosk-design.md#room-voice) uses its own foreground flow
-with optional follow-up and no personal chat session.
+[Room voice](kiosk-design.md#room-voice) uses a separate foreground
+panel and the [paired conversation route](wire-protocol.md#kiosk-voice).
+Users can tap **Reply**, listen for one follow-up or continue until
+quiet. Closing the panel clears the recent exchanges. Kiosk never
+opens the personal chat session.
 
 ## Files
 

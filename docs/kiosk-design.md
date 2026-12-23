@@ -16,6 +16,7 @@ especially when two tablets have the same name.
 | HC-25 room already paired | Keep the app data, trusted HTTPS origin, owner PIN and assignment. Verify the existing room first. Use **Save** for local changes and open **Choose devices**. Review the [migration draft](#dashboard-migration) in favorite order. Empty stays empty. Keep each wake source selected or change it in **Display and screensaver** first. |
 | New shared tablet | [Create a PIN and pair](../README.md#shared-room-display) with a fresh invitation. If you need alert rules, have the server owner [assign them first](../../havencore/docs/companion-pairing.md#household-alerts-hc-24). Otherwise choose the physical room in the editor. |
 | Dashboard already published | Use **Edit dashboard**. The same PIN unlock covers layout and device access. Open **Choose devices** to change controls. Save portrait and landscape arrangements separately when they use different column counts. |
+| Voice already enabled | Keep the pairing. After both updates, check **After Selene speaks** in [voice settings](../README.md#ask-selene-in-kiosk). Existing single follow-up settings carry over. Repeated listening and online lookups need separate choices. |
 
 For first publication on either path, open the [owner editor](#owner-editor).
 Preview the layout and check each control, including separate level
@@ -442,7 +443,13 @@ API use. It gives no evidence of actual battery life or day-long uptime.
 
 ### Extended device trial
 
-**Hardware status on 2026-12-20** — deployed HC-25 and updated the
+**2026-12-23 UTC.** The [latest update](companion-roadmap.md#implementation-handoff)
+preserved both installations. Android reported the tablet awake with
+HavenCore holding the screen during a charge pause at 80 percent on AC.
+The system Stay awake option was off. The extended check past the
+30-minute timeout, physical wake tap and day and night trial remain open.
+
+**Initial setup on 2026-12-20** — deployed HC-25 and updated the
 Android 17 phone and Android 16 tablet in place. Verified both APKs,
 launcher and share targets over Wireless ADB. After installation,
 opened the tablet app and checked the **Ready for setup** and **Unlock
@@ -682,11 +689,13 @@ Run with JDK 17. The current voice renders are under `app/build/reports/hc23/`.
   silence, the six-pair history limit, stale replies, selection changes,
   rejected proposals, a confirmed brightness change and owner settings.
   See the [moon checks](#moon-checks) for animation coverage.
+- After the [rollout](companion-roadmap.md#implementation-handoff),
+  confirmed the tablet's **Ask Selene** control and checked the local
+  model and speech services separately with synthetic inputs.
 - Verify actual microphone handoff, room noise and echo, Android audio
-  focus, output routing, interruption latency, speech providers, timing
-  against live audio, insets, viewing distance,
-  touch reach and TalkBack on a mounted tablet. No device access or
-  deployment.
+  focus, output routing, interruption latency, timing against live
+  audio, insets, viewing distance, touch reach and TalkBack on a
+  mounted tablet.
 
 ## Room audio and requests
 
@@ -798,7 +807,8 @@ Run the Android 35 checks with JDK 17. Synthetic renders go to
   at 320 × 680 with 130% text, long names, both backgrounds, weather
   hidden, offline, permission denied and overlapping schedule times.
   The moon, voice switch and save action have 48 dp minimum targets.
-  There is no repeating animation. The screensaver has one touch action.
+  The optional moon responds to reduced motion. The screensaver has
+  one touch action.
 - Simulated charging, paused charging on AC, unknown status on USB,
   full, power loss, reconnection, pause, time zone
   changes, encrypted reload, cancellation, role changes and relocking.
@@ -809,7 +819,7 @@ Run the Android 35 checks with JDK 17. Synthetic renders go to
 - Check actual panel brightness, glare, viewing distance, charging,
   screen lock, system bars, keyboard, reach, TalkBack, frame pacing,
   Android permission prompts, microphone detection and real HA timing
-  on the mounted tablet. No installation or live actions.
+  during the [extended device trial](#extended-device-trial).
 
 ## Room dashboard
 

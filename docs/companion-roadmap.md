@@ -1,9 +1,9 @@
 # What should Selene take off your plate?
 
-The [shared board](../../havencore/docs/havencore-project.md) records
-the [HC-38 rollout](../../havencore/docs/havencore-project.md#deployment-and-hardware-evidence)
-to the server, phone and tablet. The server includes the lights and fans
-fix and the Permissions page for managing paired devices and roles.
+The [current rollout](../../havencore/docs/havencore-project.md#deployment-and-hardware-evidence)
+includes [Ask Selene conversations](../README.md#ask-selene-in-kiosk)
+on Kiosk and the same APK on the personal phone. Manage paired devices
+and roles on the server’s Permissions page.
 The [current inventory](mobile-coverage.md) covers 20 dashboard pages.
 Of 124 phone action groups, 89 are native, 15 partial and 20 open. Eleven
 additional groups cover administration, dashboard still access, discovery, camera recipients,
@@ -32,7 +32,8 @@ proposal below.
   when supported. The current selection supplies device context.
   Proposals reuse tap confirmation and verified writes. Updated the
   [owner guide](../README.md#ask-selene-in-kiosk), kiosk design, builder
-  notes, wire protocol, server guides and shared board.
+  notes, voice assist, wake word, wire protocol, server guides and
+  shared board.
   - JDK 17 and SDK 35 debug assembly passed. Lint reported no errors
     and 46 warnings outside changed files, including 36 version checks.
     After the combined run was interrupted, 496 tests across 38 classes
@@ -46,9 +47,24 @@ proposal below.
     at 130 percent text with reduced motion. Checked long answers,
     scrolling, owner choices, device review and retry. The server passed
     106 isolated tests with simulated HA and model output.
-  - No deployment, installation or device access. Live model choices,
-    lookup providers, microphone and speaker timing, echo, insets,
-    touch reach and TalkBack remain unverified.
+  - **Deployment.** Updated the [agent and dashboard](../../havencore/docs/havencore-project.md#deployment-and-hardware-evidence)
+    from `20f5b4c` before installing companion `e744615` over the existing
+    Android 16 tablet and Android 17 phone apps. Both installed APKs
+    matched the signed debug build by SHA-256
+    (`289be6812ebf93d1a9aaf7e4463adaccfcee0367f278a7a4e1e294dc41da527b`).
+    Verified original app UIDs and install dates, launcher and text and
+    JPEG share targets. The phone stayed in the background. Reopened
+    the tablet and verified **Ask Selene**, **Room request** and
+    **Owner settings** through Android accessibility. No changes to
+    grants, device selection or listening settings.
+  - **Live services.** The local model answered a general question and
+    a follow-up, proposed the requested 25 percent brightness on a
+    fictional lamp and produced no command for an unlisted device.
+    The display and its readings were simulated. Streamed synthetic
+    speech passed through HTTPS transcription without playback.
+    No household commands or recordings. Tablet microphone handoff,
+    echo, real speech timing, online providers, insets, touch reach and
+    TalkBack remain unverified.
 
 - **Kiosk power and mountain banner, 2026-12-23 UTC.** Kiosk now
   keeps the screen awake on external power through charging pauses.
@@ -71,11 +87,14 @@ proposal below.
     installed APK against the signed build by SHA-256, retained app UID
     and original install date, launcher and share targets. Reopened the
     app and confirmed it releases the screen hold on battery. Android
-    reported no external power during the post-install checks. Verify
-    the hold during a real charge pause after reconnecting.
-    No system settings, grants, phone install or server changes. Check
-    physical tap return, TalkBack, glare and long-term behavior during
-    the [mounted trial](kiosk-design.md#extended-device-trial).
+    reported no external power during those post-install checks.
+    During the later Ask Selene update, Android confirmed that the
+    tablet held the screen awake on AC at 80 percent with charging
+    paused and system Stay awake off. The full 30-minute timeout and
+    physical return to the dashboard remain part of the mounted trial.
+    The original power fix changed no system settings or grants.
+    Check TalkBack, glare and long-term behavior during the
+    [mounted trial](kiosk-design.md#extended-device-trial).
 - **Lakeside installations, 2026-12-23 UTC.** Updated the Android 17
   phone and Android 16 tablet in place over Wireless ADB with the signed
   debug APK from `8ede938`. Both installed APKs matched the build by SHA-256

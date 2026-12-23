@@ -175,13 +175,15 @@ all room data and remains the sole route for device changes.
   the temporary WAV after the attempt, including cancellation. A later
   capture clears leftovers from a process crash.
 - If `GET /display` advertises `voice_chat: true`, send every transcript
-  to `POST /api/companion/pairing/display/conversation` with the display
+  to [`POST /api/companion/pairing/display/conversation`](../../havencore/docs/api-reference.md#kiosk-conversations) with the display
   bearer, no editor token and no retries. Send `assignment`, `revision`,
   `selection` (up to 64 non-camera IDs), `question` (up to 1,000 characters),
   `history` (last six question and answer pairs) and `online` (local
   owner opt-in for public queries). Keep history only in the active panel.
   Never use personal chat, saved messages or a session ID. Only agents
-  without the flag use the original local room resolver.
+  without the flag use the original local room resolver. On a failed
+  conversation request, show the error. Never replay it through another
+  resolver or a personal chat session.
 - Verify `pairing_id`, `assignment` and `revision` on the reply.
   Expect either plain `answer` text (up to 480 characters) or a list of
   proposed `commands` and a `together` flag. Rebuild each command using
@@ -1110,7 +1112,8 @@ false-gated.
 
 ### `POST /api/tts/speak/stream`
 
-Chat, assist and the avatar use this path. `TtsStreamApi` decodes
+Chat, assist, the avatar and [Kiosk](#kiosk-voice) use this path.
+`TtsStreamApi` decodes
 newline-delimited JSON events. Handle `start`, base64 WAV `audio`,
 optional `visemes`, and `done` or `error`. Viseme timestamps are
 chunk-local. Apply `offset_ms` for playback. The agent can return a

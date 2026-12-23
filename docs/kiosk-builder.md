@@ -242,11 +242,11 @@ and voice on older agents. Use each tile's
 actual area and name. If two lights match, ask which one. A request for
 “all lights” can only include approved lights on this dashboard.
 
-With [paired voice conversations](wire-protocol.md#kiosk-voice), every
-spoken request starts a separate kiosk turn. The
-server derives the permitted names, readings and actions from the
-authenticated display and published revision. Let the model propose a
-typed action from that list. Keep unrestricted home tools, personal
+With [paired voice conversations](wire-protocol.md#kiosk-voice), the
+tablet sends the last six exchanges from the open panel with each
+question. The server derives permitted names, readings and actions
+from the authenticated display and current selection. Selene can
+suggest a change from that list. Keep unrestricted home tools, personal
 history and memory out of the turn. The model's list helps it interpret
 the request. [Enforce authorization on every request](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html#validate-the-permissions-on-every-request)
 in the server, including the exact target and action immediately before

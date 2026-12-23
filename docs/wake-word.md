@@ -10,8 +10,11 @@ The [shared Kiosk](kiosk-design.md#room-voice) uses a separate foreground
 detector with the default threshold and the same three wake models.
 The original wake-only setting dismisses the clock locally. A separate
 owner opt-in enables touch requests, with optional hands-free activation
-on the dashboard and clock. Only these requests use the Silero capture
-path and the [room speech contract](wire-protocol.md#kiosk-voice). No
+on the dashboard and clock. These requests use the Silero capture
+path and the [room speech contract](wire-protocol.md#kiosk-voice).
+Once a conversation starts, [automatic follow-ups](../README.md#ask-selene-in-kiosk)
+can reopen the microphone for five seconds without a new wake word.
+A pending device proposal waits for touch. No
 personal session, foreground service or overlay runs in Kiosk. The rest
 of this guide describes the personal mode.
 

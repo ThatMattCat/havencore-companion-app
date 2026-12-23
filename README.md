@@ -65,8 +65,9 @@ and [tablet setup](#shared-room-display) for the separate device steps.
   a photo, etc. See [Device actions](#device-actions) below.
 
 In Companion, typed messages, push-to-talk and the assistant overlay
-can share a History row through the same `session_id`. Kiosk voice
-handles room requests separately, with captions and an optional moon.
+can share a History row through the same `session_id`. In Kiosk,
+[Ask Selene](#ask-selene-in-kiosk) keeps a separate conversation
+only while the voice panel is open.
 
 ## Stack
 
@@ -720,20 +721,26 @@ microphone access. Use a trusted HTTPS server with speech recognition and
 speech synthesis. The tablet needs the [Silero model](docs/wake-word.md#onnx-asset-layout)
 for touch voice and the three wake models for hands-free use.
 
+If you already use voice, update the agent first and the tablet in
+place. Keep the current pairing, room and PIN. When the room is online,
+**After Selene speaks** in the voice settings confirms that the agent
+supports conversations. Older agents still use the limited room phrases.
+
 Tap **Ask Selene** and speak naturally when **Listening** appears. Try
 “Why does the moon look bigger near the horizon?” and then “How can I
-check that?” Tap **Reply** to keep talking. The tablet keeps the last
-six exchanges in memory while the panel is open. Anyone nearby can hear
-the answer. **Back to room** ends the conversation. Personal chat,
-History and saved memories stay separate.
+check that?” Tap **Reply** within 15 seconds to keep talking. The tablet
+keeps the last six exchanges in memory while the panel is open. Anyone
+nearby can hear the answer. **Back to room** ends the conversation.
+Personal chat, History and saved memories stay separate.
 
 Try “Could we make it a little darker in here?” Selene can see the
 readings and allowed actions for this tablet’s devices, including
-other rooms on the dashboard. Camera tiles stay private. Check the
+other rooms on the dashboard. Selene cannot access camera tiles. Check the
 device, room and proposed change, then tap to confirm. Wait for the
 device report. Use [Room request](#make-a-room-request) to pick a
-device yourself. Update the agent first. Older agents still use
-the limited room phrases for voice.
+device yourself. If Selene picks the wrong target, tap **Reply** to
+discard the proposal and clarify. Unconfirmed proposals expire after
+20 seconds.
 
 - **Ask with “Hey Selene”** starts a request from the dashboard or
   dim clock. Detection stays local. Speech after detection goes to the
@@ -745,14 +752,16 @@ the limited room phrases for voice.
   Silence ends the conversation. Device proposals always wait for touch.
 - **Allow online lookups** lets Selene send search terms to the server’s
   available public search, weather, Wikipedia and Wolfram services.
-  Leave this off for local answers.
+  Leave this off for local answers. Kiosk uses the local model even
+  if personal chat uses a hosted provider.
 - **Show Selene** adds [a moon](docs/kiosk-design.md#selenes-moon) to the
   idle clock and voice panel. With reduced motion, Selene holds still.
   The moon works without microphone access. Voice, captions and Stop
   work with the moon off. Kiosk needs no permission to draw over other apps.
 
-All these choices start off. Starting a request interrupts incoming room
-audio. Use **Cancel**, **Stop** or Back to end a turn. **Ask again** starts
+Voice, hands-free activation, automatic follow-ups, lookups and the moon
+are opt-in. Starting a request interrupts incoming room audio.
+Use **Cancel**, **Stop** or Back to end a turn. **Ask again** starts
 a fresh recording. If transcription or speech fails, use the
 [room request menu](#make-a-room-request). The dashboard returns to the
 clock after its normal idle timeout.
@@ -933,9 +942,10 @@ launcher without starting a chat. Let the current step finish before starting an
 
 ## Roadmap
 
-The [shared HC plan](../havencore/docs/havencore-project.md) records
-the HC-38 rollout to server, phone and tablet. CAM-12d completed
-an isolated rehearsal. Live camera rollout remains separate.
+The [shared rollout record](../havencore/docs/havencore-project.md#deployment-and-hardware-evidence)
+covers the latest agent, phone and tablet builds, including Ask Selene
+conversations. The dashboard and phone support measured visit paths.
+New camera processing remains off. See the [camera plan](../havencore/docs/camera-integration.md).
 The [implementation handoff](docs/companion-roadmap.md#implementation-handoff)
 separates local checks from hardware evidence. The
 [mounted kiosk checks](docs/kiosk-design.md#mounted-tablet-checklist),
@@ -946,7 +956,8 @@ The [interactive demo](docs/companion-demo.html) uses sample data.
 Longer-term possibilities include the following.
 
 - **Multi-turn personal voice** — the assistant overlay still handles
-  one round trip. Kiosk offers one optional follow-up for room requests.
+  one round trip. [Kiosk](#ask-selene-in-kiosk) can already continue
+  by tap or listen after each reply until the room goes quiet.
 - **Lock-task / true kiosk pinning** for the docked-tablet scenario.
   The legacy wake window uses fullscreen and show-when-locked flags.
   Shared Kiosk protects settings inside the app. Neither pins Android
