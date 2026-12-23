@@ -5,7 +5,7 @@ includes [Ask Selene conversations](kiosk-guide.md#ask-selene-in-kiosk)
 on Kiosk and the same APK on the personal phone. Manage paired devices
 and roles on the server’s Permissions page.
 The [current inventory](mobile-coverage.md) covers 20 dashboard pages.
-Of 124 phone action groups, 89 are native, 15 partial and 20 open. Eleven
+Of 125 phone action groups, 89 are native, 15 partial and 21 open. Eleven
 additional groups cover administration, dashboard still access, discovery, camera recipients,
 visit grouping and the dashboard calibration simulator. Dated milestone
 counts below reflect the original audits. See [phone coverage](mobile-coverage.md),
@@ -27,6 +27,11 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **CAM-29b, 2026-12-23 UTC.** Added the [dashboard event player](../../havencore/docs/services/camera/verification.md#dashboard-recording-review)
+  to [mobile coverage](mobile-coverage.md#cameras-and-people). The new
+  group stays open for CAM-29c. Use the [paired recording contract](wire-protocol.md#recorded-visit-playback)
+  and keep the existing member clips and history-only paths available.
+  Inventory update only. No Android code, build or device checks.
 - **CAM-29a, 2026-12-23 UTC.** Documented [recorded visit playback](wire-protocol.md#recorded-visit-playback)
   and both grant boundaries in the [inventory](mobile-coverage.md).
   An offline copy of `a7e8923` passed two Android 35 Robolectric checks.

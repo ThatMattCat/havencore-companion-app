@@ -1,8 +1,8 @@
 # Dashboard coverage on Android
 
-Updated 2026-12-23 for the recorded visit API on both server prefixes.
-The 20 dashboard pages cover 135 action groups. The phone comparison
-covers 124 groups with 89 native, 15 partial and 20 open. There are 11 dashboard-only groups.
+Updated 2026-12-23 for the dashboard event player and path overview.
+The 20 dashboard pages cover 136 action groups. The phone comparison
+covers 125 groups with 89 native, 15 partial and 21 open. There are 11 dashboard-only groups.
 Count the 8 Android extras and 9 companion settings separately. Each row describes an action group, which
 can include several controls.
 
@@ -284,14 +284,15 @@ on both prefixes. The dashboard has `GET /camera-visits/{visit_id}/recordings/{r
 and `GET /camera-visits/{visit_id}/recordings/{recording_id}/parts/{part}`.
 The paired routes are `GET /companion/pairing/visits/{visit_id}/recordings/{recording_id}`
 and `GET /companion/pairing/visits/{visit_id}/recordings/{recording_id}/parts/{part}`.
-No new client control or action group yet. CAM-29b and CAM-29c cover the players.
+The [dashboard player](../../havencore/docs/services/camera/verification.md#dashboard-recording-review)
+uses these reads. CAM-29c covers the personal phone.
 
 CAM-11e adds `POST /companion/pairing/visits/ask` for
 [private history questions](wire-protocol.md#private-history-questions).
 This server feature has no Android or dashboard control. It adds no
 action group to the comparison and gives ordinary chat no visit access.
 
-### `/activity` · Camera visits · CAM-08b, CAM-08c, CAM-11d, CAM-14e2, CAM-21e, CAM-26b and CAM-26c
+### `/activity` · Camera visits · CAM-08b, CAM-08c, CAM-11d, CAM-14e2, CAM-21e, CAM-26b, CAM-26c and CAM-29b
 
 The [dashboard](../../havencore/docs/services/camera/verification.md#two-pass-dashboard)
 and [personal phone](mobile-design.md#camera-visits) update a single
@@ -303,6 +304,7 @@ Shared displays have no visit history.
 | Part | Filter visits, page through history and inspect or refresh a sequence or linked visit → Camera visits | Paired access, list and detail above | Read | Camera filter only. Date, label, zone, direction, person and outcome filters remain dashboard-only. Update one visit in place. Recheck links and grants. Show gaps and the last observation before media |
 | Yes | Browse the activity recap, wildlife encounters, clip frames and source visits → Camera visits | `GET /camera-visits/recap`, `GET /camera-visits/{visit_id}/wildlife/{observation_id}`, `GET /companion/pairing/visits/recap`, `GET /companion/pairing/visits/{visit_id}/wildlife/{observation_id}` | Read | Show uncertainty and partial windows. Respect sound and clip grants, discard stale frames and return to the timeline on resume |
 | Yes | Inspect stills and play a silent clip → Camera visits | Paired evidence above | Read | Keep the selected media type, subject and time readable. Require people or clip access as appropriate. Start muted, release private media on interruption and recheck access |
+| Open | Review an event recording, inspect paths on a still and toggle boxes and labels → Camera visits | Paired recording reads and measured paths | Read | Require history and clips. Start clean. Recheck before play and seek and while open. Keep gaps, exact picture times and a text timeline. Only current measured subjects qualify. Names require people access. Release media and overlays on interruption or access loss |
 | Yes | Play or read a measured object path → Camera visits | `GET /camera-visits/{visit_id}/paths`, `GET /companion/pairing/visits/{visit_id}/paths` | Read | Require history, recheck the version and visible anchor, preserve breaks and explain face quality with people access. Seek only a permitted clip for the same member. Clear withdrawn points |
 | Yes | Identify, correct or dismiss a face → Camera visits | `POST /camera-visits/{visit_id}/reviews/{evidence_id}`, `POST /companion/pairing/visits/{visit_id}/reviews/{evidence_id}` | Change | Require camera history and review access. Explain missing offers. Inspect the authorized full crop, confirm once, check the receipt and refresh. No gallery update |
 | Web | Split a track or signal into a new visit or merge closed visits | `POST /camera-visits/{visit_id}/move` | Dashboard | Confirm scope and revisions. Clear stale history and never retry a lost write |
@@ -445,7 +447,7 @@ These Android controls and entry paths also need regression checks.
 ## Remaining work
 
 The rows marked **Part** and **Open** form the follow-up queue. These
-groups cover all 35 rows. Each row above keeps its acceptance check.
+groups cover all 36 rows. Each row above keeps its acceptance check.
 
 | Area | Partial | Open | Next work |
 |---|---:|---:|---|
@@ -453,7 +455,7 @@ groups cover all 35 rows. Each row above keeps its acceptance check.
 | Speech and announcements | 3 | 3 | Add voice administration with consent and scoped defaults, uploads and deletion. Resolve Music Assistant targets, interruption and resume before enabling additional routes. |
 | Memory | 1 | 1 | Add separate authority for phase changes and manual consolidation. Keep the phone read and manage grants separate. |
 | Routines, excluding announcements | 5 | 0 | Complete the editor settings above, authorize binding reads and live events, and verify each additional actuator before supporting more approvals. |
-| Cameras and people | 4 | 10 | Extend paired visit filters. Cover zone suggestions and changes, directory thumbnails, standalone creation, profile and reference photo administration, rescans and bulk cleanup. |
+| Cameras and people | 4 | 11 | Add recorded event review in CAM-29c. Extend paired visit filters. Cover zone suggestions and changes, directory thumbnails, standalone creation, profile and reference photo administration, rescans and bulk cleanup. |
 | System | 0 | 2 | Gate provider switching on separate admin authority and explicit off-host consent. Build a bounded, authorized, redacted log stream before exposing logs. |
 
 ## Audit evidence
