@@ -9,8 +9,10 @@ import ai.havencore.companion.pairing.Tile
 import ai.havencore.companion.ui.components.*
 import ai.havencore.companion.ui.theme.HavenTokens.Hero
 import ai.havencore.companion.ui.theme.HavenTokens.Layout
+import ai.havencore.companion.ui.theme.HavenTokens.Radius
 import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
 import android.text.format.DateFormat
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -29,6 +31,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.em
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -211,7 +214,8 @@ private fun ClockPanel(
 }
 
 @Composable
-internal fun ClockFace(now: ZonedDateTime, weather: Reading?, idle: Boolean = false, tile: Tile? = null) {
+internal fun ClockFace(now: ZonedDateTime, weather: Reading?, idle: Boolean = false, tile: Tile? = null,
+                       scenic: Boolean = false) {
     val type = MaterialTheme.typography
     val use24 = DateFormat.is24HourFormat(LocalContext.current)
     val time = now.format(DateTimeFormatter.ofPattern(if (use24) "HH:mm" else "h:mm"))
@@ -220,19 +224,24 @@ internal fun ClockFace(now: ZonedDateTime, weather: Reading?, idle: Boolean = fa
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val target = type.displayLarge.fontSize * if (idle) 3f else 2f
         val limit = with(LocalDensity.current) {
-            ((if (use24) maxWidth else maxWidth - Layout.TouchTarget) / 2.7f).toSp()
+            val available = if (use24) maxWidth else maxWidth - Layout.TouchTarget
+            (available / (if (scenic) 3f else 2.7f)).toSp()
         }
         val size = if (target < limit) target else limit
         Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-            Text(time, Modifier.alignByBaseline(), fontWeight = FontWeight.Medium, maxLines = 1,
-                color = if (idle) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-                style = type.displayLarge.copy(fontSize = size, lineHeight = size * 1.1f))
+            Text(time, Modifier.alignByBaseline(), fontWeight = if (scenic) FontWeight.Normal else FontWeight.Medium, maxLines = 1,
+                color = if (idle && !scenic) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                style = type.displayLarge.copy(fontSize = size, lineHeight = size * 1.1f,
+                    letterSpacing = if (scenic) 0.em else type.displayLarge.letterSpacing))
             if (!use24) Text(now.format(DateTimeFormatter.ofPattern("a")), Modifier.alignByBaseline(),
                 style = if (idle) type.titleLarge else type.titleMedium)
         }
     }
     if (weather != null) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+        // At larger text scales this line can cross the brightest part of the horizon.
+        val backing = if (scenic) Modifier.background(MaterialTheme.colorScheme.background.copy(.64f), Radius.pill)
+            .padding(horizontal = Space.lg, vertical = Space.sm) else Modifier
+        Row(backing, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
             Icon(when (weather.state) {
                 "clear-night" -> Icons.Rounded.NightsStay
                 "sunny" -> Icons.Rounded.WbSunny

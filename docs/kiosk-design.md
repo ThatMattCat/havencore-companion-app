@@ -726,17 +726,20 @@ JDK 17. New images appear under `app/build/reports/hc21/`.
 
 ## Display and screensaver
 
-HC-20 · 2026-12-20 · Android main app
+HC-20 · Clock illustrations updated 2026-12-23
 
 The moon beside Refresh starts the same clock as the idle timer.
 Touch anywhere or press Back to return. The first tap can’t reach a
 room control. The lock opens the [owner controls](../README.md#display-and-screensaver).
-Choose rolling hills or a plain canvas. Both keep personal media off
-the display. The lower horizon leaves space for optional presence.
+**Rolling hills** shows the same lake as new chat on the phone. Light
+uses the dawn illustration and dark uses the night illustration. Choose
+**Plain** for a solid background. The clock uses bundled art and has
+no access to personal media. Wake instructions sit below the clock so
+the optional moon has room beside it or below it in portrait.
 
 | Day with touch wake | Night with local voice wake enabled |
 |---|---|
-| ![Large blue clock and local weather above rolling hills](mobile-design/hc20-day.png) | ![Night clock with a microphone indicator and touch instructions](mobile-design/hc20-night.png) |
+| ![Clock and weather above a mountain lake at dawn](mobile-design/hc20-day.png) | ![Night clock with a microphone indicator and touch instructions](mobile-design/hc20-night.png) |
 
 The theme follows the app. Window brightness follows the tablet’s local
 hour, including time zone changes. The screenshots show the pixels before

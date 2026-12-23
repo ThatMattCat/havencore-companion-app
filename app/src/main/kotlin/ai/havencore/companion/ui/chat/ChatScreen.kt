@@ -172,9 +172,11 @@ fun ChatScreen(
             }
             if (state.turns.isEmpty() && connected && !WindowInsets.isImeVisible && !state.loadingHistory && !state.historyUnavailable &&
                 state.voice == VoiceUi.Idle) {
-                ChatWelcome(draft = state.draft.isNotBlank())
-            }
-            LazyColumn(
+                ChatWelcome(draft = state.draft.isNotEmpty(), starters = !wall && !voiceRequested && !state.turnInFlight) {
+                    // Only populate a still-empty composer. Never send from the welcome screen.
+                    if (vm.state.value.draft.isEmpty()) vm.updateDraft(it)
+                }
+            } else LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(Space.lg),

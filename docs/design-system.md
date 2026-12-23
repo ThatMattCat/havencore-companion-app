@@ -79,11 +79,30 @@ orb and the dark treatment over the cabin image consistent across themes.
 - `DashboardIcons` contains Lucide outline paths for navigation,
   destinations and common actions. Use an `AccentDisc` with a softly
   tinted rounded square behind small leading icons.
-- The Selene orb in empty chat uses the dashboard's layered gradients.
-  The voice halo responds to the mic. Preserve the phase label when
+- The Selene orb in empty chat uses the dashboard's layered gradients
+  above the lake. The voice halo responds to the mic. Preserve the phase label when
   animations are disabled.
 - Keep the asymmetric user bubble, compact status pill and native
   bottom sheets. Use a subtle edge on panels against the canvas.
+
+### Illustration and legibility
+
+Use the cabin for Home, its writing desk for the newest conversation
+and the lake for the quiet moments before a chat or a kiosk interaction.
+`LakeBackdrop` selects the illustration from the theme background. It
+has no dependency on time, weather, location or the server. Hide the
+scene when the keyboard or an active conversation needs the space.
+
+The Create covers use the wave, quill, flower and lens to distinguish
+the four studios. Keep their labels outside the bright part of the art.
+Use the dark palette for the covers and audio player in both themes.
+The player draws actual samples. Keep the playhead and time visible
+independently of the gradient.
+
+Illustrations are decorative WebP resources under `res/drawable-nodpi`.
+Give the action a single touch target, keep the text in Compose and
+check the crop at large text sizes. Use text to explain service state,
+microphone activity and pending actions.
 
 ## Theme settings
 

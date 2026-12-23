@@ -2,7 +2,6 @@ package ai.havencore.companion.ui.today
 
 import ai.havencore.companion.R.string as S
 import ai.havencore.companion.ui.components.EmptyState
-import ai.havencore.companion.ui.studio.*
 import ai.havencore.companion.ui.theme.DashboardIcons
 import ai.havencore.companion.ui.theme.HavenTokens
 import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
@@ -198,20 +197,5 @@ internal fun Directory(
                 }
             }
         }
-    }
-}
-
-@Composable
-internal fun Create(open: (Destination) -> Unit, studio: StudioViewModel,
-                    image: ImageViewModel, vision: VisionViewModel) {
-    CheckServices(studio.speech, studio.recognition, image.health, vision.health)
-    SpeakerControls(studio.speakers)
-    Column(Modifier.verticalScroll(rememberScrollState())) {
-        DestinationLink(Destination.Speech, open, serviceLabel(studio.speech, studio.speech.value?.capabilities?.provider))
-        DestinationLink(Destination.Transcribe, open, serviceLabel(studio.recognition))
-        DestinationLink(Destination.Image, open, serviceLabel(image.health))
-        DestinationLink(Destination.Vision, open, serviceLabel(vision.health))
-        HorizontalDivider(Modifier.padding(vertical = Space.md))
-        Text(label(S.home_share), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

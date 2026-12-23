@@ -221,6 +221,40 @@ class HomeDashboardTest {
         tap("New chat")
         await("What’s on your mind?")
         render("welcome")
+        val prompt = "Help me plan my day"
+        ui.onNodeWithText(prompt).assertHasClickAction().assertIsDisplayed().performClick()
+        ui.onNode(hasSetTextAction()).assertTextContains(prompt)
+        ui.onNodeWithText("What can I cook tonight?").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Send").assertIsEnabled()
+        render("starter-draft")
+        ui.onNode(hasSetTextAction()).performTextReplacement("My own draft")
+        ui.onNodeWithText(prompt).assertDoesNotExist()
+        ui.onNode(hasSetTextAction()).performTextClearance()
+        ui.onNodeWithText(prompt).assertIsDisplayed()
+        assertTrue(frames.none { "message" in it })
+    }
+
+    @Test fun dayWelcome() = phone {
+        tap("New chat")
+        await("What’s on your mind?")
+        render("welcome-day")
+        assertTrue(frames.none { "message" in it })
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w320dp-h680dp-night-mdpi", fontScale = 1.5f)
+    fun narrowStudiosAndWelcome() = phone {
+        icon("Create")
+        await("Speech studio")
+        render("create-narrow")
+        ui.onNodeWithText("Ask about an image or clip").performScrollTo().assertIsDisplayed()
+        render("create-scrolled")
+        icon("Home")
+        tap("New chat")
+        await("What’s on your mind?")
+        render("welcome-narrow")
+        ui.onNodeWithText("Help me write a message").performScrollTo().assertIsDisplayed().performClick()
+        ui.onNode(hasSetTextAction()).assertTextContains("Help me write a message")
         assertTrue(frames.none { "message" in it })
     }
 

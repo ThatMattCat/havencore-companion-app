@@ -3,9 +3,13 @@ package ai.havencore.companion.ui.studio
 import ai.havencore.companion.R.string as S
 import ai.havencore.companion.audio.*
 import ai.havencore.companion.ui.components.*
+import ai.havencore.companion.ui.theme.HavenDarkColors
 import ai.havencore.companion.ui.theme.HavenTokens
 import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
+import ai.havencore.companion.ui.theme.SeleneArt
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -15,6 +19,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource as label
@@ -85,13 +90,16 @@ internal fun Preview(vm: StudioViewModel, file: File, mime: String, title: Strin
         }
     }
 
-    val colors = MaterialTheme.colorScheme
-    Surface(shape = MaterialTheme.shapes.extraLarge, color = colors.primaryContainer,
-        contentColor = colors.onPrimaryContainer) {
-        Column(Modifier.fillMaxWidth().padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+    val colors = HavenDarkColors
+    Surface(shape = MaterialTheme.shapes.large, color = colors.background, contentColor = colors.onBackground,
+        border = BorderStroke(HavenTokens.Layout.Border, colors.primary.copy(.32f))) {
+        val light = Brush.linearGradient(listOf(SeleneArt.ice.copy(.14f), colors.primary.copy(.1f),
+            SeleneArt.violet.copy(.26f), SeleneArt.rose.copy(.18f)))
+        Column(Modifier.fillMaxWidth().background(light).padding(Space.lg),
+            verticalArrangement = Arrangement.spacedBy(Space.sm)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                StatusPill(file.extension.uppercase(), colors.surface, colors.onSurface)
+                StatusPill(file.extension.uppercase(), colors.primary.copy(.16f), colors.onPrimaryContainer)
             }
             val fraction = dragging ?: (position.toFloat() / total.coerceAtLeast(1)).coerceIn(0f, 1f)
             val time = clock((fraction * total).toLong())
@@ -106,6 +114,7 @@ internal fun Preview(vm: StudioViewModel, file: File, mime: String, title: Strin
                 Text(time, style = MaterialTheme.typography.labelLarge)
                 FilledIconButton(
                     onClick = { if (active) player?.pause() else play() },
+                    colors = IconButtonDefaults.filledIconButtonColors(colors.onBackground, colors.background),
                     modifier = Modifier.size(HavenTokens.Layout.VoiceControl),
                 ) {
                     Icon(if (active) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
@@ -114,7 +123,7 @@ internal fun Preview(vm: StudioViewModel, file: File, mime: String, title: Strin
                 Text(clock(total), style = MaterialTheme.typography.labelLarge)
             }
             if (subtitle != null) Text(subtitle, Modifier.align(Alignment.CenterHorizontally),
-                style = MaterialTheme.typography.bodySmall)
+                style = MaterialTheme.typography.bodySmall, color = colors.onPrimaryContainer)
         }
     }
     if (vm.speakers.route == null && vm.speakers.android.route == null) {
@@ -149,21 +158,25 @@ internal fun Preview(vm: StudioViewModel, file: File, mime: String, title: Strin
 @Composable
 private fun WaveSlider(peaks: FloatArray?, fraction: Float, ready: Boolean, name: String, time: String,
                        drag: (Float) -> Unit, seek: () -> Unit) {
-    val color = MaterialTheme.colorScheme.onPrimaryContainer
+    val colors = HavenDarkColors
+    val spectrum = remember {
+        Brush.horizontalGradient(listOf(SeleneArt.ice, SeleneArt.pearl, colors.primary, SeleneArt.rose))
+    }
     Slider(value = fraction, onValueChange = drag, onValueChangeFinished = seek, enabled = ready,
+        colors = SliderDefaults.colors(thumbColor = colors.onBackground),
         modifier = Modifier.fillMaxWidth().semantics { contentDescription = name; stateDescription = time },
         track = {
             Canvas(Modifier.fillMaxWidth().height(HavenTokens.Layout.VoiceControl)) {
                 val count = peaks?.size ?: 1
                 val step = size.width / count
                 if (peaks == null) {
-                    drawLine(color.copy(alpha = .4f), Offset(0f, center.y), Offset(size.width, center.y),
+                    drawLine(colors.secondary.copy(alpha = .5f), Offset(0f, center.y), Offset(size.width, center.y),
                         Space.xs.toPx(), StrokeCap.Round)
                 } else peaks.forEachIndexed { index, peak ->
                     val x = (index + .5f) * step
                     val half = (size.height * peak * .46f).coerceAtLeast(step * .35f)
-                    drawLine(if (x <= size.width * fraction) color else color.copy(alpha = .46f),
-                        Offset(x, center.y - half), Offset(x, center.y + half), step * .6f, StrokeCap.Round)
+                    drawLine(spectrum, Offset(x, center.y - half), Offset(x, center.y + half),
+                        step * .64f, StrokeCap.Round, alpha = if (x <= size.width * fraction) 1f else .57f)
                 }
             }
         })

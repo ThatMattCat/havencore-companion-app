@@ -1,6 +1,6 @@
 # HavenCore on a phone
 
-For the current app, see the [Home dashboard](#home-dashboard),
+For the current app, see [chat and Create](#chat-and-create), the [Home dashboard](#home-dashboard),
 [Android icon](#android-icon) and [design system](design-system.md).
 The earlier design studies and dated milestone captures below show the
 app at each review.
@@ -178,12 +178,40 @@ server data and notification delivery on hardware. Check the shared wall
 display separately. The automated wall test verifies that the app opens
 History and skips the personal dashboard requests.
 
+## Chat and Create
+
+Illustrations and interactions · 2026-12-23
+
+New chat shows the lake at dawn or night according to the theme. Tapping
+a suggested prompt copies its exact text into the empty composer. Edit
+it, send it or clear it to see the choices again. Prompts stay hidden
+for existing drafts, active conversations, recording, history recovery
+and wall display. The keyboard takes priority over the lake.
+
+| New chat | Selected draft |
+|---|---|
+| ![Selene over the night lake with three editable prompts](mobile-design/hc08-welcome.png) | ![One selected prompt in the unsent composer](mobile-design/hc08-starter-draft.png) |
+
+Create gives each studio an illustrated cover. Two columns become one
+when fewer than 328 dp remain after accounting for margins and font
+scale. A failed status still opens the editor and its recovery controls.
+The [audio preview](#voice-and-audio-playground) keeps the waveform and
+slider accessible together.
+
+| Studio covers | 320 dp at 150% text |
+|---|---|
+| ![Four illustrated covers with service status](mobile-design/hc10-create.png) | ![Single-column layout with the image to the right of each studio label](mobile-design/hc08-create-narrow.png) |
+
 ## Existing Android screens
 
 HC-09 · Dashboard styling updated 2026-12-23
 
-History keeps New chat within reach while the list scrolls. [Empty chat](mobile-design/hc08-welcome.png)
-shows the Selene orb. The input, microphone and Send button share a
+The writing desk highlights the first conversation in creation order.
+Tap anywhere on it to resume the thread. The remaining rows keep their
+previews and dates. The wall display retains its compact list. New chat
+stays within reach while the list scrolls.
+
+The input, microphone and Send button share a
 focus outline, with separate recording and playback controls. In Chat,
 each reply leads with the answer. Tap its tool count or timing to see
 the details. Pending calls and device outcomes stay visible. A failed
@@ -243,7 +271,7 @@ TalkBack order, keyboard and system insets, rotation and frame pacing.
 
 ## Voice and audio playground
 
-HC-10 · 2026-12-20
+HC-10 · Covers and audio player updated 2026-12-23
 
 **Create** shows transcription and speech availability separately. Open
 either editor from this tab, More or a pinned shortcut. The recorder and
@@ -259,7 +287,9 @@ Opening a chat draft leaves the send decision in Chat.
 |---|---|
 | ![Dark speech studio with the selected voice, WAV format and speed](mobile-design/hc10-night.png) | ![Light speech preview halfway through a WAV returned for a FLAC request](mobile-design/hc10-preview.png) |
 
-The player uses the actual audio envelope. It can fall back to a time
+The player uses the actual audio envelope. The bars brighten up to the
+white playhead as the clip plays or the user seeks. Elapsed time stays
+visible beside the playback control. The player can fall back to a time
 slider when the Android decoder cannot supply samples. The format next
 to the waveform describes the returned audio. Save and Share follow
 that format. Changing a generation setting clears the previous player.
@@ -408,7 +438,7 @@ reduced motion, scrolling and process death on hardware.
 
 HC-13 · 2026-12-20
 
-The [earlier speech preview](mobile-design/hc10-preview.png) keeps its
+The [speech preview](mobile-design/hc10-preview.png) keeps its
 waveform, phone play button and export controls. **Choose a speaker**
 sits below the waveform. Opening the picker pauses the phone. Search a
 long list by name or ID. Even identical names have separate rows, each

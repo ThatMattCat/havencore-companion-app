@@ -27,6 +27,31 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **Lakeside artwork, 2026-12-23 UTC.** [New chat and Create](mobile-design.md#chat-and-create)
+  use seven bundled WebP illustrations shared with Conversations and
+  the [kiosk clock](kiosk-design.md#display-and-screensaver). A prompt
+  becomes an editable local draft. The desk resumes the newest thread
+  by creation date. Each studio cover keeps its own availability label.
+  Audio previews use measured peaks and a visible playhead. Updated the
+  owner, mobile, kiosk and [design guides](design-system.md#illustration-and-legibility).
+  No changes to dashboard routes, pairing, wake sources or room access.
+  - JDK 17 and SDK 35 debug assembly passed. Lint had ten existing
+    warnings and no errors. All 488 tests across 38 classes passed
+    in four offline batches. Coverage checked 20 pages and 186 route
+    references. Verified all seven illustrations in the APK and
+    checked the 28-view offline gallery in Chromium.
+  - Compared Android 35 Robolectric renders before and after using
+    synthetic conversations and media. Reviewed day, night, dynamic
+    color, 320 dp with 130% and 150% text, 390 and 480 dp phones,
+    portrait and landscape tablets, voice wake, moon, offline and
+    plain clock states. Aligned service labels across the grid, split
+    conversation metadata and moved the wake hint off the horizon.
+    Checked draft selection, editing and clearing without a send,
+    history resume, waveform seeking, studio entry and touch wake.
+  - No installation, live household data, audio capture or notification
+    delivery. Verify TalkBack, keyboard and gesture insets, one-handed
+    reach, decoding and frame timing, mounted brightness and wake
+    response on hardware. The extended tablet trial remains separate.
 - **HavenCore dashboard design, 2026-12-23 UTC.** The [Android icon](mobile-design.md#android-icon)
   uses the dashboard's house and diamond. Home, chat, assistant replies,
   voice and kiosk share the full-color artwork. Themed launchers and

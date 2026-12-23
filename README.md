@@ -158,7 +158,7 @@ For the dashboard's violet theme, open **Settings → Appearance**, choose
 **Dark** and leave **Match my wallpaper** off. **System** follows Android
 by default. The [house and diamond](docs/mobile-design.md#android-icon)
 keeps its colors in the app. Android can tint the launcher and notification
-versions. The cabin illustration and DM Sans are bundled in the APK.
+versions. All illustrations and DM Sans are bundled in the APK.
 
 **Today** leads with a decision, an upcoming item or a recent conversation.
 Tap **Review run** to see the plan. An authorized phone can act on
@@ -167,9 +167,12 @@ Pull down or tap Refresh to check for changes. Home also refreshes when
 you return. Warnings identify missing or stale information. Each service
 can be retried separately.
 
-- **New chat** opens an empty composer. The microphone beside it starts
-  voice chat after permission. Stop recording to transcribe and send.
-  **Chat** opens the conversation list.
+- **New chat** opens an empty composer. Tap a prompt below the lake
+  to put it in the composer, edit it and tap **Send** when ready.
+  The microphone starts voice chat after permission. Stop recording
+  to transcribe and send.
+- **Chat** opens Conversations. Tap **Continue** on the desk illustration
+  to resume the most recently created thread or choose an earlier one.
 - The four Home tiles open **Devices**, **Memory**, **Agenda items**
   and **Tools**. When suggestions are waiting, tap **Suggested memories**
   to review them. **Agenda items** opens Routines.
@@ -181,8 +184,9 @@ can be retried separately.
   Use the pin beside a result to put a shortcut on Home. On Home, move
   a shortcut to the top or unpin it.
   Changing the server clears these shortcuts.
-- **Create** shows the availability of each audio, image and vision
-  service. **System health** and **Tools** are read-only in the app.
+- **Create** shows four illustrated studios. Each cover names its tool
+  and shows the current service status. Tap anywhere on the cover to
+  open it. **System health** and **Tools** are read-only in the app.
 
 ### System health, tools and metrics
 
@@ -633,8 +637,9 @@ the defaults, tap the lock, enter your PIN, open **Display and screensaver**
 and choose **Save and lock** when finished.
 
 - Choose 1, 5, 15 or 30 minutes or **Manual only**. The default is five
-  minutes. Choose rolling hills or a plain background. The clock uses
-  your first weather favorite while connected.
+  minutes. **Rolling hills** shows a lake at dawn in the light theme
+  and under the stars in the dark theme. Choose **Plain** to hide the
+  artwork. The clock uses your first weather favorite while connected.
 - Day starts at 07:00 at 70% brightness and night at 22:00 at 20% by
   default. Adjust either start hour and level in local time. The clock
   uses half that level. Android’s brightness setting stays unchanged.

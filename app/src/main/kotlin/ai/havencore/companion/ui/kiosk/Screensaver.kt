@@ -3,12 +3,14 @@ package ai.havencore.companion.ui.kiosk
 import ai.havencore.companion.R.string as S
 import ai.havencore.companion.data.SettingsRepository
 import ai.havencore.companion.pairing.shouldWake
+import ai.havencore.companion.ui.components.LakeBackdrop
 import ai.havencore.companion.ui.theme.HavenTokens.Hero
 import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -18,7 +20,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource as label
 import androidx.compose.ui.semantics.Role
@@ -91,6 +94,7 @@ internal fun wakeFailed(
     return failed
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun Screensaver(
     state: DisplayState,
@@ -114,7 +118,14 @@ internal fun Screensaver(
         color = colors.background) {
         BoxWithConstraints(contentAlignment = Alignment.Center) {
             val compact = maxHeight < Hero.Disc * 5
-            if (options.hills) Hills(Modifier.matchParentSize(), colors.background.luminance() < .5f, low = compact)
+            if (options.hills) {
+                LakeBackdrop(Modifier.matchParentSize())
+                // Keep the sky quiet behind the clock and the shore clear below it.
+                Box(Modifier.matchParentSize().background(Brush.verticalGradient(
+                    0f to colors.background.copy(.32f), .43f to colors.background.copy(.27f),
+                    .74f to Color.Transparent,
+                )))
+            }
             val avatar = options.avatar && room != null
             val side = maxWidth >= Hero.Disc * 7 && maxWidth > maxHeight
             val space = maxWidth * .34f
@@ -122,27 +133,44 @@ internal fun Screensaver(
                 val horizon = if (!compact && options.hills) Hero.Disc else Space.lg
                 KioskAvatar(MoonFace(), Modifier.align(Alignment.CenterEnd).padding(bottom = horizon).size(space))
             }
-            Column((if (avatar && side) Modifier.padding(end = space) else Modifier).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(Space.lg),
+            // Split the spare height around the clock, keeping the wake hint on the water.
+            // In a short window or with enlarged text the whole stack can scroll.
+            val column = if (options.hills) Modifier.heightIn(min = maxHeight) else Modifier
+            Column(Modifier.verticalScroll(rememberScrollState()).then(column).safeDrawingPadding().padding(Space.lg),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.md)) {
                 val weather = state.favorites.firstOrNull { it.domain == "weather" }
-                ClockFace(now, weather, idle = true,
-                    tile = state.room?.dashboard?.tiles?.find { it.entity_id == weather?.entity_id })
-                if (room == null || voice) {
-                    val (icon, text) = when {
-                        room == null -> Icons.Rounded.CloudOff to S.display_offline
-                        failed -> Icons.Rounded.MicOff to S.display_voice_unavailable
-                        options.handsFree -> Icons.Rounded.Mic to S.selene_ready
-                        else -> Icons.Rounded.Mic to S.display_listening
+                if (options.hills) Spacer(Modifier.weight(1f))
+                Column(if (avatar && side) Modifier.padding(end = space) else Modifier,
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.md)) {
+                    ClockFace(now, weather, idle = true, scenic = options.hills,
+                        tile = room?.dashboard?.tiles?.find { it.entity_id == weather?.entity_id })
+                }
+                if (avatar && !side) KioskAvatar(MoonFace(), Modifier.size(Hero.Disc * 2))
+                if (options.hills) Spacer(Modifier.weight(2f))
+                val caption = if (options.hills) Modifier
+                    .background(colors.background.copy(.80f), MaterialTheme.shapes.large)
+                    .padding(horizontal = Space.xl, vertical = Space.md)
+                    else if (avatar && side) Modifier.padding(end = space) else Modifier
+                FlowRow(caption, horizontalArrangement = Arrangement.spacedBy(Space.xl, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    if (room == null || voice) {
+                        val (icon, text) = when {
+                            room == null -> Icons.Rounded.CloudOff to S.display_offline
+                            failed -> Icons.Rounded.MicOff to S.display_voice_unavailable
+                            options.handsFree -> Icons.Rounded.Mic to S.selene_ready
+                            else -> Icons.Rounded.Mic to S.display_listening
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                            Icon(icon, null)
+                            Text(label(text), style = type.titleMedium, textAlign = TextAlign.Center)
+                        }
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                        Icon(icon, null)
-                        Text(label(text), style = type.titleMedium, textAlign = TextAlign.Center)
+                    Row(verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                        if (room == null || voice) Icon(Icons.Rounded.TouchApp, null)
+                        Text(hint, style = type.titleMedium, textAlign = TextAlign.Center)
                     }
                 }
-                Text(hint, Modifier.padding(top = Space.md), color = colors.secondary, style = type.titleMedium,
-                    textAlign = TextAlign.Center)
-                if (avatar && !side) KioskAvatar(MoonFace(), Modifier.size(Hero.Disc * 2))
-                else if (!compact && options.hills) Spacer(Modifier.height(Hero.Disc))
             }
         }
     }
