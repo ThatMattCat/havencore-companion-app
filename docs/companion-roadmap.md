@@ -1,7 +1,7 @@
 # What should Selene take off your plate?
 
 The [current rollout](../../havencore/docs/havencore-project.md#deployment-and-hardware-evidence)
-includes [Ask Selene conversations](../README.md#ask-selene-in-kiosk)
+includes [Ask Selene conversations](kiosk-guide.md#ask-selene-in-kiosk)
 on Kiosk and the same APK on the personal phone. Manage paired devices
 and roles on the server’s Permissions page.
 The [current inventory](mobile-coverage.md) covers 20 dashboard pages.
@@ -27,11 +27,26 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **Companion screenshots and guides, 2026-12-23 UTC.** The [README](../README.md)
+  shows nine native screens with fictional data. Moved walkthroughs to the
+  [phone](phone-guide.md), [Kiosk](kiosk-guide.md) and [development](development.md)
+  guides. Updated links in the kiosk, wake-word and roadmap notes.
+  - Five temporary Android 35 Robolectric tests rendered Home, New chat,
+    Create and an eight-tile dashboard. The other screens came from
+    existing synthetic renders. Reviewed both themes, all nine images
+    and guide navigation offline in Chromium at widths from 320 to
+    1280 pixels. Checked local links and server references against the
+    two checkouts. No device capture, installation or live GitHub review.
+  - Debug assembly and 60 focused Home, studio, grid and voice tests
+    passed. Lint reported 46 existing warnings and no errors. Coverage
+    checked 20 dashboard pages and 186 route references. Documentation
+    and screenshots only.
+
 - **Ask Selene conversations, 2026-12-23 UTC.** The [voice panel](kiosk-design.md#room-voice)
   sends every spoken turn to the [paired agent](wire-protocol.md#kiosk-voice)
   when supported. The current selection supplies device context.
   Proposals reuse tap confirmation and verified writes. Updated the
-  [owner guide](../README.md#ask-selene-in-kiosk), kiosk design, builder
+  [owner guide](kiosk-guide.md#ask-selene-in-kiosk), kiosk design, builder
   notes, voice assist, wake word, wire protocol, server guides and
   shared board.
   - JDK 17 and SDK 35 debug assembly passed. Lint reported no errors
@@ -69,7 +84,7 @@ proposal below.
 - **Kiosk power and mountain banner, 2026-12-23 UTC.** Kiosk now
   keeps the screen awake on external power through charging pauses.
   The [phone report](wire-protocol.md#remote-display-management) keeps
-  its existing charging semantics. Updated the hints and [owner guide](../README.md#display-and-screensaver).
+  its existing charging semantics. Updated the hints and [owner guide](kiosk-guide.md#display-and-screensaver).
   The [device grid and room dashboard](kiosk-design.md#native-device-grid)
   share the moonlit lake. Updated the [design guide](design-system.md#illustration-and-legibility)
   and synthetic screenshots. Plain still hides the illustration.
@@ -182,7 +197,7 @@ proposal below.
   The launcher resolved. No app data reset, grant change, tablet install
   or on-device screen, media or delivery test. The [temporary server
   comparison](../../havencore/docs/services/camera/verification.md#temporary-camera-comparison)
-  provided no paired visit feed. See [Cameras and people](../README.md#cameras-and-people).
+  provided no paired visit feed. See [Cameras and people](phone-guide.md#cameras-and-people).
 - **Camera first run, 2026-12-23 UTC.** The [dashboard](../../havencore/docs/services/camera/runbook.md#first-run)
   can list HA cameras without a worker. The [coverage inventory](mobile-coverage.md)
   keeps still administration separate from phone and kiosk access.
@@ -1257,7 +1272,7 @@ See the [owner options, native renders and checks](kiosk-design.md#display-and-s
 
 ### HC-21 — Receive audio and route requests by room
 
-See [receiver setup and controls](../README.md#share-a-household-announcement-or-clip),
+See [receiver setup and controls](phone-guide.md#share-a-household-announcement-or-clip),
 [wire contract](wire-protocol.md#android-receivers) and
 [rendered review](kiosk-design.md#room-audio-and-requests).
 
@@ -1276,7 +1291,7 @@ See [receiver setup and controls](../README.md#share-a-household-announcement-or
 
 ### HC-22 — Bring Selene and voice interaction into the dashboard
 
-See [voice setup](../README.md#ask-selene-in-kiosk), the [speech
+See [voice setup](kiosk-guide.md#ask-selene-in-kiosk), the [speech
 contract](wire-protocol.md#kiosk-voice) and [native layouts and
 checks](kiosk-design.md#room-voice).
 
@@ -1311,7 +1326,7 @@ See [the three concepts, native renders and motion checks](kiosk-design.md#selen
 
 ### HC-24 — Show announcements, cameras and contextual information
 
-See [setup](../README.md#household-alerts-in-kiosk), the
+See [setup](kiosk-guide.md#household-alerts-in-kiosk), the
 [wire contract](wire-protocol.md#household-alerts) and
 [native renders](kiosk-design.md#household-alerts).
 
@@ -1473,7 +1488,7 @@ value in running a listening server on each Android device.
   uses HTTPS, revocable credentials and independent grants. Chat names
   and push IDs remain labels. A phone decision requires a fresh review
   proof. Approval also requires authorized lights and fresh evidence.
-- [Private reminders](../README.md#optional-phone-pairing) target one
+- [Private reminders](phone-guide.md#private-reminders) target one
   paired recipient. General ntfy delivery still broadcasts. A receipt
   confirms posting, while Done or Snooze changes one occurrence.
   A future shared list needs its own item IDs and completion rules.

@@ -14,9 +14,9 @@ especially when two tablets have the same name.
 | Starting point | What to do |
 |---|---|
 | HC-25 room already paired | Keep the app data, trusted HTTPS origin, owner PIN and assignment. Verify the existing room first. Use **Save** for local changes and open **Choose devices**. Review the [migration draft](#dashboard-migration) in favorite order. Empty stays empty. Keep each wake source selected or change it in **Display and screensaver** first. |
-| New shared tablet | [Create a PIN and pair](../README.md#shared-room-display) with a fresh invitation. If you need alert rules, have the server owner [assign them first](../../havencore/docs/companion-pairing.md#household-alerts-hc-24). Otherwise choose the physical room in the editor. |
+| New shared tablet | [Create a PIN and pair](kiosk-guide.md#shared-room-display) with a fresh invitation. If you need alert rules, have the server owner [assign them first](../../havencore/docs/companion-pairing.md#household-alerts-hc-24). Otherwise choose the physical room in the editor. |
 | Dashboard already published | Use **Edit dashboard**. The same PIN unlock covers layout and device access. Open **Choose devices** to change controls. Save portrait and landscape arrangements separately when they use different column counts. |
-| Voice already enabled | Keep the pairing. After both updates, check **After Selene speaks** in [voice settings](../README.md#ask-selene-in-kiosk). Existing single follow-up settings carry over. Repeated listening and online lookups need separate choices. |
+| Voice already enabled | Keep the pairing. After both updates, check **After Selene speaks** in [voice settings](kiosk-guide.md#ask-selene-in-kiosk). Existing single follow-up settings carry over. Repeated listening and online lookups need separate choices. |
 
 For first publication on either path, open the [owner editor](#owner-editor).
 Preview the layout and check each control, including separate level
@@ -84,7 +84,7 @@ identifiers, credentials, images of the room or voice transcripts.
 
 HC-36 · Android · 2026-12-21
 
-[Choose each camera](../README.md#live-camera-tiles) after unlocking
+[Choose each camera](kiosk-guide.md#live-camera-tiles) after unlocking
 Owner settings. Verify its ID before confirming. The separate
 **Cameras** list shows which sources support a stream. The agent checks
 advertised HLS support during selection and validates the actual playlist
@@ -175,7 +175,7 @@ individual devices before retrying. Confirmed changes are not rolled back.
 
 HC-31, HC-32 and HC-38 · Android · 2026-12-21
 
-After [pairing the tablet](../README.md#shared-room-display), one local
+After [pairing the tablet](kiosk-guide.md#shared-room-display), one local
 PIN unlock covers the whole edit. If you change screen or wake settings
 first, tap **Save** to keep working. For an existing dashboard, open
 **Edit dashboard**. You can change layout, header, names and reading
@@ -490,7 +490,7 @@ HC-24 · 2026-12-20 · Android main app and HavenCore agent
 
 A foreground tablet can show a public reminder, a doorbell or a security
 alert. The owner [chooses exact automations and optional cameras](../../havencore/docs/companion-pairing.md#household-alerts-hc-24)
-for each room display. The [local switches](../README.md#household-alerts-in-kiosk)
+for each room display. The [local switches](kiosk-guide.md#household-alerts-in-kiosk)
 start off. Nighttime suppression starts on. The [feed](wire-protocol.md#household-alerts)
 has no personal inbox, profile, recognition or conversation access.
 
@@ -563,7 +563,7 @@ HC-23 · 2026-12-20 · Android main app
 Turn on **Show Selene** under **Owner settings → Display and screensaver**.
 The moon can join the idle clock even with the microphone off. A smaller,
 still moon sits below the weather when a wide dashboard has space.
-[Voice requests](../README.md#ask-selene-in-kiosk) work either way.
+[Voice requests](kiosk-guide.md#ask-selene-in-kiosk) work either way.
 
 | Day | Night |
 |---|---|
@@ -627,7 +627,7 @@ Run with JDK 17. Android 35 Robolectric writes synthetic renders to
 
 Paired conversations · 2026-12-23 · Android and agent
 
-[Enable voice under the owner PIN](../README.md#ask-selene-in-kiosk).
+[Enable voice under the owner PIN](kiosk-guide.md#ask-selene-in-kiosk).
 The dashboard places **Ask Selene** below the clock. Listening gives
 the microphone priority over incoming clips. Thinking closes the mic
 and shows a caption as soon as the reply arrives. Speaking starts
@@ -701,7 +701,7 @@ Run with JDK 17. The current voice renders are under `app/build/reports/hc23/`.
 
 HC-21 · 2026-12-20 · Android main app and agent
 
-[Enable a receiver](../README.md#share-a-household-announcement-or-clip)
+[Enable a receiver](phone-guide.md#share-a-household-announcement-or-clip)
 on a phone or under the owner PIN on a shared display. A local opt-in
 and an [owner grant](../../havencore/docs/companion-pairing.md#android-receivers-and-room-requests-hc-21)
 are both required. The dashboard shows playback and stop beneath the
@@ -761,7 +761,7 @@ HC-20 · Clock illustrations updated 2026-12-23
 
 The moon beside Refresh starts the same clock as the idle timer.
 Touch anywhere or press Back to return. The first tap can’t reach a
-room control. The lock opens the [owner controls](../README.md#display-and-screensaver).
+room control. The lock opens the [owner controls](kiosk-guide.md#display-and-screensaver).
 **Rolling hills** shows the same lake as new chat on the phone. Light
 uses the dawn illustration and dark uses the night illustration. Choose
 **Plain** for a solid background. The clock uses bundled art and has
@@ -825,7 +825,7 @@ Run the Android 35 checks with JDK 17. Synthetic renders go to
 
 HC-19 · 2026-12-20 · Android main app
 
-[Set up a shared room display](../README.md#shared-room-display) with the
+[Set up a shared room display](kiosk-guide.md#shared-room-display) with the
 [owner’s room assignment](../../havencore/docs/companion-pairing.md#shared-display-access-hc-19).
 The local PIN protects settings and exit. Pair the display separately
 even when a personal phone already uses the same server. Review old wall
