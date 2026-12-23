@@ -5,7 +5,7 @@ the [HC-38 rollout](../../havencore/docs/havencore-project.md#deployment-and-har
 to the server, phone and tablet. The server includes the lights and fans
 fix and the Permissions page for managing paired devices and roles.
 The [current inventory](mobile-coverage.md) covers 20 dashboard pages.
-Of 123 phone action groups, 88 are native, 15 partial and 20 open. Eleven
+Of 124 phone action groups, 89 are native, 15 partial and 20 open. Eleven
 additional groups cover administration, dashboard still access, discovery, camera recipients,
 visit grouping and the dashboard calibration simulator. Dated milestone
 counts below reflect the original audits. See [phone coverage](mobile-coverage.md),
@@ -27,6 +27,27 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **CAM-21e, 2026-12-23 UTC.** [Camera visits](mobile-design.md#camera-visits)
+  adds measured movement, an accessible text timeline, in-memory
+  clip seeking and explanations for individual face decisions. The
+  [paired reader](wire-protocol.md#paired-visit-history-cam-08a)
+  rechecks the selected path, grants and recording. Kiosk remains
+  excluded. Updated the owner guide, protocol and coverage inventory.
+  - JDK 17 and SDK 35 debug assembly passed. Lint had ten existing
+    warnings and no errors. All 485 offline tests passed, including
+    60 [visit tests](../app/src/test/kotlin/ai/havencore/companion/VisitHistoryTest.kt).
+    MockWebServer, Robolectric and Media3 covered old detail, multiple
+    objects, missing evidence, paused withdrawal, 409, changed grants,
+    invalid points, seeking within a generated clip and refusing its end.
+    Coverage checked 20 pages and 186 route references.
+  - Compared synthetic renders in `app/build/reports/visits/` with earlier
+    detail, evidence and sequence rows. Reviewed 320 dp dark at 150% text,
+    390 and 480 dp light and an 800 dp personal layout with dynamic color.
+    Checked keyboard activation and slider accessibility actions. Corrected
+    a wide diagram overlapping text and preserved the access-change message
+    on cancellation. See [server checks](../../havencore/docs/services/camera/verification.md#connected-visit-playback).
+    No deployment, install, live access or notification. Real TalkBack,
+    touch, hardware keyboard, decoder and clip timing remain unverified.
 - **Personal phone update, 2026-12-23 UTC.** Built companion `20c3ff6`
   with JDK 17 and SDK 35. App sources match `4b80b31`. Debug assembly
   and lint passed with ten warnings. Gradle reused the passing 480-test

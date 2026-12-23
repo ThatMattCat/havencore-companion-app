@@ -269,6 +269,9 @@ The phone camera permission and chat camera settings are separate.
   [visit reviews](docs/mobile-design.md#camera-visits). Only a current
   phone inbox entry for that camera and visit can show a recorded
   alert outcome. An empty inbox leaves delivery unknown.
+- Choose **Show object paths** to follow one subject or read the text
+  timeline. Breaks mark missing movement. Open a permitted silent clip
+  first to seek it by point. No recording is needed for the diagram.
 - [Camera setup](docs/mobile-design.md#camera-setup) controls shadow
   processing. Face capture continues after a pause and existing routines
   can still send alerts. Use [Camera rules](docs/mobile-design.md#camera-rules)

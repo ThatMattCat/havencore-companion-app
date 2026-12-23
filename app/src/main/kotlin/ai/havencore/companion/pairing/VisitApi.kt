@@ -48,6 +48,7 @@ internal class VisitDetail(
     val schema_version: Int, val camera: String, val visit_id: String, val started_at: String,
     val last_at: String, val labels: List<String>, val observations: List<VisitObservation>,
     val evidence: List<VisitEvidence>, val links: List<VisitLink>,
+    val path_version: String? = null,
 )
 
 @Serializable
@@ -115,13 +116,14 @@ internal class VisitApi(client: OkHttpClient, private val saved: Pairing) {
         }.build()
 
     private fun request(
-        path: String, camera: String? = null, after: String? = null, until: String? = null,
+        path: String, camera: String? = null, after: String? = null, until: String? = null, version: String? = null,
     ): Request {
         require(httpsOrigin(saved.origin) == saved.origin)
         val url = "${saved.origin}/api/companion/pairing/visits$path".toHttpUrl().newBuilder()
         camera?.let { url.addQueryParameter("camera", it) }
         if (path.isEmpty()) url.addQueryParameter("limit", "50")
         until?.let { url.addQueryParameter("until", it) }
+        version?.let { url.addQueryParameter("version", it) }
         after?.let { url.addQueryParameter("after", uuid(it)) }
         return Request.Builder().url(url.build())
             .header("Authorization", "Bearer ${saved.credential}").header("Cache-Control", "no-store").build()
@@ -231,6 +233,16 @@ internal class VisitApi(client: OkHttpClient, private val saved: Pairing) {
                     else -> error("Unknown media")
                 }
             }
+        }
+    }
+
+    suspend fun paths(access: VisitAccess, visit: VisitDetail, after: String?): VisitPaths {
+        access.checkCamera(visit.camera)
+        val version = requireNotNull(visit.path_version)
+        require(version.matches(Regex("[a-f0-9]{64}")))
+        val path = "/${uuid(visit.visit_id)}/paths"
+        return read<VisitPaths>(request(path, visit.camera, after, version = version)).also {
+            it.check(visit, after)
         }
     }
 

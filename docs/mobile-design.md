@@ -692,6 +692,23 @@ page. Open a row to see the sequence in local time. Numbers distinguish
 subjects within this visit. A possible route opens a freshly checked
 visit without transferring a name between cameras.
 
+CAM-21e · Choose **Show object paths**. Select the subject if several
+paths are available. **More paths** loads the next group. A square
+starts each stroke and a ring marks the current position. **Play path**
+steps through measured samples at a steady pace. The offsets show
+elapsed time from the listed observation. A gap leaves the motion
+between strokes unknown. Use the labeled **Path position** slider,
+previous and next buttons or **Text path timeline** to inspect a point
+without animation. The sequence lists crossings, zone duration and,
+with people access, face results and quality reasons.
+
+For approximate clip seeking, play an authorized silent clip and
+open paths below the player. Choosing a point pauses and seeks only
+within that subject's recording. Without a clip, the same diagram
+works on its own. Path checks run on opening, before playback and
+every ten seconds while visible. A withdrawn path leaves the sequence
+available. A changed visit version requires refreshing history.
+
 Check the most recent coverage gap and last visible observation above
 the evidence. **Phone inbox** shows a recorded outcome only for a current
 entry matching the camera and visit. The app distinguishes a reported

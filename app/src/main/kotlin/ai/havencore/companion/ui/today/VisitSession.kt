@@ -375,10 +375,38 @@ internal class VisitSession(
         val fresh = api.detail(current, visit.camera, visit.visit_id)
         grants(api, current)
         if (detail !== visit || selection !== item) return false
-        if (item in fresh.evidence && !item.expired) return true
+        if (visit.path_version == fresh.path_version && item in fresh.evidence && !item.expired) return true
         detail = fresh
         closeMedia(S.visit_media_missing)
         return false
+    }
+
+    // Called from the visible path panel only. Leaving it cancels the read
+    // without interrupting the session monitor or an in-flight media request.
+    suspend fun paths(visit: VisitDetail, after: String?): VisitPaths? {
+        val expected = access ?: return null
+        if (visit !== detail) return null
+        try {
+            val api = client()
+            grants(api, expected)
+            val item = selection
+            if (item != null && !checkEvidence(api, expected, visit, item)) return null
+            val result = try {
+                api.paths(expected, visit, after)
+            } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()
+                if ((e as? StudioHttpError)?.code in listOf(401, 403, 404, 409)) throw e
+                null
+            }
+            grants(api, expected)
+            return result.takeIf { detail === visit && selection === item && item?.expired != true }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            failed(e)
+            return null
+        }
     }
 
     fun view(item: VisitEvidence) {

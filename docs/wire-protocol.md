@@ -483,7 +483,26 @@ All paths below are relative to `/api/companion/pairing/visits`. Require
 | `/recap?camera={id}` | [Activity and wildlife](../../havencore/docs/api-reference.md#wildlife-and-activity-recap). Read `since`, `until`, `partial`, `visits`, visible `by_label` counts, `gaps` and `encounters`. Pass the previous `since` as exclusive `until` for earlier activity. Use `sources` for fresh detail. Show a tentative `species` only for `possible`. Keep sensor-only, conflicting and insufficient sightings uncertain. |
 | `/{visit_id}/wildlife/{observation_id}?camera={id}` | Only on tap with clip access and a matching encounter `preview`. Verify camera, visit, observation, `observed_at`, `expires_at` and grants before displaying the base64 `png` in memory. Maximum 640 pixels per side. Discard on expiry, grant change, lock or pause. |
 | `/{visit_id}?camera={id}` | Summary, ordered `observations` with `member_id` for grouping, `links` and `evidence`. Optional fields can be absent. Only enabled direct links with both camera grants appear. Independent matches need people access. Refetch before following a link. |
+| `/{visit_id}/paths?camera={id}&version={path_version}` | Optional [measured paths](../../havencore/docs/api-reference.md#measured-path-playback) with the current phone history grant. Use only the opaque `path_version` from this detail and the page's `next` as optional `after`. |
 | `/{visit_id}/evidence/{evidence_id}?camera={id}` | `face` and `thumbnail` are PNG and need people access. `clip` is silent MP4 with separate playback access. Expect 200 or 206 for a single valid byte range. Check Content-Range. Treat 416 as unavailable for that range. |
+
+CAM-21e adds optional `path_version` on detail with object sightings.
+It is a 64-character lowercase hex value for equality checks. A different
+reader, visit revision, scope or agent restart requires fresh detail.
+A 409 clears the view. Older agents omit the field and older camera
+workers can give an empty page. Keep the observation sequence available.
+
+[VisitPaths](../app/src/main/kotlin/ai/havencore/companion/pairing/VisitPaths.kt)
+checks `camera`, `visit_id`, `path_version`, nullable `next` and up to 16
+ordered `items`. Each `member_id` and `anchor_id` must match a visible
+object observation. Each path has `simplified` and 1–128 `points` with
+increasing nonnegative `ms` from that anchor, normalized `x`, `y` from
+the top left and boolean `start`. Never join a new start to its predecessor.
+Recheck before play and every ten seconds while open, even when paused.
+Mask changes can remove a path at the same version. Discard unavailable
+points. Only an explicitly opened clip with the same member and
+`start_at <= observed_at + ms < end_at` can seek. These times give
+approximate alignment. Separate people access controls face explanations.
 
 CAM-14g2 adds an optional [analysis read](../../havencore/docs/api-reference.md#private-visit-analysis)
 at `GET /{visit_id}/analysis?camera={id}` for a closed visit. The app has

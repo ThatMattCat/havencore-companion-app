@@ -34,6 +34,13 @@ internal fun ExoPlayer.prepareVisit(clip: VisitMedia.Clip) {
     prepare()
 }
 
+internal fun ExoPlayer.seekVisit(offset: Long): Boolean {
+    if (offset !in 0 until duration) return false
+    pause()
+    seekTo(offset)
+    return true
+}
+
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 internal fun VisitClip(
@@ -42,6 +49,7 @@ internal fun VisitClip(
         player.addListener(listener)
         player.prepareVisit(media)
     },
+    controls: @Composable ((Long) -> Unit) -> Unit = {},
     unsupported: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -106,5 +114,11 @@ internal fun VisitClip(
         if (paused) player.pause() else player.play()
     }, Modifier.fillMaxWidth()) {
         Text(label(if (ended) S.visit_replay else if (paused) S.visit_resume else S.visit_pause))
+    }
+    if (ready) controls { offset ->
+        if (video?.seekVisit(offset) == true) {
+            paused = true
+            ended = false
+        }
     }
 }

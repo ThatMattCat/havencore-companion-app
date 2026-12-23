@@ -200,7 +200,7 @@ internal fun Sequence(session: VisitSession, visit: VisitDetail) {
             }
         }
         if (selected != null) item {
-            EvidenceViewer(session, selected, caption(selected))
+            EvidenceViewer(session, selected, caption(selected), visit, numbers)
         }
         if (session.reviewSaved) item {
             Banner(BannerSeverity.Info, label(S.visit_review_saved),
@@ -211,6 +211,9 @@ internal fun Sequence(session: VisitSession, visit: VisitDetail) {
                 Banner(BannerSeverity.Info, label(issue), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     Icons.Rounded.HideImage)
             }
+        }
+        if (selected == null && visit.path_version != null) item {
+            ObjectPaths(session, visit, numbers)
         }
         item {
             SectionTitle(S.visit_evidence)
@@ -272,14 +275,18 @@ private fun VisitEvidence.action() = if (review != null) S.visit_review else whe
 }
 
 @Composable
-private fun EvidenceViewer(session: VisitSession, selected: VisitEvidence, caption: String) {
+private fun EvidenceViewer(
+    session: VisitSession, selected: VisitEvidence, caption: String, visit: VisitDetail, numbers: Map<String, Int>,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
         when (val media = session.media) {
             null -> Banner(BannerSeverity.Progress, label(S.vis_loading))
             is VisitMedia.Still -> Image(media.bitmap.asImageBitmap(), label(selected.action()),
                 Modifier.fillMaxWidth().heightIn(max = Layout.DetailHeight).clip(MaterialTheme.shapes.medium))
             is VisitMedia.Clip -> key(media) {
-                VisitClip(media, dismiss = { if (session.media === media) session.closeMedia() }) {
+                VisitClip(media, dismiss = { if (session.media === media) session.closeMedia() }, controls = { seek ->
+                    if (visit.path_version != null) ObjectPaths(session, visit, numbers, selected, seek)
+                }) {
                     if (session.media === media) session.closeMedia(S.visit_unsupported)
                 }
             }
@@ -407,6 +414,21 @@ private fun FaceResult(face: VisitFace) {
         "ambiguous_identity" -> S.visit_ambiguous
         "below_quality_floor" -> S.vis_low_quality
         "not_detected" -> S.vis_no_face
+        "small_crop", "small_eye_distance" -> S.ch_small
+        "low_sharpness" -> S.path_blur
+        "low_feature_contrast" -> S.path_contrast
+        "underexposed", "clipped_shadows" -> S.path_dark
+        "overexposed", "clipped_highlights" -> S.path_glare
+        "clipped_crop" -> S.path_cut
+        "pose_unavailable", "large_pose_angle", "asymmetric_pose" -> S.path_angle
+        "low_detector_confidence" -> S.path_weak
+        "ambiguous_subject" -> S.path_multiple
+        "gallery_changed" -> S.path_gallery
+        null -> when (face.outcome) {
+            "identified" -> S.path_match
+            "unmatched" -> S.path_no_match
+            else -> null
+        }
         else -> null
     }
     Text(listOfNotNull(label(status), reason?.let { label(it) },

@@ -3,6 +3,7 @@ package ai.havencore.companion
 import ai.havencore.companion.net.TodayApi
 import ai.havencore.companion.pairing.*
 import ai.havencore.companion.ui.today.prepareVisit
+import ai.havencore.companion.ui.today.seekVisit
 import ai.havencore.companion.ui.today.VisitClip
 import ai.havencore.companion.ui.today.CameraAlertActivity
 import ai.havencore.companion.push.CameraNotifications
@@ -84,6 +85,14 @@ class VisitHistoryTest {
     private val target = id(42)
     private val proof = "f".repeat(64)
     private val clipPath = "$root/$visit/evidence/$clip?camera=entry"
+    private val version = "a".repeat(64)
+    private val pathRead = "$root/$visit/paths?camera=entry&version=$version"
+    private val measured = """{"schema_version":1,"camera":"entry","visit_id":"$visit","path_version":"$version",
+        "items":[{"member_id":"$member","anchor_id":"$first","simplified":true,"points":[
+        {"ms":0,"x":0.1,"y":0.7,"start":true},{"ms":800,"x":0.32,"y":0.52,"start":false},
+        {"ms":1400,"x":0.41,"y":0.22,"start":false},{"ms":2000,"x":0.75,"y":0.28,"start":true},
+        {"ms":7000,"x":0.85,"y":0.65,"start":false}]}],"next":null}"""
+    @Volatile private var strokes = measured
     private val long = "very_long_synthetic_camera_name_by_the_back_gate"
     private val route = "Open drive via arrival"
     private val title = "Person · Knock · Coverage gap"
@@ -113,6 +122,8 @@ class VisitHistoryTest {
         {"evidence_id":"$photo","member_id":"$member","observation_id":"$first","kind":"thumbnail","expires_at":"2099-01-01T00:00:00Z"}]}"""
     private val offer = details.replace(""""kind":"thumbnail"""",
         """"kind":"face","review":{"revision":0,"proof":"$proof"}""")
+    private val connected = details.replace(summary, """$summary,"path_version":"$version"""")
+    private val imageFree = connected.substringBefore("\"evidence\"") + """"evidence":[]}"""
     private val named = offer.replace(""""unmatched"""", """"identified","person_id":"${id(43)}"""")
     private val healthPath = "$root/health?camera=entry"
     @Volatile private var healthMode = "full"
@@ -244,6 +255,10 @@ class VisitHistoryTest {
                     "$list&after=$cursor" -> if (stale) return MockResponse().setResponseCode(400) else older
                     "$root?camera=drive&limit=50", "$root?camera=$long&limit=50" -> empty
                     item -> response
+                    pathRead -> {
+                        if (hold) gate.await(15, TimeUnit.SECONDS)
+                        strokes
+                    }
                     linked -> destination
                     else -> return MockResponse().setResponseCode(404)
                 }
@@ -1228,6 +1243,135 @@ class VisitHistoryTest {
         assertTrue(paths.none { "/evidence/" in it })
     }
 
+    @Test fun pathsCheckVersionStrokeOrderAndHalfOpenClipRange() = runBlocking {
+        val current = api.access()
+        val older = api.detail(current, "entry", visit)
+        assertTrue(runCatching { api.paths(current, older, null) }.isFailure)
+        assertFalse(pathRead in paths)
+        response = connected
+        val detail = api.detail(current, "entry", visit)
+        val file = detail.evidence.first()
+        val path = api.paths(current, detail, null).items.single()
+        val anchor = detail.observations.first()
+        assertEquals(800L, path.clipOffset(anchor, path.points[1], file))
+        assertNull(path.clipOffset(anchor, path.points[3], file))
+        assertNull(path.clipOffset(anchor, path.points[1], file.copy(member_id = id(14))))
+        assertNull(path.clipOffset(anchor, path.points[1], file.copy(expires_at = start)))
+        assertNull(path.clipOffset(anchor, path.points[1], file.copy(start_at = last)))
+        for (bad in listOf(
+            measured.replace("entry", "drive"), measured.replace(visit, peer), measured.replace(version, proof),
+            measured.replace(member, id(11)), measured.replace(first, id(10)),
+            measured.replaceFirst("true}", "false}"), measured.replace("800", "1400"),
+            measured.replace("0.32", "1.5"), measured.replace("null", "\"$cursor\""),
+        )) {
+            strokes = bad
+            assertTrue(runCatching { api.paths(current, detail, null) }.isFailure)
+        }
+        assertTrue(paths.none { "/evidence/" in it })
+    }
+
+    private fun showPaths() {
+        tap(title)
+        await(app.getString(R.string.visit_alert_unknown))
+        scrollTo("Show object paths")
+        await("Show object paths")
+        assertFalse(pathRead in paths)
+        ui.onNodeWithText("Show object paths").cameraEnter()
+        await("Play path")
+        ui.onNodeWithContentDescription("Path position").assertExists()
+    }
+
+    @Test fun pathsAreReadableWithoutMediaAndWithdrawnBeforeReplay() {
+        response = imageFree
+        open {
+            showPaths()
+            ui.onNodeWithContentDescription("Next point").cameraEnter()
+            ui.onNodeWithText("2 of 5 · +0.800 s · Right · Up", substring = true).assertIsDisplayed()
+            sheet("path")
+            ui.onNodeWithContentDescription("Path position").performSemanticsAction(
+                androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(3f) }
+            ui.onNodeWithText("Gap · new start", substring = true).assertExists()
+            tap("Text path timeline")
+            ui.onNodeWithText("5 of 5", substring = true).cameraEnter()
+            sheet("path-text")
+            tap("Hide text timeline")
+            tap("Play path")
+            await("Pause path")
+            ui.mainClock.advanceTimeBy(900)
+            tap("Pause path")
+            strokes = measured.substringBefore("\"items\"") + """"items":[],"next":null}"""
+            tap("Play path")
+            await(app.getString(R.string.path_empty))
+            ui.onNodeWithContentDescription("Path position").assertDoesNotExist()
+            assertEquals(3, paths.count { it == pathRead })
+            assertTrue(paths.none { "/evidence/" in it })
+            await("Sequence")
+            sheet("path-withdrawn")
+        }
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w480dp-h900dp-mdpi")
+    fun pathsKeepSimultaneousObjectsSeparateAndDropPausedMeasurements() {
+        val dog = """{"id":"${id(14)}","member_id":"${id(15)}","observed_at":"$last","kind":"object",
+            "label":"animal","validity":"current"}"""
+        val single = """{"member_id":"${id(15)}","anchor_id":"${id(14)}","simplified":false,
+            "points":[{"ms":0,"x":0.5,"y":0.5,"start":true}]}"""
+        response = imageFree.replace("\"coverage\"]", "\"coverage\",\"animal\"]")
+            .replace("}],\n        \"links\"", "},$dog],\n        \"links\"")
+        strokes = measured.replace("}],\"next\"", "},$single],\"next\"")
+        open {
+            showPaths()
+            ui.onNodeWithContentDescription("Choose tracked object").cameraEnter()
+            tap("Animal 1")
+            ui.onNodeWithText("1 of 1", substring = true).assertExists()
+            ui.onNodeWithContentDescription("Path position").assertDoesNotExist()
+            sheet("path-single")
+            strokes = measured
+            ui.mainClock.advanceTimeBy(11_000)
+            await(app.getString(R.string.path_empty))
+            assertTrue(paths.none { "/evidence/" in it })
+        }
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w320dp-h680dp-night-mdpi", fontScale = 1.5f)
+    fun pathsNarrowKeyboardAndStaleView() {
+        response = imageFree.replace(""""outcome":"unmatched","quality":0.83""",
+            """"outcome":"no_face","reason":"low_sharpness"""")
+        open {
+            showPaths()
+            ui.onNodeWithText("Play path").cameraFocus()
+            ui.onNodeWithText("Play path", useUnmergedTree = true).assertReadable("Play")
+            sheet("path-narrow")
+            ui.onNodeWithText("Hide paths").cameraEnter()
+            scrollTo("The face was too blurry.")
+            sheet("path-quality")
+            scrollTo("Show object paths")
+            tap("Show object paths")
+            await("Play path")
+            revoke = 409
+            tap("Play path")
+            await(app.getString(R.string.visit_changed))
+            cleared()
+        }
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w800dp-h1100dp-mdpi")
+    fun pathsRevocationWhileRechecking() {
+        runBlocking { settings.setDynamicColor(true) }
+        response = connected
+        open {
+            showPaths()
+            sheet("path-tablet")
+            hold = true
+            tap("Play path")
+            ui.waitUntil(8000) { shadowOf(Looper.getMainLooper()).idle(); paths.count { it == pathRead } == 2 }
+            permissions = permissions.replace("true", "false")
+            gate.countDown()
+            await(app.getString(R.string.visit_changed))
+            cleared()
+        }
+    }
+
     @Test fun malformedAndOutOfScopeResponsesFailClosed() = runBlocking {
         val current = api.access()
         suspend fun rejected(block: suspend () -> Unit) {
@@ -1305,6 +1449,10 @@ class VisitHistoryTest {
             assertEquals(240, format.width)
             assertEquals(128, format.height)
             assertEquals(2000L, player.duration)
+            assertTrue(player.seekVisit(800))
+            assertFalse(player.playWhenReady)
+            assertEquals(800L, player.currentPosition)
+            assertFalse(player.seekVisit(2000))
             assertEquals(0f, player.volume)
             assertTrue(C.TRACK_TYPE_AUDIO in player.trackSelectionParameters.disabledTrackTypes)
         } finally {
