@@ -71,7 +71,7 @@ class CameraAlertActivity : ComponentActivity() {
                         }
                         detail == null -> LoadingState()
                         else -> Box(Modifier.padding(horizontal = HavenTokens.Spacing.lg)) {
-                            key(detail) { Sequence(session, detail) }
+                            key(detail.camera, detail.visit_id) { Sequence(session, detail) }
                         }
                     }
                 }

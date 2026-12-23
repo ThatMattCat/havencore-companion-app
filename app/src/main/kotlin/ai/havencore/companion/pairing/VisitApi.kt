@@ -35,37 +35,39 @@ internal data class VisitAccess(
 }
 
 @Serializable
-internal class VisitRow(
+internal data class VisitRow(
     val camera: String, val visit_id: String, val started_at: String, val last_at: String,
-    val labels: List<String>,
+    val labels: List<String>, val report_stage: String? = null,
 )
 
 @Serializable
-internal class VisitPage(val schema_version: Int, val items: List<VisitRow>, val next: String?)
+internal data class VisitPage(val schema_version: Int, val items: List<VisitRow>, val next: String?)
 
 @Serializable
-internal class VisitDetail(
+internal data class VisitDetail(
     val schema_version: Int, val camera: String, val visit_id: String, val started_at: String,
     val last_at: String, val labels: List<String>, val observations: List<VisitObservation>,
     val evidence: List<VisitEvidence>, val links: List<VisitLink>,
-    val path_version: String? = null,
-)
+    val path_version: String? = null, val report_stage: String? = null,
+) {
+    fun summary() = VisitRow(camera, visit_id, started_at, last_at, labels, report_stage)
+}
 
 @Serializable
-internal class VisitObservation(
+internal data class VisitObservation(
     val id: String, val member_id: String, val observed_at: String, val kind: String,
     val label: String, val validity: String, val ha_state: String? = null, val score: Float? = null,
     val spatial: List<VisitFact> = emptyList(), val face: VisitFace? = null,
 )
 
 @Serializable
-internal class VisitFact(
+internal data class VisitFact(
     val kind: String, val zone: String? = null, val line: String? = null,
     val duration_ms: Long? = null, val direction: String? = null,
 )
 
 @Serializable
-internal class VisitFace(
+internal data class VisitFace(
     val outcome: String, val person_id: String? = null, val reason: String? = null,
     val quality: Float? = null, val similarity: Float? = null,
 )

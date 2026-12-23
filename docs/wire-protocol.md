@@ -501,9 +501,10 @@ All paths below are relative to `/api/companion/pairing/visits`. Require
 | `/{visit_id}/evidence/{evidence_id}?camera={id}` | `face` and `thumbnail` are PNG and need people access. `clip` is silent MP4 with separate playback access. Expect 200 or 206 for a single valid byte range. Check Content-Range. Treat 416 as unavailable for that range. |
 
 CAM-26a adds an optional [`report_stage`](../../havencore/docs/api-reference.md#two-pass-visit-reports)
-to list rows and detail. The current phone reader ignores it. Keep a
-missing, null or unfamiliar stage unspecified. The existing grants and
-schema version 1 still apply. No private revision counter reaches the phone.
+to list rows and detail. CAM-26c shows the five known stages. Older
+clients ignore the field. A missing, null or unfamiliar stage leaves
+the sequence unmarked. The existing grants and schema version 1 still
+apply. No private revision counter reaches the phone.
 
 | Stage | Objects in this revision |
 |---|---|
@@ -521,13 +522,27 @@ and evidence. Discard stale selections and review offers. Recheck both
 camera grants for a route and people access for identity links. Never
 infer an alert from an improvement. The guarded worker saves history only.
 
+While the phone is unlocked and the view is active, check an open
+report every ten seconds and on **Refresh visit**. Recheck access before
+and after the read, including the current delivery for an alert. A user
+action supersedes a poll. Do not interrupt a media transfer or review
+write for a poll. Replace the matching list row without inserting a
+linked visit. Recheck the visible first page when any row has a known
+stage. A failed report read closes the private view. After reconnecting,
+**Refresh** checks grants and starts history from the first page. An
+alert opens only after the phone verifies its delivery again.
+
 CAM-21e adds optional `path_version` on detail with object sightings.
 It is a 64-character lowercase hex value for equality checks. A different
 reader, visit revision, scope or agent restart requires fresh detail.
 Discard all path pages and refresh detail on 409 or a missing path cursor
-(404). A stale list cursor (400) restarts paging. Older agents omit the
-field and older camera workers can give an empty page. Keep the observation
-sequence available.
+(404). An open path panel starts a changed report at page one. Restore a
+point only after checking the same member, anchor, observation time and
+measurement. Keep playback paused. **Refresh visit** also checks a visible
+path at an unchanged version. After a stale list cursor (400), use
+**Refresh** to restart paging. Older agents omit the field and older
+camera workers can give an empty page. Keep the observation sequence
+available.
 
 [VisitPaths](../app/src/main/kotlin/ai/havencore/companion/pairing/VisitPaths.kt)
 checks `camera`, `visit_id`, `path_version`, nullable `next` and up to 16
@@ -579,8 +594,9 @@ its member at or after `start_at` and before `end_at`.
 
 The foreground view checks access around list, detail and evidence reads
 and every ten seconds. After a transfer and on each check with media open,
-refresh detail and compare the entire selected entry, including its owner
-and expiry. If the entry disappeared or changed, discard the media and
+refresh detail and compare the entire selected entry, including its
+review proof, expiry and the observations on its member. If the entry
+disappeared or changed, discard the media and pending confirmation and
 show the refreshed sequence. A changed grant drops the whole view.
 Each page closes after two minutes. A selected file can expire earlier.
 Resume fetches the first page again without restoring the selected file.

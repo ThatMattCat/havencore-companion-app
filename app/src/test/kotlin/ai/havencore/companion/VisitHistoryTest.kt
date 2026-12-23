@@ -23,6 +23,8 @@ import android.view.WindowManager
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
 import ai.havencore.companion.ui.theme.HavenTokens
 import ai.havencore.companion.ui.today.timestamp
 import androidx.compose.ui.test.*
@@ -93,6 +95,10 @@ class VisitHistoryTest {
         {"ms":1400,"x":0.41,"y":0.22,"start":false},{"ms":2000,"x":0.75,"y":0.28,"start":true},
         {"ms":7000,"x":0.85,"y":0.65,"start":false}]}],"next":null}"""
     @Volatile private var strokes = measured
+    @Volatile private var holdDetail = false
+    private val detailHeld = CountDownLatch(1)
+    @Volatile private var detailStatus = 200
+    @Volatile private var pathStatus = 200
     private val long = "very_long_synthetic_camera_name_by_the_back_gate"
     private val route = "Open drive via arrival"
     private val title = "Person · Knock · Coverage gap"
@@ -254,9 +260,18 @@ class VisitHistoryTest {
                     list -> timeline
                     "$list&after=$cursor" -> if (stale) return MockResponse().setResponseCode(400) else older
                     "$root?camera=drive&limit=50", "$root?camera=$long&limit=50" -> empty
-                    item -> response
-                    pathRead -> {
+                    item -> {
+                        val body = response
+                        if (holdDetail) {
+                            detailHeld.countDown()
+                            gate.await(15, TimeUnit.SECONDS)
+                        }
+                        if (detailStatus != 200) return MockResponse().setResponseCode(detailStatus)
+                        body
+                    }
+                    pathRead, pathRead.replace(version, "b".repeat(64)), pathRead.replace(version, "c".repeat(64)) -> {
                         if (hold) gate.await(15, TimeUnit.SECONDS)
+                        if (path == pathRead && pathStatus != 200) return MockResponse().setResponseCode(pathStatus)
                         strokes
                     }
                     linked -> destination
@@ -788,6 +803,267 @@ class VisitHistoryTest {
         assertTrue(paths.none { "/evidence/" in it })
     }
 
+    private fun report(stage: String?, vehicle: Boolean = false, token: String = version) {
+        // Two sightings of one track. Clear may see the subject before
+        // the original interval, and a later vehicle has its own member.
+        val labels = if (vehicle) """["person","vehicle"]""" else """["person"]"""
+        val visible = summary.substringBefore("\"labels\"") +
+            """"labels":$labels,"report_stage":${stage?.let { "\"$it\"" }}"""
+        val early = if (stage == "preliminary") start else "2026-12-20T15:19:59Z"
+        val later = if (!vehicle) "" else """,
+            {"id":"${id(63)}","member_id":"${id(64)}","observed_at":"$last","kind":"object",
+             "label":"vehicle","validity":"current"}"""
+        timeline = """{"schema_version":1,"items":[{$visible}],"next":null}"""
+        response = """{"schema_version":1,$visible,"path_version":"$token","links":[],"evidence":[],
+            "observations":[{"id":"$first","member_id":"$member","observed_at":"$early","kind":"object",
+            "label":"person","validity":"current"},{"id":"${id(62)}","member_id":"$member",
+            "observed_at":"$last","kind":"object","label":"person","validity":"current"}$later]}"""
+    }
+
+    private fun tick() = ui.mainClock.advanceTimeBy(11_000)
+    private fun refreshVisit() = ui.onNodeWithContentDescription("Refresh visit").performClick()
+
+    @Test fun reportRevisionsReplaceOneOpenVisitAndItsRowWithHistoryAlone() {
+        permissions = """{"schema_version":1,"visit_cameras":["entry"],"clip_cameras":[],
+            "sound_cameras":[],"people":false}"""
+        report("preliminary")
+        open {
+            await("Person")
+            render("report-feed")
+            tap("Person")
+            await("Preliminary")
+            await("1 track")
+            ui.onNodeWithText("Preliminary").assert(
+                SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+            ui.onNodeWithContentDescription("Refresh visit").cameraFocus()
+            sheet("report-preliminary")
+            report("improved", token = "b".repeat(64))
+            tick()
+            await("Improved")
+            ui.onNodeWithContentDescription("Refresh visit").assertIsFocused()
+            report("improved", vehicle = true, token = "c".repeat(64))
+            tick()
+            await("2 tracks")
+            ui.onNodeWithText("Improved").assertExists()
+            ui.onNodeWithText("1 track").assertDoesNotExist()
+            sheet("report-improved")
+            report("mixed", vehicle = true)
+            tick()
+            await("Mixed")
+            report("complete", vehicle = true)
+            tick()
+            await("Complete")
+            sheet("report-complete")
+            scrollTo("Vehicle 1")
+            ui.onNodeWithText("Vehicle 1").assertIsDisplayed()
+            sheet("report-sequence")
+            ui.onNodeWithContentDescription("Close").performClick()
+            await("Person · Vehicle")
+            ui.onAllNodesWithText("Complete\n", substring = true).assertCountEquals(1)
+            ui.onNodeWithText("Person").assertDoesNotExist()
+            assertTrue(paths.none { "/evidence/" in it || "/paths?" in it || "/reviews/" in it })
+            assertTrue(requests.none { it.path!!.endsWith("/people") || it.method == "POST" && it.path!!.startsWith(inboxPath) })
+        }
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w320dp-h680dp-night-mdpi", fontScale = 2f)
+    fun reportClosedVisitImprovesWithLargeTextAndKeyboard() {
+        report("first_pass_only")
+        open {
+            await("Person")
+            ui.onNodeWithText("Person").cameraFocus()
+            ui.onNodeWithText("First pass only", substring = true, useUnmergedTree = true)
+                .performScrollTo().assertReadable("First")
+            render("report-narrow-list")
+            ui.onNodeWithText("Person").cameraEnter()
+            await("First pass only")
+            ui.onNodeWithText("First pass only", useUnmergedTree = true).assertReadable("First pass only")
+            val refresh = ui.onNodeWithContentDescription("Refresh visit")
+            refresh.cameraFocus()
+            refresh.assertHeightIsAtLeast(HavenTokens.Layout.TouchTarget)
+                .assertWidthIsAtLeast(HavenTokens.Layout.TouchTarget)
+            sheet("report-narrow")
+            report("mixed", vehicle = true)
+            refresh.cameraEnter()
+            await("Mixed")
+            refresh.assertIsFocused()
+            ui.onNodeWithText(app.getString(R.string.visit_mixed_info), useUnmergedTree = true)
+                .performScrollTo().assertReadable("Activity")
+            sheet("report-narrow-mixed")
+            scrollTo("Vehicle 1")
+            ui.onNodeWithText("Vehicle 1").assertIsDisplayed()
+        }
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w800dp-h1024dp-mdpi")
+    fun reportListRefreshesAndOldOrUnknownStagesKeepTheSequence() {
+        runBlocking { settings.setDynamicColor(true) }
+        report("preliminary")
+        open {
+            await("Person")
+            report("improved", vehicle = true)
+            tick()
+            await("Person · Vehicle")
+            ui.onNodeWithText("Improved\n", substring = true).assertExists()
+            tap("Person · Vehicle")
+            await("Improved")
+            sheet("report-wide")
+            report("future_stage")
+            refreshVisit()
+            ui.waitUntil(8000) {
+                shadowOf(Looper.getMainLooper()).idle()
+                ui.onAllNodesWithText("Improved").fetchSemanticsNodes().isEmpty()
+            }
+            await("Person 1")
+            ui.onNodeWithText("future_stage", substring = true).assertDoesNotExist()
+            ui.onNodeWithText("Improved").assertDoesNotExist()
+            report(null, vehicle = true)
+            tick()
+            await("Vehicle 1")
+            response = details
+            tick()
+            await("Play silent clip")
+            ui.onNodeWithText("Show object paths").assertDoesNotExist()
+            ui.onNodeWithText("Vehicle 1").assertDoesNotExist()
+            sheet("report-legacy")
+        }
+    }
+
+    @Test fun reportRefreshFailsClosedAndRecoversFromPageOne() {
+        report("improved")
+        open {
+            tap("Person")
+            await("Improved")
+            detailStatus = 503
+            refreshVisit()
+            await(app.getString(R.string.vis_offline))
+            cleared()
+            render("report-offline")
+            detailStatus = 200
+            report("complete", vehicle = true)
+            val before = paths.size
+            tap("Refresh")
+            await("Person · Vehicle")
+            assertEquals(listOf("$root/access", list, "$root/access"), paths.drop(before))
+            tap("Person · Vehicle")
+            await("Complete")
+            detailStatus = 404
+            tick()
+            await(app.getString(R.string.visit_missing))
+            cleared()
+        }
+    }
+
+    @Test fun reportSupersededPollCannotOverwriteManualRefresh() {
+        report("preliminary")
+        open {
+            tap("Person")
+            await("Preliminary")
+            holdDetail = true
+            report("improved")
+            tick()
+            ui.waitUntil(8000) { shadowOf(Looper.getMainLooper()).idle(); detailHeld.count == 0L }
+            holdDetail = false
+            report("complete", vehicle = true)
+            refreshVisit()
+            await("Complete")
+            gate.countDown()
+            ui.waitForIdle()
+            ui.onNodeWithText("2 tracks").assertExists()
+            ui.onNodeWithText("Improved").assertDoesNotExist()
+            assertEquals(3, paths.count { it == item })
+        }
+    }
+
+    @Test fun reportKeepsOnlyAnUnchangedMediaOwner() {
+        permissions = access.replace(""""clip_cameras":["entry"]""", """"clip_cameras":[]""")
+        val current = org.json.JSONObject(connected)
+        current.getJSONArray("evidence").remove(0)
+        response = current.toString()
+        open {
+            showImage()
+            response = current.put("path_version", "b".repeat(64)).put("report_stage", "complete").toString()
+            tick()
+            await("Complete")
+            ui.onNodeWithContentDescription("View thumbnail").assertIsDisplayed()
+            response = response.replace(member, id(66))
+            tick()
+            await(app.getString(R.string.visit_media_missing))
+            ui.onNodeWithContentDescription("View thumbnail").assertDoesNotExist()
+            assertEquals(1, paths.count { it == imagePath })
+            assertFalse(clipPath in paths)
+        }
+    }
+
+    @Test fun reportRevokedBetweenReadsDiscardsStaleConfirmation() {
+        reviewVisit()
+        open {
+            tap(title)
+            tap("Review face")
+            tap("Ignore event")
+            await("Confirm dismissal")
+            holdDetail = true
+            refreshVisit()
+            await("Checking for updates…")
+            ui.waitUntil(5000) { shadowOf(Looper.getMainLooper()).idle(); detailHeld.count == 0L }
+            permissions = access
+            gate.countDown()
+            await(app.getString(R.string.visit_changed))
+            cleared()
+            assertFalse(reviewPath in paths)
+        }
+    }
+
+    @Test fun reportChangedProofClosesReviewWithoutPosting() {
+        reviewVisit()
+        open {
+            tap(title)
+            tap("Review face")
+            tap("Ignore event")
+            await("Confirm dismissal")
+            response = offer.replace(proof, "e".repeat(64))
+            tick()
+            await(app.getString(R.string.visit_media_missing))
+            ui.onNodeWithText("Confirm dismissal").assertDoesNotExist()
+            ui.onNodeWithText("Close media").assertDoesNotExist()
+            assertFalse(reviewPath in paths)
+            assertEquals(1, paths.count { it == imagePath })
+        }
+    }
+
+    @Test fun reportRefreshReplacesNamedMemberAndItsRouteWithAnonymousVehicle() {
+        permissions = access.replace(""""clip_cameras":["entry"]""", """"clip_cameras":[]""")
+        response = imageFree.replace(""""unmatched"""", """"identified","person_id":"$target"""")
+        open {
+            tap(title)
+            await("Possible routes")
+            scrollTo("Recognized")
+            ui.onNodeWithText("Recognized", substring = true).assertIsDisplayed()
+            response = other.replace(link, "").replace(peer, visit).replace("drive", "entry")
+            tick()
+            await("Vehicle 1")
+            ui.onNodeWithText("Recognized", substring = true).assertDoesNotExist()
+            ui.onNodeWithText(route).assertDoesNotExist()
+            ui.onNodeWithText("Show object paths").assertDoesNotExist()
+            assertTrue(paths.none { "/evidence/" in it || it == linked })
+        }
+    }
+
+    @Test fun reportPersonalAlertIsUnavailableOnSharedDisplay() {
+        snapshot = feed()
+        report("improved")
+        val key = KeyGenerator.getInstance("AES").generateKey()
+        val file = ReflectionHelpers.getField<ProtectedFile>(app.container.display, "file")
+        ReflectionHelpers.setField(file, "key", { key })
+        app.container.display.create("123456")
+        alert {
+            await(app.getString(R.string.camera_alert_missing))
+            tick()
+            assertTrue(requests.isEmpty())
+            cleared()
+        }
+    }
+
     @Test fun pagesAreBoundToTheSelectedCamera() = open {
         await(title)
         render("history")
@@ -1279,6 +1555,40 @@ class VisitHistoryTest {
         ui.onNodeWithText("Show object paths").cameraEnter()
         await("Play path")
         ui.onNodeWithContentDescription("Path position").assertExists()
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w480dp-h900dp-mdpi")
+    fun reportPathsRecheckVersionAndKeepOnlyTheSameMeasurement() {
+        runBlocking { settings.setDynamicColor(true) }
+        response = imageFree
+        open {
+            showPaths()
+            ui.onNodeWithContentDescription("Next point").cameraEnter()
+            val second = "2 of 5 · +0.800 s · Right · Up"
+            ui.onNodeWithText(second, substring = true).assertExists()
+            val b = "b".repeat(64)
+            response = imageFree.replace(version, b)
+            strokes = measured.replace(version, b)
+            pathStatus = 409
+            tap("Play path")
+            ui.waitUntil(8000) { shadowOf(Looper.getMainLooper()).idle(); pathRead.replace(version, b) in paths }
+            await("Play path")
+            ui.onNodeWithText(second, substring = true).assertExists()
+            sheet("report-path")
+            val c = "c".repeat(64)
+            response = imageFree.replace(version, c).replace(member, id(65)).replace(first, id(66))
+            strokes = measured.replace(version, c).replace(member, id(65)).replace(first, id(66))
+            tick()
+            ui.waitUntil(8000) { shadowOf(Looper.getMainLooper()).idle(); pathRead.replace(version, c) in paths }
+            await("Play path")
+            ui.onNodeWithText(second, substring = true).assertDoesNotExist()
+            ui.onNodeWithText("1 of 5", substring = true).assertExists()
+            strokes = strokes.substringBefore("\"items\"") + """"items":[],"next":null}"""
+            refreshVisit()
+            await(app.getString(R.string.path_empty))
+            ui.onNodeWithContentDescription("Path position").assertDoesNotExist()
+            assertTrue(paths.none { "/evidence/" in it })
+        }
     }
 
     @Test fun pathsAreReadableWithoutMediaAndWithdrawnBeforeReplay() {

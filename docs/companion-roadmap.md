@@ -27,6 +27,36 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **CAM-26c, 2026-12-23 UTC.** [Camera visits](mobile-design.md#camera-visits)
+  updates the open report and its history row on a personal phone.
+  The [paired reader](wire-protocol.md#paired-visit-history-cam-08a)
+  handles all five stages and another revision at the same stage.
+  Counts use distinct visible object tracks. An open report checks every
+  ten seconds and on **Refresh visit**. Updated the phone guide, wire
+  notes and coverage inventory. Extended filters remain dashboard-only.
+  - JDK 17 and SDK 35 debug assembly passed. Lint reported 46 existing
+    warnings and no errors. The first run passed all 507 tests. After
+    adding a manual check for path withdrawal at an unchanged version,
+    505 passed, including all 71 [visit cases](../app/src/test/kotlin/ai/havencore/companion/VisitHistoryTest.kt).
+    Media Studio rotation and speaker standby timed out waiting for
+    Compose. Both classes passed separately without the build cache
+    (14 media and 15 speaker tests). No tests skipped.
+  - Mock HTTPS covered a late response, an offline refresh, separate
+    grants, revocation during a read, a changed review proof, evidence
+    ownership and exclusion of shared displays. A temporary test of
+    `a56f5b3` read the new responses with its original visit client.
+    Coverage checked 20 pages and 186 route references. See the
+    [server record](../../havencore/docs/services/camera/verification.md#two-pass-phone).
+  - Compared Android 35 Robolectric renders with the earlier list, detail
+    and nearby evidence controls in `app/build/reports/visits/`. Reviewed
+    320 dp dark at 150% and 200% text, 390 dp light and 480 and 800 dp
+    personal layouts with dynamic color. Checked keyboard focus, the
+    polite live region for updates and the 48 dp refresh target.
+    Separated the stage from the timestamp and retained a path position
+    only after checking the same anchored measurement again.
+    No installation, live access, deployment or real delivery. Actual
+    TalkBack, gestures, insets, decoder and playback timing need hardware.
+
 - **Companion screenshots and guides, 2026-12-23 UTC.** The [README](../README.md)
   shows nine native screens with fictional data. Moved walkthroughs to the
   [phone](phone-guide.md), [Kiosk](kiosk-guide.md) and [development](development.md)

@@ -3,6 +3,7 @@ package ai.havencore.companion.ui.today
 import ai.havencore.companion.R.string as S
 import ai.havencore.companion.pairing.*
 import ai.havencore.companion.ui.components.*
+import ai.havencore.companion.ui.theme.DashboardIcons
 import ai.havencore.companion.ui.theme.HavenTokens.Layout
 import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
 import androidx.compose.foundation.*
@@ -26,6 +27,23 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+
+internal enum class ReportStage(val title: Int, val description: Int) {
+    Preliminary(S.visit_preliminary, S.visit_preliminary_info),
+    Improved(S.visit_improved, S.visit_improved_info),
+    Complete(S.visit_complete, S.visit_complete_info),
+    Mixed(S.visit_mixed, S.visit_mixed_info),
+    FirstPassOnly(S.visit_first_pass, S.visit_first_pass_info),
+}
+
+internal fun visitStage(value: String?) = when (value) {
+    "preliminary" -> ReportStage.Preliminary
+    "improved" -> ReportStage.Improved
+    "complete" -> ReportStage.Complete
+    "mixed" -> ReportStage.Mixed
+    "first_pass_only" -> ReportStage.FirstPassOnly
+    else -> null
+}
 
 @Composable
 internal fun VisitHistory(session: VisitSession, open: (CameraAlert) -> Unit) {
@@ -51,7 +69,7 @@ internal fun VisitHistory(session: VisitSession, open: (CameraAlert) -> Unit) {
     }
     if (page == null || camera == null) return LoadingState()
 
-    var choosing by remember(page) { mutableStateOf(false) }
+    var choosing by remember(camera) { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Space.lg)) {
         if (session.alertsUnavailable) item {
             Banner(BannerSeverity.Info, label(S.camera_alert_offline), Modifier.padding(bottom = Space.md))
@@ -87,10 +105,12 @@ internal fun VisitHistory(session: VisitSession, open: (CameraAlert) -> Unit) {
             if (session.hasNewer) TextButton(session::newer, Modifier.fillMaxWidth()) { Text(label(S.visit_newer)) }
         }
         if (page.items.isEmpty()) item { EmptyState(Icons.Rounded.Timeline, label(S.visit_empty)) }
-        items(page.items) { row ->
+        items(page.items, key = { it.visit_id }) { row ->
             val names = row.labels.map { label(visitLabel(it)) }
+            val time = interval(row.started_at, row.last_at)
+            val report = visitStage(row.report_stage)
             Link(names.joinToString(" · ").ifEmpty { label(S.visit_detail) }, visitIcon(row.labels.firstOrNull { it != "coverage" } ?: "coverage"),
-                interval(row.started_at, row.last_at)) { session.open(row) }
+                if (report == null) time else "${label(report.title)}\n$time") { session.open(row) }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
         if (page.next != null) item {
@@ -123,7 +143,7 @@ private fun VisitSheet(session: VisitSession) {
         Column {
             RoutineTitle(label(S.visit_detail), session::close)
             if (detail == null) Banner(BannerSeverity.Progress, label(S.vis_loading))
-            else key(detail) { Sequence(session, detail) }
+            else key(detail.camera, detail.visit_id) { Sequence(session, detail) }
         }
     }
 }
@@ -138,6 +158,37 @@ internal fun CameraAlert.title() = when (outcome) {
 private fun CameraAlert.description() = if (outcome == "digest")
     pluralStringResource(ai.havencore.companion.R.plurals.camera_alert_count, count, count)
 else label(visitLabel(label))
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun VisitHeader(session: VisitSession, visit: VisitDetail) {
+    val colors = MaterialTheme.colorScheme
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(visit.camera, style = MaterialTheme.typography.titleMedium, color = colors.primary)
+            Caption(interval(visit.started_at, visit.last_at))
+        }
+        IconButton({ session.refreshVisit() }, Modifier.size(Layout.TouchTarget), enabled = session.canRefreshVisit) {
+            Icon(DashboardIcons.RefreshCw, label(S.visit_refresh), Modifier.size(Space.xl))
+        }
+    }
+    val live = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+    visitStage(visit.report_stage)?.let { report ->
+        val tracks = remember(visit) {
+            visit.observations.filter { it.kind == "object" }.distinctBy { it.member_id }.size
+        }
+        Column(live.padding(vertical = Space.sm), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                StatusPill(label(report.title), colors.primaryContainer, colors.onPrimaryContainer)
+                Text(pluralStringResource(ai.havencore.companion.R.plurals.visit_tracks, tracks, tracks),
+                    Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.labelMedium)
+            }
+            Text(label(report.description), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+    if (session.refreshing) Banner(BannerSeverity.Progress, label(S.visit_refreshing), live)
+}
 
 @Composable
 internal fun Sequence(session: VisitSession, visit: VisitDetail) {
@@ -177,8 +228,7 @@ internal fun Sequence(session: VisitSession, visit: VisitDetail) {
     }
     LazyColumn(state = scroll, verticalArrangement = Arrangement.spacedBy(Space.md)) {
         item {
-            Text(visit.camera, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-            Caption(interval(visit.started_at, visit.last_at))
+            VisitHeader(session, visit)
             if (selected == null) {
                 val gap = visit.observations.lastOrNull { it.kind == "gap" }
                 if (gap != null) {
@@ -212,7 +262,7 @@ internal fun Sequence(session: VisitSession, visit: VisitDetail) {
                     Icons.Rounded.HideImage)
             }
         }
-        if (selected == null && visit.path_version != null) item {
+        if (selected == null && visit.path_version != null) item(key = "paths") {
             ObjectPaths(session, visit, numbers)
         }
         item {
@@ -228,7 +278,7 @@ internal fun Sequence(session: VisitSession, visit: VisitDetail) {
                 Caption(label(reason))
             }
         }
-        items(evidence) { item ->
+        items(evidence, key = { "media:${it.evidence_id}" }) { item ->
             Link(label(item.action()), if (item.clip) Icons.Rounded.PlayCircle else Icons.Rounded.Photo,
                 caption(item)) { session.view(item) }
         }
@@ -242,7 +292,9 @@ internal fun Sequence(session: VisitSession, visit: VisitDetail) {
             SectionTitle(S.visit_sequence)
             if (visit.observations.isEmpty()) Caption(label(S.visit_no_sequence))
         }
-        items(visit.observations) { row -> Observation(row, numbers.getValue(row.member_id), reviews[row.id]) }
+        items(visit.observations, key = { it.id }) { row ->
+            Observation(row, numbers.getValue(row.member_id), reviews[row.id])
+        }
     }
 }
 

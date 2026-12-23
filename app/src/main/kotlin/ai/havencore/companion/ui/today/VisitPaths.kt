@@ -25,6 +25,10 @@ import androidx.compose.ui.semantics.*
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
+private data class PathPosition(
+    val member: String, val anchor: String, val at: String, val point: VisitPosition,
+)
+
 @Composable
 internal fun ObjectPaths(
     session: VisitSession, visit: VisitDetail, numbers: Map<String, Int>,
@@ -39,8 +43,11 @@ internal fun ObjectPaths(
             Text(label(if (visible) S.path_hide else S.path_show))
         }
         if (!visible) return@Column
-        var after by remember { mutableStateOf<String?>(null) }
-        key(after) {
+        // Reopen the first page against the new report. A position is only
+        // a hint until the same anchored measurement is visible again.
+        var position by remember { mutableStateOf<PathPosition?>(null) }
+        var after by remember(visit) { mutableStateOf<String?>(null) }
+        key(visit, after) {
             var page by remember { mutableStateOf<VisitPaths?>(null) }
             var error by remember { mutableStateOf<Int?>(null) }
             var playing by remember { mutableStateOf(false) }
@@ -48,9 +55,15 @@ internal fun ObjectPaths(
             var selected by remember { mutableStateOf<MemberPath?>(null) }
             var index by remember { mutableIntStateOf(0) }
             var refresh by remember { mutableIntStateOf(0) }
+            fun select(path: MemberPath, i: Int) {
+                val anchor = visit.observations.single { it.id == path.anchor_id }
+                position = PathPosition(path.member_id, path.anchor_id, anchor.observed_at, path.points[i])
+                selected = path
+                index = i
+            }
             fun move(i: Int) {
                 val current = selected ?: return
-                index = i
+                select(current, i)
                 if (clip != null) {
                     val anchor = visit.observations.single { it.id == current.anchor_id }
                     current.clipOffset(anchor, current.points[i], clip)?.let(seek)
@@ -59,7 +72,7 @@ internal fun ObjectPaths(
 
             // The private reader can withdraw a stroke even at the same
             // revision. Restart this loop for every explicit playback.
-            LaunchedEffect(refresh) {
+            LaunchedEffect(refresh, session.pathCheck) {
                 while (true) {
                     val result = session.paths(visit, after)
                     val old = selected
@@ -67,13 +80,19 @@ internal fun ObjectPaths(
                         playing = false
                         checking = false
                         selected = null
+                        if (result != null) position = null
                         page = null
                         error = if (result == null) S.path_error else S.path_empty
                         break
                     }
                     page = result
-                    val current = old ?: result.items.find { it.member_id == clip?.member_id } ?: result.items.first()
-                    selected = current
+                    val saved = position
+                    val match = saved?.let {
+                        result.items.find { path -> path.member_id == saved.member && path.anchor_id == saved.anchor &&
+                            visit.observations.any { row -> row.id == saved.anchor && row.observed_at == saved.at } }
+                    }
+                    val current = match ?: result.items.find { it.member_id == clip?.member_id } ?: result.items.first()
+                    select(current, if (match == null) 0 else match.points.indexOf(saved.point).coerceAtLeast(0))
                     if (checking) {
                         checking = false
                         move(if (index == current.points.lastIndex) 0 else index)
@@ -89,7 +108,7 @@ internal fun ObjectPaths(
                 if (issue == null) Banner(BannerSeverity.Progress, label(S.path_check))
                 else Banner(BannerSeverity.Info, label(issue), actionLabel = label(S.today_refresh), onAction = {
                     error = null
-                    refresh++
+                    if (after != null) after = null else refresh++
                 })
             } else {
                 val anchor = visit.observations.single { it.id == path.anchor_id }
@@ -124,8 +143,7 @@ internal fun ObjectPaths(
                                 choosing = false
                                 playing = false
                                 checking = false
-                                selected = item
-                                index = 0
+                                select(item, 0)
                             })
                         }
                     }

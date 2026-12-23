@@ -382,6 +382,11 @@ without a visit history.
   [visit reviews](mobile-design.md#camera-visits). Only a current
   phone inbox entry for that camera and visit can show a recorded
   alert outcome. An empty inbox leaves delivery unknown.
+- When a camera reports in two passes, keep the same visit open.
+  The phone checks every ten seconds. Tap **Refresh visit** to check
+  sooner. Even after activity ends, the first pass can gain detail.
+  If the connection fails, reconnect and tap **Refresh** to reopen
+  history with current permissions.
 - Choose **Show object paths** to follow one subject or read the text
   timeline. Breaks mark missing movement. Open a permitted silent clip
   first to seek it by point. No recording is needed for the diagram.

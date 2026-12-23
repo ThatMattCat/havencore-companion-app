@@ -730,6 +730,22 @@ page. Open a row to see the sequence in local time. Numbers distinguish
 subjects within this visit. A possible route opens a freshly checked
 visit without transferring a name between cameras.
 
+CAM-26c · On a server with [two-pass reports](wire-protocol.md#paired-visit-history-cam-08a),
+**Preliminary** shows the first pass. **Improved** includes a second
+pass during activity. When activity ends, **Complete** means all current
+tracks have second-pass results. **Mixed** keeps some first-pass tracks.
+**First pass only** can still gain detail. Check gaps separately. Several
+observations may belong to one track. Older servers keep the ordinary
+sequence without a stage.
+
+An open visit checks for updates every ten seconds. **Refresh visit**
+checks now. Read the status and track count together above the sequence.
+The phone updates the matching history row, even when the stage stays
+the same. The newest page also checks for changes when a row shows
+a stage. Losing access or the connection during a report check closes
+the private view. **Refresh** checks permissions and reloads the newest
+page. A shared display has no visit history.
+
 CAM-21e · Choose **Show object paths**. Select the subject if several
 paths are available. **More paths** loads the next group. A square
 starts each stroke and a ring marks the current position. **Play path**
@@ -745,7 +761,9 @@ open paths below the player. Choosing a point pauses and seeks only
 within that subject's recording. Without a clip, the same diagram
 works on its own. Path checks run on opening, before playback and
 every ten seconds while visible. A withdrawn path leaves the sequence
-available. A changed visit version requires refreshing history.
+available. On a new report the open panel checks the first page again.
+Playback pauses. A matching point on the same subject and observation
+keeps its position. A new path starts at its first point.
 
 Check the most recent coverage gap and last visible observation above
 the evidence. **Phone inbox** shows a recorded outcome only for a current
@@ -871,7 +889,10 @@ outcome appears with the expanded example and again before saving.
 
 [VisitHistoryTest](../app/src/test/kotlin/ai/havencore/companion/VisitHistoryTest.kt)
 writes synthetic Android 35 activity and sheet renders to
-`app/build/reports/visits/`. The test clip `app/src/test/resources/visit.mp4`
+`app/build/reports/visits/`. Compare `report-preliminary`, `report-improved`
+and `report-complete` for one visit, `report-narrow*` for 200% text
+and `report-legacy` for a response without a stage.
+The test clip `app/src/test/resources/visit.mp4`
 is a copy of [the dashboard fixture](../../havencore/services/agent/frontend/tests/synthetic.mp4).
 Check real decoder support, color, interruption and secure windows on
 a personal phone before relying on playback.

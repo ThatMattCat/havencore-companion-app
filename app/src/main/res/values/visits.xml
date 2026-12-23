@@ -14,6 +14,22 @@
     <string name="visit_minutes">%1$d min %2$d s</string>
     <string name="visit_instant">Single observation time</string>
     <string name="visit_detail">Visit details</string>
+    <string name="visit_refresh">Refresh visit</string>
+    <string name="visit_refreshing">Checking for updates…</string>
+    <string name="visit_preliminary">Preliminary</string>
+    <string name="visit_preliminary_info">Activity is ongoing. Only the first pass is available so far.</string>
+    <string name="visit_improved">Improved</string>
+    <string name="visit_improved_info">Activity is ongoing. A second pass added detail to this visit.</string>
+    <string name="visit_complete">Complete</string>
+    <string name="visit_complete_info">Activity ended. All current tracks have second-pass results.</string>
+    <string name="visit_mixed">Mixed</string>
+    <string name="visit_mixed_info">Activity ended. Some tracks still use the first pass. Others have second-pass results.</string>
+    <string name="visit_first_pass">First pass only</string>
+    <string name="visit_first_pass_info">Activity ended with first-pass results. More detail may still arrive.</string>
+    <plurals name="visit_tracks">
+        <item quantity="one">%1$d track</item>
+        <item quantity="other">%1$d tracks</item>
+    </plurals>
     <string name="visit_member">%1$s %2$d</string>
     <string name="visit_person">Person</string>
     <string name="visit_vehicle">Vehicle</string>

@@ -26,6 +26,12 @@ internal class VisitSession(
         private set
     var opening by mutableStateOf(false)
         private set
+    var refreshing by mutableStateOf(false)
+        private set
+    var pathCheck by mutableIntStateOf(0)
+        private set
+    val canRefreshVisit get() = !saving &&
+        (selection == null || media != null && (selection?.review == null || review != null))
     var failure by mutableStateOf<Int?>(null)
         private set
     var selection by mutableStateOf<VisitEvidence?>(null)
@@ -79,7 +85,10 @@ internal class VisitSession(
     }
 
     fun closeMedia(error: Int? = null) {
-        if (selection != null) request?.cancel()
+        if (selection != null) {
+            request?.cancel()
+            refreshing = false
+        }
         review = null
         saving = false
         reviewSaved = false
@@ -96,6 +105,7 @@ internal class VisitSession(
         detail = null
         unavailable = emptySet()
         opening = false
+        refreshing = false
     }
 
     private fun clear(error: Int? = null) {
@@ -182,14 +192,26 @@ internal class VisitSession(
             while (isActive) {
                 delay(10_000)
                 val expected = access ?: continue
-                try {
-                    val api = client()
-                    grants(api, expected)
-                    val visit = detail
-                    val item = selection
-                    if (visit != null && item != null && media != null && !saving) {
-                        checkEvidence(api, expected, visit, item)
+                // A user action supersedes a poll. Never cancel a transfer
+                // or a review write to check for a newer report.
+                if (request?.isActive != true) {
+                    if (detail != null) {
+                        refreshVisit(automatic = true)
+                        continue
                     }
+                    val selected = camera
+                    if (selected != null && !hasNewer && page?.items?.any { visitStage(it.report_stage) != null } == true) {
+                        read(expected) { api, current ->
+                            val first = api.page(current, selected, null)
+                            grants(api, current)
+                            page = first
+                            refreshAlerts(current)
+                        }
+                        continue
+                    }
+                }
+                try {
+                    grants(client(), expected)
                     if (delivery == null) refreshAlerts(expected)
                 } catch (e: Exception) {
                     ensureActive()
@@ -199,9 +221,12 @@ internal class VisitSession(
         }
     }
 
-    private fun read(expected: VisitAccess?, block: suspend (VisitApi, VisitAccess) -> Unit) {
+    private fun read(
+        expected: VisitAccess?, manualRefresh: Boolean = false, block: suspend (VisitApi, VisitAccess) -> Unit,
+    ) {
         if (!active) return
         request?.cancel()
+        refreshing = manualRefresh
         request = scope.launch(Dispatchers.Main.immediate) {
             try {
                 guard()
@@ -212,6 +237,8 @@ internal class VisitSession(
             } catch (e: Exception) {
                 ensureActive()
                 failed(e)
+            } finally {
+                if (isActive) refreshing = false
             }
         }
     }
@@ -245,7 +272,7 @@ internal class VisitSession(
             access = current
             val result = api.detail(current, alert.camera, alert.visit_id)
             grants(api, current)
-            detail = result
+            publish(result)
         }
     }
     fun select(camera: String) = load(camera, expected = access)
@@ -363,8 +390,47 @@ internal class VisitSession(
             val result = api.detail(current, camera, id)
             if (link != null && link !in result.links) throw RoomError(404)
             grants(api, current)
-            detail = result
+            publish(result)
             opening = false
+        }
+    }
+
+    fun refreshVisit(automatic: Boolean = false) {
+        val visit = detail ?: return
+        if (!canRefreshVisit || refreshing || automatic && request?.isActive == true) return
+        read(access, manualRefresh = !automatic) { api, current ->
+            val fresh = api.detail(current, visit.camera, visit.visit_id)
+            grants(api, current)
+            if (detail !== visit) return@read
+            if (!automatic) {
+                unavailable = emptySet()
+                mediaError = null
+                // A mask can withdraw measurements at the same version.
+                pathCheck++
+            }
+            publish(fresh)
+            if (delivery == null) refreshAlerts(current)
+        }
+    }
+
+    // A stage can repeat. Replace the entire authorized projection, including
+    // the row behind the sheet, without inserting linked or recap visits.
+    private fun publish(fresh: VisitDetail) {
+        val previous = detail
+        if (previous == fresh) return
+        detail = fresh
+        page = page?.let { current ->
+            current.copy(items = current.items.map { row ->
+                if (row.camera == fresh.camera && row.visit_id == fresh.visit_id) fresh.summary() else row
+            })
+        }
+        unavailable = emptySet()
+        reviewSaved = false
+        val item = selection ?: return
+        if (item.expired || item !in fresh.evidence ||
+            previous?.observations?.filter { it.member_id == item.member_id } !=
+                fresh.observations.filter { it.member_id == item.member_id }) {
+            closeMedia(S.visit_media_missing)
         }
     }
 
@@ -375,10 +441,9 @@ internal class VisitSession(
         val fresh = api.detail(current, visit.camera, visit.visit_id)
         grants(api, current)
         if (detail !== visit || selection !== item) return false
-        if (visit.path_version == fresh.path_version && item in fresh.evidence && !item.expired) return true
-        detail = fresh
-        closeMedia(S.visit_media_missing)
-        return false
+        publish(fresh)
+        if (item.expired) closeMedia(S.visit_media_missing)
+        return selection === item
     }
 
     // Called from the visible path panel only. Leaving it cancels the read
@@ -391,11 +456,19 @@ internal class VisitSession(
             grants(api, expected)
             val item = selection
             if (item != null && !checkEvidence(api, expected, visit, item)) return null
+            if (detail !== visit) return null
             val result = try {
                 api.paths(expected, visit, after)
             } catch (e: Exception) {
                 currentCoroutineContext().ensureActive()
-                if ((e as? StudioHttpError)?.code in listOf(401, 403, 404, 409)) throw e
+                when ((e as? StudioHttpError)?.code) {
+                    401, 403 -> throw e
+                    404, 409 -> {
+                        // Never retry a cursor against a different report.
+                        if (detail === visit) refreshVisit(automatic = true)
+                        return null
+                    }
+                }
                 null
             }
             grants(api, expected)
@@ -425,17 +498,18 @@ internal class VisitSession(
                 // the sequence before leaving it available without media.
                 val fresh = api.detail(current, visit.camera, visit.visit_id)
                 grants(api, current)
-                detail = fresh
-                unavailable += item.evidence_id
+                publish(fresh)
+                if (item in fresh.evidence) unavailable += item.evidence_id
                 closeMedia(S.visit_media_missing)
                 return@read
             }
             if (!checkEvidence(api, current, visit, item)) return@read
             media = result
             val offer = item.review ?: return@read
+            val checked = checkNotNull(detail)
             val directory = api.reviewPeople()
-            if (!checkEvidence(api, current, visit, item)) return@read
-            val face = requireNotNull(visit.observations.single { it.id == item.observation_id }.face)
+            if (!checkEvidence(api, current, checked, item)) return@read
+            val face = requireNotNull(checked.observations.single { it.id == item.observation_id }.face)
             val person = face.person_id?.let { id -> directory.single { it.id == id } }
             val action = if (person == null) ReviewAction.Label else ReviewAction.Correct
             people = directory
@@ -453,7 +527,7 @@ internal class VisitSession(
         read(access) { api, current ->
             if (!checkEvidence(api, current, visit, item)) return@read
             try {
-                api.review(current, visit, item, before, choice)
+                api.review(current, checkNotNull(detail), item, before, choice)
             } catch (e: Exception) {
                 currentCoroutineContext().ensureActive()
                 if ((e as? StudioHttpError)?.code in listOf(401, 403, 409)) throw e
@@ -469,7 +543,7 @@ internal class VisitSession(
                 clear(S.visit_review_unconfirmed)
                 return@read
             }
-            detail = fresh
+            publish(fresh)
             closeMedia()
             reviewSaved = true
         }
