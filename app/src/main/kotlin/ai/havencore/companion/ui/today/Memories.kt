@@ -126,7 +126,7 @@ private fun MemoryBrowser(vm: MemoryViewModel, settings: () -> Unit, changed: ()
                                 label = { Text(label(layer.shelf().title)) })
                         }
                     }
-                    Button({ focus.clearFocus(); vm.search() },
+                    HavenButton({ focus.clearFocus(); vm.search() },
                         Modifier.fillMaxWidth().heightIn(min = HavenTokens.Layout.TouchTarget),
                         enabled = vm.query.isNotBlank() && !vm.loading) { Text(label(S.memory_search_button)) }
                 }
@@ -173,7 +173,7 @@ private fun MemoryBrowser(vm: MemoryViewModel, settings: () -> Unit, changed: ()
         if (!vm.saving && !WindowInsets.isImeVisible) {
             Row(Modifier.fillMaxWidth().padding(vertical = Space.sm), horizontalArrangement = Arrangement.spacedBy(Space.sm),
                 verticalAlignment = Alignment.CenterVertically) {
-                FilledTonalButton({ layers = true }, Modifier.weight(1f).heightIn(min = HavenTokens.Layout.TouchTarget)) {
+                HavenTonalButton({ layers = true }, Modifier.weight(1f).heightIn(min = HavenTokens.Layout.TouchTarget)) {
                     Icon(Icons.Rounded.Layers, null)
                     Spacer(Modifier.width(Space.sm))
                     Text(label(S.memory_switch))
@@ -323,7 +323,7 @@ private fun Review(vm: MemoryViewModel, review: MemoryReview, changed: () -> Uni
                     Text(entry.rationale)
                 }
                 if (entry.has_sources) {
-                    OutlinedButton(vm::sources, enabled = !review.fetching) {
+                    HavenOutlinedButton(vm::sources, enabled = !review.fetching) {
                         Text(label(if (review.sources == null) S.memory_sources else S.memory_hide))
                     }
                     if (review.fetching) Banner(BannerSeverity.Progress, label(S.home_loading))
@@ -348,8 +348,8 @@ private fun Review(vm: MemoryViewModel, review: MemoryReview, changed: () -> Uni
                     choices.forEachIndexed { index, option ->
                         val modifier = Modifier.fillMaxWidth().heightIn(min = HavenTokens.Layout.TouchTarget)
                         if (index == 0 && option != MemoryAction.Delete) {
-                            Button({ vm.choose(option) }, modifier) { Text(label(option.title)) }
-                        } else OutlinedButton({ vm.choose(option) }, modifier) {
+                            HavenButton({ vm.choose(option) }, modifier) { Text(label(option.title)) }
+                        } else HavenOutlinedButton({ vm.choose(option) }, modifier) {
                             Text(label(option.title), color = if (option == MemoryAction.Delete) colors.error else colors.primary)
                         }
                     }
@@ -364,7 +364,7 @@ private fun Review(vm: MemoryViewModel, review: MemoryReview, changed: () -> Uni
                     Text(importance)
                     Slider(review.importance.toFloat(), { vm.edit(review.draft, it.roundToInt()) },
                         Modifier.semantics { contentDescription = importance }, valueRange = 1f..5f, steps = 3)
-                    Button(vm::preview, Modifier.fillMaxWidth().heightIn(min = HavenTokens.Layout.TouchTarget), enabled = review.valid) { Text(label(S.memory_preview)) }
+                    HavenButton(vm::preview, Modifier.fillMaxWidth().heightIn(min = HavenTokens.Layout.TouchTarget), enabled = review.valid) { Text(label(S.memory_preview)) }
                 } else {
                     Text(vm.origin, color = colors.secondary, style = MaterialTheme.typography.bodySmall)
                     if (entry != null) {
@@ -379,9 +379,9 @@ private fun Review(vm: MemoryViewModel, review: MemoryReview, changed: () -> Uni
                     val destructive = action == MemoryAction.Delete
                     val body = if (destructive && entry?.tier == Layer.L3) S.memory_delete_summary else action.explanation
                     Banner(if (destructive) BannerSeverity.Error else BannerSeverity.Info, label(body))
-                    Button({ vm.confirm(changed) }, Modifier.fillMaxWidth().heightIn(min = HavenTokens.Layout.TouchTarget),
+                    HavenButton({ vm.confirm(changed) }, Modifier.fillMaxWidth().heightIn(min = HavenTokens.Layout.TouchTarget),
                         colors = if (destructive) ButtonDefaults.buttonColors(containerColor = colors.error,
-                            contentColor = colors.onError) else ButtonDefaults.buttonColors()) {
+                            contentColor = colors.onError) else null) {
                         Text(label(if (action.editing) S.memory_save else action.title))
                     }
                 }

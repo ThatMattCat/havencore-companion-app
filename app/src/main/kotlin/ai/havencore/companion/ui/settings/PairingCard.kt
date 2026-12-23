@@ -5,6 +5,8 @@ import ai.havencore.companion.data.ServerConfig
 import ai.havencore.companion.pairing.PairingController
 import ai.havencore.companion.pairing.httpsOrigin
 import ai.havencore.companion.ui.components.Banner
+import ai.havencore.companion.ui.components.HavenButton
+import ai.havencore.companion.ui.components.HavenOutlinedButton
 import ai.havencore.companion.ui.components.ReceiverSettings
 import ai.havencore.companion.ui.components.LocalReceiver
 import ai.havencore.companion.ui.components.BannerSeverity
@@ -49,7 +51,7 @@ internal fun PairingCard(controller: PairingController, config: ServerConfig) {
             }
         } else if (state.id == null && !state.unreadable) {
             Text(stringResource(R.string.pair_intro), style = MaterialTheme.typography.bodyMedium)
-            OutlinedButton(onClick = { invite = true }) { Text(stringResource(R.string.pair_start)) }
+            HavenOutlinedButton(onClick = { invite = true }) { Text(stringResource(R.string.pair_start)) }
         } else {
             val id = state.id
             if (id != null && state.origin == httpsOrigin(config.baseUrl)) {
@@ -62,7 +64,7 @@ internal fun PairingCard(controller: PairingController, config: ServerConfig) {
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(HavenTokens.Spacing.sm)) {
                 if (!state.unreadable) {
-                    OutlinedButton(onClick = controller::verify) { Text(stringResource(R.string.pair_check)) }
+                    HavenOutlinedButton(onClick = controller::verify) { Text(stringResource(R.string.pair_check)) }
                 }
                 TextButton(onClick = { forget = true }) {
                     Text(stringResource(R.string.pair_forget), color = MaterialTheme.colorScheme.error)
@@ -122,7 +124,7 @@ private fun InvitationForm(config: ServerConfig, cancel: () -> Unit, submit: (St
         Banner(BannerSeverity.Info, stringResource(R.string.pair_destination, origin), icon = Icons.Default.PhonelinkLock)
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(HavenTokens.Spacing.sm)) {
-        Button(
+        HavenButton(
             enabled = origin != null && validLabel && code.isNotEmpty() && code.all { it in '!'..'~' },
             onClick = { origin?.let { submit(it, label.trim(), code) } },
         ) { Text(stringResource(R.string.pair_confirm)) }

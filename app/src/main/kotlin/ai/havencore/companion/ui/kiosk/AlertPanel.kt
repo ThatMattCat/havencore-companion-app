@@ -153,12 +153,12 @@ internal fun AlertPanel(
                         }
                     }
                     val button = Modifier.widthIn(max = Hero.Disc * 3).fillMaxWidth().heightIn(min = Layout.VoiceControl)
-                    if (caption != null) FilledTonalButton(stop, button) {
+                    if (caption != null) HavenTonalButton(stop, button) {
                         Icon(Icons.Rounded.Stop, null)
                         Spacer(Modifier.width(Space.sm))
                         Text(label(S.alert_stop), style = type.titleMedium)
                     }
-                    if (camera) FilledTonalButton({
+                    if (camera) HavenTonalButton({
                         failed = false
                         viewing = !viewing
                     }, button) {
@@ -166,7 +166,7 @@ internal fun AlertPanel(
                         Spacer(Modifier.width(Space.sm))
                         Text(label(if (open) S.alert_hide else S.alert_view), style = type.titleMedium)
                     }
-                    Button(dismiss, button) {
+                    HavenButton(dismiss, button) {
                         Icon(Icons.Rounded.Close, null)
                         Spacer(Modifier.width(Space.sm))
                         Text(label(S.alert_dismiss), style = type.titleLarge)

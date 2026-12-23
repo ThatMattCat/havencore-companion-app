@@ -50,7 +50,16 @@
     <string name="home_no_chats">No recent conversations</string>
     <string name="home_no_agenda">Nothing scheduled</string>
     <string name="home_no_memories">No suggestions to review</string>
-    <string name="home_explore">Explore</string>
+    <plurals name="home_currently_active">
+        <item quantity="one">%d active</item>
+        <item quantity="other">%d active</item>
+    </plurals>
+    <string name="home_to_review">to review</string>
+    <string name="home_agenda">Agenda items</string>
+    <plurals name="home_server_count">
+        <item quantity="one">%d server</item>
+        <item quantity="other">%d servers</item>
+    </plurals>
     <string name="home_ha">Home Assistant</string>
     <string name="home_no_devices">No entities reported</string>
     <string name="home_active">Active · %1$d of %2$d</string>

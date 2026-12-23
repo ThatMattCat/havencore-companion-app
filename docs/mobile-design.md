@@ -1,6 +1,11 @@
 # HavenCore on a phone
 
-HC-06 design review · 2026-12-20
+For the current app, see the [Home dashboard](#home-dashboard),
+[Android icon](#android-icon) and [design system](design-system.md).
+The earlier design studies and dated milestone captures below show the
+app at each review.
+
+## Original HC-06 design review · 2026-12-20
 
 A pending decision gets the first sentence. The next two times give the
 evening context. A person who only wants to talk can reach Selene without
@@ -44,7 +49,7 @@ shows the narrow layout with larger text. No launcher or service is added.
 | Navigation | Keep Home, Chat, Create, Devices and More in that order for implementation trials. Search all sections in More. Give Create a chooser as more editors arrive. Preserve each tab's scroll and draft. Android Back dismisses a detail or voice capture first. Keep the bar below the thumb controls and hide it while typing. Confirm reach on a phone before freezing the layout. |
 | Chat | Keep the question short and right aligned. Let the reply use the full reading width. Make evidence available on demand. Offer a named handoff to an editable draft, separate from any room announcement. |
 | Create | Keep the script, voice and output visible together. An edit invalidates the old player. Only show applicable generation controls. Keep phone output until an explicitly selected speaker, volume and destination can be confirmed. Distinguish queued, playing, stopped and unknown. |
-| Identity | Reuse Quiet Tech roles, asymmetric bubbles, accent discs, status pill, banners and phase transitions. The open ring around a protected dot echoes the voice halo. Amber marks the decision. See the [Android icon review](#android-icon) for the final launcher shape. |
+| Identity | Reuse Quiet Tech roles, asymmetric bubbles, accent discs, status pill, banners and phase transitions. Keep the ring for audio feedback and amber for the decision. The [Android icon](#android-icon) now matches the dashboard. |
 | Access | Preserve the current wall entry and exclude the personal overview, paired controls and reviewed drafts there. The centered 800 dp preview represents a personal tablet. |
 | Feedback | Use the phase transition only when the preview changes state. Keep text, elapsed time and action labels understandable at zero animation scale. Stop the clock when leaving the player. No idle motion on a settled screen. |
 
@@ -88,13 +93,14 @@ and the Android 35 SDK.
 
 ## Android icon
 
-HC-07 · 2026-12-20
+Dashboard artwork · 2026-12-23
 
-The halo curves up into two short roof slopes. The opening above the
-amber core and the space around it keep the shape recognizable in one
-color. The notification glyph has a heavier stroke and fills 20 dp of
-its 24 dp canvas. Push, reminders, wake listening and the avatar service
-all use that glyph.
+The source is [mark.svg](../../havencore/services/agent/frontend/static/mark.svg).
+`ic_haven_mark` keeps the original 40-unit paths, three violet stops and
+white diamond. `HavenMark` draws it without a tint in Compose. The splash
+and both launcher shapes inset the same vector on a dark background.
+Themed launchers and notifications use `ic_push_small`, which cuts the
+diamond out of the house so it survives single-color tinting.
 
 | Light | Dark |
 |---|---|
@@ -103,8 +109,7 @@ all use that glyph.
 Open each PNG at 100% for mdpi sizes. The left side shows the static
 splash on the system day or night background. On the right, 48 dp
 launcher samples sit above two themed versions and the 16, 22 and
-24 dp notification samples. The backdrop on the light splash gives
-the blue stroke contrast. The system draws this before Compose reads
+24 dp notification samples. The system draws this before Compose reads
 the saved appearance setting.
 
 [AppIconTest](../app/src/test/kotlin/ai/havencore/companion/AppIconTest.kt)
@@ -113,43 +118,44 @@ drawables and splash theme, simulates the masks and wallpaper tints,
 and writes these sheets to `app/build/reports/hc07/`. It checks the
 [adaptive icon safe area](https://developer.android.com/develop/ui/compose/system/icon_design_adaptive),
 matching silhouettes, at least 3:1 contrast for opaque foreground pixels
-and separation of the core at small sizes. The splash samples use
+and the diamond opening at small sizes. The splash samples use
 [Android's 240 and 288 dp canvases](https://developer.android.com/develop/ui/views/launch/splash-screen).
 
 ```bash
 ./gradlew :app:testDebugUnitTest --tests '*AppIconTest*' --rerun-tasks
 ```
 
-The previous mark disappeared in the baseline Android renders. Compared
-the replacement with those renders and the Home prototype in both themes.
-Also reviewed synthetic Android reminder templates at 320, 390 and 480 dp,
-including pending sync. At 320 dp and 130% text, the compact template
-still truncates the reference. Expanding shows it in full. Check actual
-launcher masks, wallpaper colors, startup transition, notification shade,
-lock screen and TalkBack on hardware.
+Check real launcher masks, wallpaper tints, splash transitions, status
+bar, notification shade and lock screen on hardware. The renders use
+simulated masks and tints.
 
 ## Home dashboard
 
-HC-08 · 2026-12-20
+Dashboard styling · 2026-12-23
 
-These captures show the phone app running against a local MockWebServer.
-The decision and upcoming events are synthetic. The estimated deadline
-uses the matching item's timeout. A missing item or a stale feed shows
-the request time instead. Run and proposal review remain read-only.
+These captures show native Android views with synthetic MockWebServer
+responses. Home uses the dashboard's [cabin](../../havencore/services/agent/frontend/static/haven.webp)
+behind the first decision, next scheduled item or recent conversation.
+The decision keeps its evidence and Review run action. A missing item
+or stale feed shows the request time in place of a deadline. The fixed
+chat controls and five tabs stay within thumb reach.
 
 | Dark | Light |
 |---|---|
-| ![Phone Home in dark mode with a pending decision, two events and chat controls](mobile-design/hc08-dark.png) | ![Phone Home in light mode with the same decision and events](mobile-design/hc08-light.png) |
+| ![Decision over the cabin, four dashboard tiles and quick chat](mobile-design/hc08-dark.png) | ![The same dashboard on pale panels with violet controls](mobile-design/hc08-light.png) |
 
-Compared these Android 35 native graphics renders with the earlier Today
-screen and the HC-06 study. The increased type scale puts the decision
-first. At 390 × 840 dp the two times fit above the fixed New chat and
-voice controls. At 320 × 680 dp with 130% text the long decision needed
-a smaller heading style and a fifth line. The full question remains in
-the run sheet. Checked the stale warning, directory and tab labels at
-that size. On the 480 × 900 dp dynamic palette, changed Retry to inherit
-the banner's foreground color. On the 800 × 1024 dp personal tablet the
-quiet view offers the latest chat once in a centered column.
+The four tiles use existing counts for Home Assistant entities, pending
+memory suggestions, agenda items and available tools. A missing count
+stays absent. An authorized phone opens memory review, while the legacy
+LAN flow retains its suggestion sheet. Select the search icon to open
+More. The page keeps its query and pins when you return.
+
+At 390 dp the tiles form two columns. Below 328 dp of usable width
+after accounting for font scale, they stack to keep long labels intact.
+The 480 dp dynamic palette uses the system's selected foreground color.
+The 800 dp personal layout keeps a centered 600 dp reading column.
+Check the kiosk separately. Its header and tile styling follow the same
+theme while its controls and pairing stay room-specific.
 
 Also inspected the scrolled overview, pinned shortcut, offline error,
 partial refresh, memory suggestions, routines, device counts, failed
@@ -174,9 +180,11 @@ History and skips the personal dashboard requests.
 
 ## Existing Android screens
 
-HC-09 · 2026-12-20
+HC-09 · Dashboard styling updated 2026-12-23
 
-History keeps New chat within reach while the list scrolls. In Chat,
+History keeps New chat within reach while the list scrolls. [Empty chat](mobile-design/hc08-welcome.png)
+shows the Selene orb. The input, microphone and Send button share a
+focus outline, with separate recording and playback controls. In Chat,
 each reply leads with the answer. Tap its tool count or timing to see
 the details. Pending calls and device outcomes stay visible. A failed
 history load has its own Retry so the current draft stays in the composer.
@@ -856,7 +864,7 @@ and lifecycle with a simulated keyguard.
 
 ## System, tools and metrics
 
-HC-17 · 2026-12-20
+HC-17 · Dashboard styling updated 2026-12-23
 
 System health answers two different questions. Can the agent reach its
 vLLM server? Which provider is handling chat? In this example the probe
@@ -868,14 +876,15 @@ Opening an input list makes no request.
 |---|---|
 | ![Model timeout, active provider and three tool server states](mobile-design/hc17-system.png) | ![A missing server, required and optional inputs, and a disconnected group](mobile-design/hc17-tools.png) |
 
-Metrics leads with today’s count and two weeks of activity. Expand the
-date list for exact values, including days with no recorded turns.
+Metrics leads with today’s count and two weeks of activity. Each point
+on the curve represents one day. Expand the date list for exact values,
+including days with no recorded turns.
 Missing activity gets a retry notice. The seven-day figures use the
 whole week. Device averages below them use the smaller recent sample.
 
 | Light | Dark |
 |---|---|
-| ![Today’s count, two weeks of bars and seven-day response times](mobile-design/hc17-light.png) | ![Same counts and timing report in the dark theme](mobile-design/hc17-night.png) |
+| ![Today’s count, two weeks of daily points and seven-day response times](mobile-design/hc17-light.png) | ![Same counts and timing report in the dark theme](mobile-design/hc17-night.png) |
 
 | Dates at 130% text | Turn breakdown |
 |---|---|

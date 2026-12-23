@@ -61,10 +61,10 @@ internal fun ScheduleDetail(
                     DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).format(server) + " " + timezone))
                 Caption(label(S.auto_local, localTime(it)))
             }
-            Button({ vm.change(changed) }, routineButton,
+            HavenButton({ vm.change(changed) }, routineButton,
                 colors = if (change.action == "delete") ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError
-                ) else ButtonDefaults.buttonColors()) {
+                ) else null) {
                 Text(label(if (change.action == "edit") S.auto_save else title(change.action)))
             }
             TextButton({ vm.preview(null) }, routineButton) { Text(label(S.pair_cancel)) }
@@ -88,7 +88,7 @@ internal fun ScheduleDetail(
             if (item.actions.isEmpty()) Caption(label(S.auto_read_only))
             for (action in listOf("edit", "enable", "disable", "run", "delete")) {
                 if (action !in item.actions || action == "run" && page?.status?.paused != false) continue
-                OutlinedButton({
+                HavenOutlinedButton({
                     if (action == "edit") vm.edit(ScheduleDraft(item))
                     else vm.preview(ScheduleChange(action, item.id, item.revision))
                 }, routineButton) {
@@ -124,7 +124,7 @@ private fun ScheduleEditor(vm: AutomationViewModel, draft: ScheduleDraft, timezo
         }
     }
     vm.error?.let { Banner(BannerSeverity.Warning, label(it)) }
-    Button({ focus.clearFocus(); vm.forecast() }, routineButton, enabled = draft.ready && !vm.loading) {
+    HavenButton({ focus.clearFocus(); vm.forecast() }, routineButton, enabled = draft.ready && !vm.loading) {
         Text(label(if (vm.loading) S.home_loading else S.auto_preview))
     }
 }
@@ -196,7 +196,7 @@ internal fun RunDetail(vm: AutomationViewModel, close: () -> Unit, changed: () -
         vm.expired -> Banner(BannerSeverity.Warning, label(S.auto_check),
             actionLabel = label(S.today_refresh), onAction = { vm.inspect(id) })
         answer != null -> {
-            Button({ vm.decide(changed) }, routineButton) { Text(label(if (answer) S.auto_approve else S.auto_decline)) }
+            HavenButton({ vm.decide(changed) }, routineButton) { Text(label(if (answer) S.auto_approve else S.auto_decline)) }
             TextButton({ vm.choose(null) }, routineButton) { Text(label(S.pair_cancel)) }
         }
         waiting -> {
@@ -212,9 +212,9 @@ internal fun RunDetail(vm: AutomationViewModel, close: () -> Unit, changed: () -
             }
             if (review.proof != null) {
                 if (review.blocked == null && review.evidence.isNotEmpty()) {
-                    Button({ vm.choose(true) }, routineButton) { Text(label(S.auto_approve)) }
+                    HavenButton({ vm.choose(true) }, routineButton) { Text(label(S.auto_approve)) }
                 }
-                OutlinedButton({ vm.choose(false) }, routineButton) { Text(label(S.auto_decline)) }
+                HavenOutlinedButton({ vm.choose(false) }, routineButton) { Text(label(S.auto_decline)) }
             }
             TextButton({ vm.inspect(id) }, routineButton) { Text(label(S.today_refresh)) }
         }

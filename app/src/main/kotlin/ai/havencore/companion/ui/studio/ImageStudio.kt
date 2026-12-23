@@ -159,7 +159,7 @@ private fun ColumnScope.Results(vm: ImageViewModel) {
             Text(label(S.image_edit))
         }
         if (results.size > 1) {
-            FilledTonalButton({ compare = !compare }, Modifier.weight(1f)) {
+            HavenTonalButton({ compare = !compare }, Modifier.weight(1f)) {
                 Text(label(if (compare) S.image_single else S.image_compare))
             }
         }

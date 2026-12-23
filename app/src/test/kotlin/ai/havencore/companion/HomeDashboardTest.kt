@@ -206,6 +206,24 @@ class HomeDashboardTest {
         assertTrue(requests.none { it.contains("memory/stats") || it.contains("memory/runs") })
     }
 
+    @Test
+    @Config(qualifiers = "+night")
+    fun dashboardShortcuts() = phone {
+        await("2 active")
+        await("2 servers")
+        tap("2 active")
+        await("Active · 2 of 4")
+        icon("Back")
+        icon("Find a destination")
+        search("speech")
+        ui.onNodeWithText("Speech studio").assertIsDisplayed()
+        tab("Home")
+        tap("New chat")
+        await("What’s on your mind?")
+        render("welcome")
+        assertTrue(frames.none { "message" in it })
+    }
+
     @Test fun directoryAndPins() = phone {
         tab("More")
         for (item in Destination.entries.filter { it != Destination.More }) {
@@ -279,6 +297,9 @@ class HomeDashboardTest {
         phone {
             await("Check services")
             render("narrow")
+            ui.onNodeWithText("Suggested memories").performScrollTo().assertIsDisplayed()
+            render("narrow-tiles")
+            ui.onNodeWithText("Today").performScrollTo()
             tab("More")
             render("more")
             tab("Home")
@@ -305,6 +326,7 @@ class HomeDashboardTest {
         runBlocking { settings.setDynamicColor(true) }
         failed = setOf("ha/entities/summary", "autonomy/items")
         phone {
+            ui.onNodeWithText("2 active").assertDoesNotExist()
             render("partial")
             tab("Devices")
             await("Couldn’t refresh Devices.")

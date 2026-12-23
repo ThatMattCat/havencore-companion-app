@@ -4,6 +4,7 @@ import ai.havencore.companion.R.string as S
 import ai.havencore.companion.pairing.Cell
 import ai.havencore.companion.ui.components.Banner
 import ai.havencore.companion.ui.components.BannerSeverity
+import ai.havencore.companion.ui.components.HavenTonalButton
 import ai.havencore.companion.ui.components.StatusPill
 import ai.havencore.companion.ui.theme.HavenTokens
 import ai.havencore.companion.ui.theme.HavenTokens.Hero
@@ -116,14 +117,14 @@ private fun DeviceCard(item: DeviceTile, cell: Cell, width: Dp, live: GridContro
     val glow = if (kind == TileKind.Light) colors.tertiaryContainer else colors.primaryContainer
     val tint by animateColorAsState(if (prominent) lerp(colors.surface, glow, .74f) else colors.surface,
         tween(HavenTokens.Motion.Standard), label = "Power")
-    val shape = MaterialTheme.shapes.large
+    val shape = MaterialTheme.shapes.medium
     val frame = Modifier.clip(shape).background(Brush.linearGradient(listOf(tint, colors.surface)))
         .then(if (prominent) Modifier.border(HavenTokens.Dashboard.Border, ink.copy(.24f), shape)
             .drawBehind {
                 val center = Offset(size.minDimension * .25f, size.minDimension * .25f)
                 val halo = Brush.radialGradient(listOf(ink.copy(.2f), ink.copy(0f)), center, size.minDimension * .37f)
                 drawRect(halo)
-            } else Modifier)
+            } else Modifier.border(HavenTokens.Layout.Border, colors.outlineVariant, shape))
     val context = LocalContext.current
     val spoken = remember(item, context) { item.reading?.let { context.describe(item.title, it) } }
     // A tap near the level picker must never operate power.
@@ -227,7 +228,7 @@ private fun DeviceCard(item: DeviceTile, cell: Cell, width: Dp, live: GridContro
         }
         if (thermal && item.writable && !stepperAtTop) stepper()
         if (level && !levelAtTop) {
-            FilledTonalButton({ adjusting = true }, Modifier.fillMaxWidth().heightIn(min = TouchTarget)
+            HavenTonalButton({ adjusting = true }, Modifier.fillMaxWidth().heightIn(min = TouchTarget)
                 .semantics { contentDescription = levelDescription }, enabled = enabled,
                 contentPadding = PaddingValues(horizontal = Space.sm, vertical = Space.xs)) {
                 Text(levelTitle)

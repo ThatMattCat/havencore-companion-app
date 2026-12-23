@@ -7,6 +7,7 @@ import ai.havencore.companion.pairing.Tile
 import ai.havencore.companion.pairing.displayActions
 import ai.havencore.companion.ui.components.Banner
 import ai.havencore.companion.ui.components.BannerSeverity
+import ai.havencore.companion.ui.components.HavenButton
 import ai.havencore.companion.ui.theme.HavenTokens.Layout.ReadingWidth
 import ai.havencore.companion.ui.theme.HavenTokens.Layout.TouchTarget
 import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
@@ -144,7 +145,7 @@ internal fun EditTile(
                 Text(label(S.editor_remove))
             }
             if (!compact) Spacer(Modifier.weight(1f))
-            Button({
+            HavenButton({
                 val edited = tile.copy(label = name.trim().ifEmpty { null }, precision = precision, actions = actions)
                 apply(edited, checkNotNull(placement))
             }, enabled = placement != null,

@@ -128,7 +128,7 @@ private fun OutputPicker(output: SpeakerController, id: String, clip: OutputClip
             }
             Banner(BannerSeverity.Info, label(S.speaker_notice, clip.file.extension.uppercase(), output.origin.orEmpty()),
                 icon = Icons.AutoMirrored.Rounded.VolumeUp)
-            Button({ output.play(clip, id, target, level) }, Modifier.fillMaxWidth().heightIn(min = HavenTokens.Layout.TouchTarget)) {
+            HavenButton({ output.play(clip, id, target, level) }, Modifier.fillMaxWidth().heightIn(min = HavenTokens.Layout.TouchTarget)) {
                 Icon(Icons.Rounded.PlayArrow, null)
                 Spacer(Modifier.width(Space.sm))
                 Text(label(S.speaker_submit, level))
@@ -171,7 +171,7 @@ private fun OutputPicker(output: SpeakerController, id: String, clip: OutputClip
                     }
                 }
             }
-            OutlinedButton({ refresh++ }, Modifier.fillMaxWidth()) {
+            HavenOutlinedButton({ refresh++ }, Modifier.fillMaxWidth()) {
                 Icon(Icons.Rounded.Refresh, null)
                 Spacer(Modifier.width(Space.sm))
                 Text(label(S.today_refresh))
@@ -197,8 +197,8 @@ private fun StandbySpeaker(
         pending -> StudioProgress(label(S.speaker_waking))
         else -> {
             Text(label(S.speaker_wake_notice), style = MaterialTheme.typography.bodyMedium)
-            Button({
-                if (pending) return@Button
+            HavenButton({
+                if (pending) return@HavenButton
                 pending = true
                 // Only this tap can start a receiver. A retry refreshes the list.
                 scope.launch {
@@ -255,12 +255,12 @@ private fun NowPlaying(output: SpeakerController, speaker: Speaker, level: Int) 
     }
     if (uncertain) {
         Text(label(S.speaker_caution), style = MaterialTheme.typography.bodyMedium)
-        OutlinedButton(output::checkStatus, Modifier.fillMaxWidth(), enabled = !output.checking) {
+        HavenOutlinedButton(output::checkStatus, Modifier.fillMaxWidth(), enabled = !output.checking) {
             Text(label(S.speaker_check))
         }
     }
     if (!output.terminal) {
-        Button(output::stop, Modifier.fillMaxWidth().heightIn(min = HavenTokens.Layout.TouchTarget),
+        HavenButton(output::stop, Modifier.fillMaxWidth().heightIn(min = HavenTokens.Layout.TouchTarget),
             enabled = !output.busy, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error,
                 contentColor = MaterialTheme.colorScheme.onError)) {
             Icon(Icons.Rounded.Stop, null)

@@ -154,6 +154,12 @@ address. Choose **Open HavenCore** to continue. Pairing is optional.
 Configured phones open to **Home**. Kiosk opens the assigned room.
 Legacy personal wall displays and wake windows keep **History**.
 
+For the dashboard's violet theme, open **Settings → Appearance**, choose
+**Dark** and leave **Match my wallpaper** off. **System** follows Android
+by default. The [house and diamond](docs/mobile-design.md#android-icon)
+keeps its colors in the app. Android can tint the launcher and notification
+versions. The cabin illustration and DM Sans are bundled in the APK.
+
 **Today** leads with a decision, an upcoming item or a recent conversation.
 Tap **Review run** to see the plan. An authorized phone can act on
 eligible requests. Older agents show an estimated deadline.
@@ -164,12 +170,16 @@ can be retried separately.
 - **New chat** opens an empty composer. The microphone beside it starts
   voice chat after permission. Stop recording to transcribe and send.
   **Chat** opens the conversation list.
+- The four Home tiles open **Devices**, **Memory**, **Agenda items**
+  and **Tools**. When suggestions are waiting, tap **Suggested memories**
+  to review them. **Agenda items** opens Routines.
 - **Devices** shows Home Assistant counts. With [room access](#rooms-and-favorites),
   open a room, filter by type or search across the house.
   **Routines** shows the schedule, decisions, recent activity and counts
   by trigger. **Memory** shows suggestions for review.
-- **More** searches destinations. Use the pin beside a result to put a
-  shortcut on Home. On Home, move a shortcut to the top or unpin it.
+- Tap the search icon on Home or open **More** to find a destination.
+  Use the pin beside a result to put a shortcut on Home. On Home, move
+  a shortcut to the top or unpin it.
   Changing the server clears these shortcuts.
 - **Create** shows the availability of each audio, image and vision
   service. **System health** and **Tools** are read-only in the app.

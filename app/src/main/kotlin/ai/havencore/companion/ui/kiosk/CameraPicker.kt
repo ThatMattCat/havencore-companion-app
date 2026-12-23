@@ -126,7 +126,7 @@ internal fun CameraPicker(draft: OwnerDraft, check: suspend (CatalogEntry?) -> U
                 }
             },
             confirmButton = {
-                Button({ scope.launch { submit(entry) } }, enabled = !busy) { Text(label(S.camera_add)) }
+                HavenButton({ scope.launch { submit(entry) } }, enabled = !busy) { Text(label(S.camera_add)) }
             },
             dismissButton = { TextButton(::cancel, enabled = !busy) { Text(label(S.pair_cancel)) } })
     }

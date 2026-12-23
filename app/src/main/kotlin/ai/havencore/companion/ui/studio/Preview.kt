@@ -132,7 +132,7 @@ internal fun Preview(vm: StudioViewModel, file: File, mime: String, title: Strin
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
             listOf(false, true).forEach { android ->
-                OutlinedButton({ open(android) }, Modifier.weight(1f).heightIn(min = HavenTokens.Layout.TouchTarget),
+                HavenOutlinedButton({ open(android) }, Modifier.weight(1f).heightIn(min = HavenTokens.Layout.TouchTarget),
                     contentPadding = PaddingValues(Space.sm), enabled = vm.work == null) {
                     Icon(if (android) Icons.Rounded.Devices else Icons.Rounded.Speaker, null)
                     Spacer(Modifier.width(Space.xs))

@@ -100,7 +100,7 @@ internal fun CameraRules(session: RuleSession) {
                 review != null && policy != null -> ReviewCases(review, policy, session)
                 form.panel == RulesPanel.Consent -> {
                     Banner(BannerSeverity.Warning, label(S.rules_confirm, current.camera))
-                    Button(session::consent, Modifier.fillMaxWidth()) {
+                    HavenButton(session::consent, Modifier.fillMaxWidth()) {
                         Text(label(if (consent == true) S.rules_decline else S.rules_accept))
                     }
                 }
@@ -122,11 +122,11 @@ internal fun CameraRules(session: RuleSession) {
                     if (consent != null) Link(label(S.rules_invite), Icons.Rounded.Notifications,
                         label(if (consent) S.rules_on else S.rules_off)) { form.panel = RulesPanel.Consent }
                     if (policy != null) Overview(form, policy, current.camera, session)
-                    OutlinedButton(session::refresh, Modifier.fillMaxWidth()) { Text(label(if (policy == null) S.today_refresh else S.setup_reload)) }
+                    HavenOutlinedButton(session::refresh, Modifier.fillMaxWidth()) { Text(label(if (policy == null) S.today_refresh else S.setup_reload)) }
                 }
             }
             if (review != null || form.panel != RulesPanel.Overview) {
-                OutlinedButton(::back, Modifier.fillMaxWidth()) {
+                HavenOutlinedButton(::back, Modifier.fillMaxWidth()) {
                     Text(label(if (form.panel == RulesPanel.Consent) S.setup_cancel else S.setup_return))
                 }
             }
@@ -150,7 +150,7 @@ private fun Overview(form: RulesDraft, p: RulePolicy, camera: String, session: R
             }
         }
     }
-    if (p.rules.size < 128) OutlinedButton({
+    if (p.rules.size < 128) HavenOutlinedButton({
         val n = (1..129).first { n -> p.rules.none { it.id == "person_$n" } }
         form.index = p.rules.size
         form.policy = p.copy(rules = p.rules + CameraRule(camera, "person_$n"))
@@ -163,7 +163,7 @@ private fun Overview(form: RulesDraft, p: RulePolicy, camera: String, session: R
         { p.rules[it].id }) { form.index = it }
     val instant = runCatching { Instant.parse(form.at.replace(' ', 'T') + ":00Z") }.getOrNull()
     SetupField(label(S.rules_instant), form.at, instant == null) { form.at = it }
-    Button({ session.preview(p, RuleSample(p.rules.getOrNull(form.index)?.id, instant.toString())) },
+    HavenButton({ session.preview(p, RuleSample(p.rules.getOrNull(form.index)?.id, instant.toString())) },
         Modifier.fillMaxWidth(), enabled = instant != null) { Text(label(S.rules_compare)) }
 }
 
@@ -254,7 +254,7 @@ private fun EditRule(form: RulesDraft, p: RulePolicy) {
         }
     }
     WindowEditor(S.rules_when, w.schedule) { apply(w.copy(schedule = it)) }
-    if (form.index > 0) OutlinedButton({
+    if (form.index > 0) HavenOutlinedButton({
         val rows = p.rules.toMutableList()
         rows.removeAt(form.index)
         form.index--
@@ -329,5 +329,5 @@ private fun ReviewCases(review: RuleReview, policy: RulePolicy, session: RuleSes
         Caption(term(it.case) + " · " + (it.after.rule_id ?: label(S.rules_default)) + " · " + outcomeLabel(it.after))
     }
     Caption(label(if (missing?.isEmpty() == true) S.rules_activation else S.rules_draft_only))
-    Button({ session.confirm() }, Modifier.fillMaxWidth().heightIn(min = Layout.TouchTarget)) { Text(label(S.rules_save)) }
+    HavenButton({ session.confirm() }, Modifier.fillMaxWidth().heightIn(min = Layout.TouchTarget)) { Text(label(S.rules_save)) }
 }

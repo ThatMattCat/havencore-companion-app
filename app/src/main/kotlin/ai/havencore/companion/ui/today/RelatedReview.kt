@@ -2,6 +2,8 @@ package ai.havencore.companion.ui.today
 
 import ai.havencore.companion.R.string as S
 import ai.havencore.companion.pairing.*
+import ai.havencore.companion.ui.components.HavenButton
+import ai.havencore.companion.ui.components.HavenOutlinedButton
 import ai.havencore.companion.ui.theme.HavenTokens
 import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
 import androidx.compose.foundation.Image
@@ -24,7 +26,7 @@ internal fun RelatedReview(session: VisitorSession, group: RelatedFaces) {
     if (saved != null) {
         Text(label(S.vis_batch_saved), style = MaterialTheme.typography.titleMedium)
         Caption(label(S.vis_restore_batch, saved.items.size))
-        Button(session::undoSelected, Modifier.fillMaxWidth()) { Text(label(S.vis_batch_undo)) }
+        HavenButton(session::undoSelected, Modifier.fillMaxWidth()) { Text(label(S.vis_batch_undo)) }
         TextButton(session::dismiss, Modifier.fillMaxWidth()) { Text(label(S.vis_batch_done)) }
         return
     }
@@ -59,10 +61,10 @@ internal fun RelatedReview(session: VisitorSession, group: RelatedFaces) {
         val person = target.person
         Text(if (person != null) label(S.vis_selected, person.name, person.accessText(), person.id.take(8))
             else label(S.vis_ignore_batch))
-        Button({ session.applySelected(included, target) }, Modifier.fillMaxWidth()) { Text(label(S.vis_save_batch)) }
+        HavenButton({ session.applySelected(included, target) }, Modifier.fillMaxWidth()) { Text(label(S.vis_save_batch)) }
         TextButton({ choice = null }, Modifier.fillMaxWidth()) { Text(label(S.vis_cancel)) }
     } else if (selected.isNotEmpty()) {
-        OutlinedButton({ choice = VisitorReview(ReviewAction.Dismiss) }, Modifier.fillMaxWidth()) {
+        HavenOutlinedButton({ choice = VisitorReview(ReviewAction.Dismiss) }, Modifier.fillMaxWidth()) {
             Text(label(S.vis_ignore_batch))
         }
         var query by remember { mutableStateOf("") }

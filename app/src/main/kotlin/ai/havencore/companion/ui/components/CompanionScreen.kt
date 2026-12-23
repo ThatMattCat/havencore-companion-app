@@ -3,6 +3,8 @@ package ai.havencore.companion.ui.components
 import ai.havencore.companion.R
 import ai.havencore.companion.ui.theme.HavenTokens
 import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -33,7 +35,8 @@ internal fun CompanionScreen(
         Box(Modifier.safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = HavenTokens.Layout.ReadingWidth).fillMaxSize()) {
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = Space.sm, vertical = Space.xs),
+                    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .padding(horizontal = Space.sm, vertical = Space.xs),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (onBack != null) {
@@ -53,6 +56,7 @@ internal fun CompanionScreen(
                     }
                     actions()
                 }
+                HorizontalDivider()
                 content()
             }
         }
@@ -61,6 +65,6 @@ internal fun CompanionScreen(
 
 @Composable
 internal fun HavenMark(modifier: Modifier = Modifier) {
-    Icon(painterResource(R.drawable.ic_push_small), null, modifier.size(HavenTokens.Hero.Icon),
-        tint = MaterialTheme.colorScheme.primary)
+    Image(painterResource(R.drawable.ic_haven_mark), contentDescription = null,
+        modifier = modifier.size(HavenTokens.Hero.Icon))
 }

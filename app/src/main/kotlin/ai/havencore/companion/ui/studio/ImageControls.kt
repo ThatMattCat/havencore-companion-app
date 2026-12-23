@@ -4,6 +4,7 @@ import ai.havencore.companion.R.string as S
 import ai.havencore.companion.net.ImageSize
 import ai.havencore.companion.ui.components.Banner
 import ai.havencore.companion.ui.components.BannerSeverity
+import ai.havencore.companion.ui.components.HavenTonalButton
 import ai.havencore.companion.ui.theme.HavenTokens
 import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
 import androidx.compose.foundation.Canvas
@@ -43,7 +44,7 @@ internal fun ImageControls(vm: ImageViewModel) {
     } else if (vm.supportsEnhance || draft.undo != null) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (vm.supportsEnhance) {
-                FilledTonalButton({ focus.clearFocus(); vm.enhance() }, enabled = vm.canEnhance) {
+                HavenTonalButton({ focus.clearFocus(); vm.enhance() }, enabled = vm.canEnhance) {
                     Icon(Icons.Rounded.AutoFixHigh, null, Modifier.size(ButtonDefaults.IconSize))
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                     Text(label(S.image_enhance))

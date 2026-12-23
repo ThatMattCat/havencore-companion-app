@@ -89,7 +89,7 @@ internal fun ColumnScope.Transcribe(vm: StudioViewModel, chat: (String) -> Unit,
                 if (input.text.length > StudioViewModel.MAX_SCRIPT) {
                     Text(label(S.studio_too_long), style = MaterialTheme.typography.bodySmall)
                 }
-                OutlinedButton({ chat(input.text) }, Modifier.fillMaxWidth().heightIn(min = HavenTokens.Layout.TouchTarget),
+                HavenOutlinedButton({ chat(input.text) }, Modifier.fillMaxWidth().heightIn(min = HavenTokens.Layout.TouchTarget),
                     enabled = idle && input.text.isNotBlank()) { Text(label(S.share_open_chat)) }
             } else {
                 OutlinedTextField(input.language, {
@@ -111,7 +111,7 @@ internal fun ColumnScope.Transcribe(vm: StudioViewModel, chat: (String) -> Unit,
     when (vm.work) {
         Work.Recording -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = vm::cancel) { Text(label(S.share_cancel)) }
-            Button(vm::stopMic, Modifier.weight(1f).heightIn(min = HavenTokens.Layout.TouchTarget)) {
+            HavenButton(vm::stopMic, Modifier.weight(1f).heightIn(min = HavenTokens.Layout.TouchTarget)) {
                 Icon(Icons.Rounded.Stop, null)
                 Text(label(S.studio_stop))
             }

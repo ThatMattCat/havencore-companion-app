@@ -3,7 +3,7 @@
     <style name="Theme.HavenCoreCompanion" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowSplashScreenBackground">@color/splash_background</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
-        <item name="android:windowSplashScreenIconBackgroundColor">@color/haven_slate</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/haven_canvas</item>
     </style>
 
     <!--

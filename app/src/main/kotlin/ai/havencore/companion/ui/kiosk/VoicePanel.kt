@@ -34,7 +34,7 @@ internal fun AskSelene(state: DisplayState, wakeFailed: Boolean, receiving: Bool
     val mic = LocalContext.current.hasMicAccess()
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-        Button(ask, Modifier.fillMaxWidth().heightIn(min = Layout.VoiceControl),
+        HavenButton(ask, Modifier.fillMaxWidth().heightIn(min = Layout.VoiceControl),
             enabled = mic && state.pending == null) {
             Icon(if (mic) Icons.Rounded.Mic else Icons.Rounded.MicOff, null)
             Spacer(Modifier.width(Space.sm))
@@ -146,7 +146,7 @@ internal fun VoicePanel(
                                     Text(label(S.room_metadata, target.name, target.temperature), style = type.titleLarge)
                                 } else {
                                     val command = answer.command(target.id, state)
-                                    Button({
+                                    HavenButton({
                                         if (voice.turn?.answer == answer && command != null) {
                                             voice.stop()
                                             change(listOf(command))
@@ -166,15 +166,15 @@ internal fun VoicePanel(
                         }
                     }
                     val finished = !turn.willFollow && turn.step in listOf(VoiceStep.Answer, VoiceStep.Error)
-                    if (finished) Button({ voice.stop(); voice.start() },
+                    if (finished) HavenButton({ voice.stop(); voice.start() },
                         Modifier.heightIn(min = Layout.VoiceControl)) {
                         Icon(Icons.Rounded.Mic, null)
                         Spacer(Modifier.width(Space.sm))
                         Text(label(S.selene_retry), style = type.titleLarge)
                     }
                     val speaking = turn.step == VoiceStep.Speaking
-                    Button(voice::stop, Modifier.heightIn(min = Layout.VoiceControl),
-                        colors = if (finished) ButtonDefaults.filledTonalButtonColors() else ButtonDefaults.buttonColors()) {
+                    HavenButton(voice::stop, Modifier.heightIn(min = Layout.VoiceControl),
+                        colors = if (finished) ButtonDefaults.filledTonalButtonColors() else null) {
                         Icon(if (speaking) Icons.Rounded.Stop else Icons.Rounded.Close, null)
                         Spacer(Modifier.width(Space.sm))
                         Text(label(if (speaking) S.selene_stop else if (finished) S.selene_close else S.selene_cancel),

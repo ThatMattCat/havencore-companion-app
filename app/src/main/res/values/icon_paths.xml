@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- Shared by the color and single-ink 108 dp layers. The round ends
-         leave a 12 dp opening above the core, even after the 8 dp stroke. -->
-    <string name="haven_halo_path" translatable="false">M44,31 L36,37 Q31,40.75 31,47 V54 A23,23 0 0,0 77,54 V47 Q77,40.75 72,37 L64,31</string>
-    <string name="haven_core_path" translatable="false">M44.5,54 a9.5,9.5 0 1,0 19,0 a9.5,9.5 0 1,0 -19,0 Z</string>
-</resources>

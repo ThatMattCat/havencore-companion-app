@@ -4,9 +4,11 @@ import ai.havencore.companion.R
 import ai.havencore.companion.R.string as S
 import ai.havencore.companion.net.*
 import ai.havencore.companion.ui.components.*
-import ai.havencore.companion.ui.theme.HavenTokens
+import ai.havencore.companion.ui.theme.*
 import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -19,15 +21,17 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource as label
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.LineBreak
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -63,10 +67,13 @@ internal fun Overview(
     PullToRefreshBox(refreshing && feed != null, ::refresh, Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(label(S.today_title), style = MaterialTheme.typography.titleMedium)
-                Text(today.updated?.let { label(S.today_updated, shortTime(it)) }.orEmpty(),
-                    Modifier.weight(1f).padding(start = Space.sm), color = MaterialTheme.colorScheme.secondary,
-                    style = MaterialTheme.typography.bodySmall)
+                Column(Modifier.weight(1f).padding(vertical = Space.sm)) {
+                    SectionTitle(S.today_title)
+                    today.updated?.let {
+                        Text(label(S.today_updated, shortTime(it)), color = MaterialTheme.colorScheme.secondary,
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                }
                 RefreshButton(refreshing, ::refresh)
                 TextButton(onClick = { open(Destination.History) }) { Text(label(S.today_history)) }
             }
@@ -94,13 +101,17 @@ internal fun Overview(
                             label(S.today_clear_body), S.today_chat) { open(Destination.NewChat) }
                     }
                     feed.pending.drop(1).forEach { run -> RunLink(run) { selected = run.id } }
-                    if (feed.suggestionCount > 0) {
-                        Link(label(S.today_review), Icons.Rounded.Lightbulb, proposalCount(feed)) {
-                            if (feed.snapshot.scoped) open(Destination.Memory) else selected = "memories"
-                        }
-                    }
-                    val more = feed.upcoming.drop(if (decision == null) 1 else 0)
-                    if (more.isNotEmpty() || (next == null && feed.snapshot.items != null && !today.failed)) {
+                }
+                today.failed -> ErrorState(label(S.today_unavailable), label(S.today_connection),
+                    ::refresh, retryLabel = label(S.home_retry))
+                else -> Banner(BannerSeverity.Progress, label(S.home_loading))
+            }
+
+            OverviewTiles(data, open) { selected = "memories" }
+            if (feed != null) {
+                val more = feed.upcoming.drop(if (feed.pending.isEmpty()) 1 else 0)
+                if (more.isNotEmpty() || (feed.upcoming.isEmpty() && feed.snapshot.items != null && !today.failed)) {
+                    Panel {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             SectionTitle(S.today_upcoming, Modifier.weight(1f))
                             TextButton(onClick = { open(Destination.Routines) }) { Text(label(S.home_routines)) }
@@ -111,12 +122,8 @@ internal fun Overview(
                         more.take(2).forEach { Event(it) }
                     }
                 }
-                today.failed -> ErrorState(label(S.today_unavailable), label(S.today_connection),
-                    ::refresh, retryLabel = label(S.home_retry))
-                else -> Banner(BannerSeverity.Progress, label(S.home_loading))
             }
-
-            HorizontalDivider(Modifier.padding(vertical = Space.lg))
+            Spacer(Modifier.height(Space.md))
             if (pins.isNotEmpty()) {
                 SectionTitle(S.home_pinned)
                 pins.forEachIndexed { index, item ->
@@ -133,36 +140,123 @@ internal fun Overview(
                 HorizontalDivider(Modifier.padding(vertical = Space.lg))
             }
             if (featuredChat == null || chats.value.orEmpty().size > 1) {
-                SectionTitle(S.home_recent)
-                SourceWarning(chats, S.home_recent)
-                val rows = chats.value.orEmpty()
-                if (chats.value != null && rows.isEmpty() && !chats.failed) Text(label(S.home_no_chats))
-                rows.filterNot { it == featuredChat }.forEach { chat ->
-                    Link(chat.title(), Icons.Rounded.ChatBubbleOutline, chat.caption()) { resume(chat.session_id) }
+                Panel {
+                    SectionTitle(S.home_recent)
+                    SourceWarning(chats, S.home_recent)
+                    val rows = chats.value.orEmpty()
+                    if (chats.value != null && rows.isEmpty() && !chats.failed) Text(label(S.home_no_chats))
+                    rows.filterNot { it == featuredChat }.forEach { chat ->
+                        Link(chat.title(), DashboardIcons.MessagesSquare, chat.caption()) { resume(chat.session_id) }
+                    }
                 }
-                HorizontalDivider(Modifier.padding(vertical = Space.lg))
             }
-            SectionTitle(S.home_explore)
-            DestinationLink(Destination.Devices, open, data.devices.summary { domains ->
-                active(domains.sumOf { it.active }, domains.sumOf { it.total })
-            })
-            DestinationLink(Destination.Memory, open, today.summary {
-                when {
-                    it.snapshot.scoped && it.snapshot.pendingCount == null -> label(S.memory_browse)
-                    it.snapshot.scoped || it.snapshot.proposals != null -> proposalCount(it)
-                    else -> label(S.home_failed)
-                }
-            })
-            DestinationLink(Destination.Routines, open, today.summary { automationStatus(it.snapshot.status) })
-            DestinationLink(Destination.System, open, data.health.summary {
-                label(if (it.healthy) S.home_online else S.home_degraded)
-            })
-            DestinationLink(Destination.Tools, open, data.tools.summary { toolCount(it.total) })
+            ServiceLink(data.health) { open(Destination.System) }
             if (feed != null && feed.recent.isNotEmpty()) {
                 HorizontalDivider(Modifier.padding(vertical = Space.lg))
                 SectionTitle(S.today_recent)
                 if (today.failed) Text(label(S.home_stale, label(S.today_recent), localTime(today.updated)))
                 feed.recent.forEach { run -> RunLink(run) { selected = run.id } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Panel(content: @Composable ColumnScope.() -> Unit) {
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(HavenTokens.Layout.Border, MaterialTheme.colorScheme.outlineVariant)) {
+        Column(Modifier.padding(horizontal = Space.lg, vertical = Space.md), content = content)
+    }
+}
+
+@Composable
+private fun ServiceLink(source: HomeSource<SystemHealth>, open: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val tone = when {
+        source.failed || source.value == null -> colors.secondary
+        source.value?.healthy == true -> colors.mint
+        else -> colors.tertiary
+    }
+    Surface(open, Modifier.fillMaxWidth().padding(top = Space.md), shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(HavenTokens.Layout.Border, colors.outlineVariant)) {
+        Row(Modifier.padding(Space.md), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+            Icon(DashboardIcons.ShieldCheck, null, tint = colors.primary)
+            Text(label(S.home_system), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            StatusPill(source.summary { label(if (it.healthy) S.home_online else S.home_degraded) },
+                tone.copy(alpha = .09f), tone)
+        }
+    }
+}
+
+private data class SummaryTile(
+    val destination: Destination,
+    val tone: Color,
+    val count: Int?,
+    val detail: String,
+    val title: Int = destination.title,
+)
+
+// Each tile uses the same independent result as the corresponding destination.
+// A missing count (including a withheld private count) must never look like zero.
+@Composable
+private fun OverviewTiles(data: Dashboard, open: (Destination) -> Unit, review: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val today = data.today
+    val feed = today.value?.takeUnless { today.failed }
+    val suggestions = feed?.snapshot?.pendingCount ?: feed?.snapshot?.proposals?.let { feed.suggestionCount }
+    val devices = data.devices.value?.takeUnless { data.devices.failed }
+    val tools = data.tools.value?.takeUnless { data.tools.failed }
+    val pending = suggestions != null && suggestions > 0
+    val tiles = listOf(
+        SummaryTile(Destination.Devices, colors.blue, devices?.sumOf { it.total },
+            data.devices.summary { domains ->
+                val active = domains.sumOf { it.active }
+                pluralStringResource(R.plurals.home_currently_active, active, active)
+            }),
+        SummaryTile(Destination.Memory, colors.primary, suggestions, today.summary {
+            when {
+                suggestions != null -> label(S.home_to_review)
+                it.snapshot.scoped -> label(S.memory_browse)
+                else -> label(S.home_failed)
+            }
+        }, if (pending) S.today_review else S.home_memory),
+        SummaryTile(Destination.Routines, colors.tertiary, feed?.snapshot?.items?.size,
+            today.summary { if (it.snapshot.items == null) label(S.home_failed) else automationStatus(it.snapshot.status) },
+            S.home_agenda),
+        SummaryTile(Destination.Tools, colors.mint, tools?.total, data.tools.summary {
+            pluralStringResource(R.plurals.home_server_count, it.servers.size, it.servers.size)
+        }),
+    )
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = Space.md)) {
+        val columns = if (maxWidth / LocalDensity.current.fontScale < HavenTokens.Layout.StatPairMin) 1 else 2
+        Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
+            for (pair in tiles.chunked(columns)) {
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Space.md)) {
+                    for (tile in pair) Stat(tile) {
+                        if (tile.destination == Destination.Memory && pending && feed?.snapshot?.scoped == false)
+                            review()
+                        else open(tile.destination)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RowScope.Stat(tile: SummaryTile, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(onClick, Modifier.weight(1f).fillMaxHeight(), shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(HavenTokens.Layout.Border, colors.outlineVariant)) {
+        Column(Modifier.padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.sm, Alignment.Bottom)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                AccentDisc(tile.destination.icon, tile.tone.copy(alpha = .13f), tile.tone)
+                Text(label(tile.title), style = MaterialTheme.typography.labelLarge)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                if (tile.count != null) Text(tile.count.toString(), style = MaterialTheme.typography.headlineSmall)
+                Text(tile.detail, style = MaterialTheme.typography.bodySmall, color = colors.secondary)
             }
         }
     }
@@ -241,37 +335,30 @@ private fun Spotlight(
     timing: String? = null,
     action: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
-    Surface(shape = MaterialTheme.shapes.extraLarge, color = colors.primaryContainer.copy(alpha = .5f),
-        contentColor = colors.onBackground) {
+    // Text sits over the same twilight illustration in both appearance modes.
+    val ink = HavenDarkColors
+    val type = MaterialTheme.typography
+    Surface(shape = MaterialTheme.shapes.large, color = ink.background, contentColor = ink.onBackground,
+        border = BorderStroke(HavenTokens.Layout.Border, ink.primary.copy(alpha = .22f))) {
         Box(Modifier.fillMaxWidth()) {
-            Canvas(Modifier.size(HavenTokens.Hero.Disc).align(Alignment.TopEnd)) {
-                val point = Offset(size.width * .64f, size.height * .36f)
-                val radius = size.minDimension
-                drawCircle(Brush.radialGradient(listOf(colors.primary.copy(alpha = .24f),
-                    colors.primary.copy(alpha = 0f)), point, radius * .8f), radius, point)
-                repeat(6) { i ->
-                    drawCircle(colors.primary.copy(alpha = .42f - i * .065f),
-                        radius * (.12f + i * .098f), point, style = Stroke(radius * .01f))
-                }
-                drawCircle(if (urgent) colors.tertiary else colors.primary, radius * .067f, point)
-            }
-            Column(Modifier.padding(Space.xl), verticalArrangement = Arrangement.spacedBy(Space.md)) {
-                Row(Modifier.fillMaxWidth(.78f), verticalAlignment = Alignment.CenterVertically,
+            Image(painterResource(R.drawable.haven), contentDescription = null, modifier = Modifier.matchParentSize(),
+                contentScale = ContentScale.Crop, alignment = BiasAlignment(.24f, 0f))
+            Box(Modifier.matchParentSize().background(Brush.horizontalGradient(
+                0f to ink.background.copy(.88f), .6f to ink.background.copy(.62f), 1f to ink.background.copy(.08f))))
+            Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                Row(verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                    StatusPill(badge, if (urgent) colors.tertiaryContainer else colors.secondaryContainer,
-                        if (urgent) colors.onTertiaryContainer else colors.onSecondaryContainer)
-                    if (urgent && timing != null) Text(timing, Modifier.weight(1f),
-                        style = MaterialTheme.typography.labelMedium)
+                    StatusPill(badge, if (urgent) ink.tertiaryContainer else ink.primaryContainer,
+                        if (urgent) ink.onTertiaryContainer else ink.onPrimaryContainer)
+                    if (urgent && timing != null) Text(timing, Modifier.weight(1f), style = type.labelMedium)
                 }
-                val headline = if (LocalDensity.current.fontScale > 1.15f)
-                    MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge
-                Text(title, Modifier.fillMaxWidth(.87f), style = headline.copy(lineBreak = LineBreak.Heading),
+                val headline = if (LocalDensity.current.fontScale > 1.15f) type.headlineSmall else type.headlineMedium
+                Text(title, Modifier.fillMaxWidth(.8f), style = headline.copy(lineBreak = LineBreak.Heading),
                     fontWeight = FontWeight.SemiBold, maxLines = 5, overflow = TextOverflow.Ellipsis)
-                if (context != null) Text(context, style = MaterialTheme.typography.bodyLarge,
+                if (context != null) Text(context, Modifier.fillMaxWidth(.78f), style = type.bodyMedium,
                     maxLines = 4, overflow = TextOverflow.Ellipsis)
-                if (!urgent && timing != null) Text(timing, style = MaterialTheme.typography.labelMedium)
-                Button(onClick = action) {
+                if (!urgent && timing != null) Text(timing, style = type.labelMedium)
+                HavenButton(onClick = action, colors = ButtonDefaults.buttonColors(ink.primary, ink.onPrimary)) {
                     Text(label(button), Modifier.weight(1f, fill = false))
                     Spacer(Modifier.width(Space.sm))
                     Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, Modifier.size(ButtonDefaults.IconSize))

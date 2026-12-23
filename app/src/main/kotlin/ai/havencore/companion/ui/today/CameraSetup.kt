@@ -98,7 +98,7 @@ internal fun <T> Choice(title: String, selected: T, options: List<T>, text: @Com
     var open by remember { mutableStateOf(false) }
     Column {
         Text(title, style = MaterialTheme.typography.labelLarge)
-        OutlinedButton({ open = true }, Modifier.fillMaxWidth().heightIn(min = Layout.TouchTarget)) {
+        HavenOutlinedButton({ open = true }, Modifier.fillMaxWidth().heightIn(min = Layout.TouchTarget)) {
             Text(text(selected), Modifier.weight(1f))
             Icon(Icons.Rounded.ExpandMore, title)
         }
@@ -184,10 +184,10 @@ internal fun CameraSetup(session: SetupSession) {
                         }
                         Panel.Pause -> {
                             Banner(BannerSeverity.Warning, label(S.setup_pause_hint))
-                            Button(session::pause, Modifier.fillMaxWidth()) { Text(label(S.setup_stop)) }
+                            HavenButton(session::pause, Modifier.fillMaxWidth()) { Text(label(S.setup_stop)) }
                         }
                     }
-                    OutlinedButton(::back, Modifier.fillMaxWidth()) {
+                    HavenOutlinedButton(::back, Modifier.fillMaxWidth()) {
                         Text(label(if (panel == Panel.Pause) S.setup_cancel else S.setup_return))
                     }
                 }
@@ -225,7 +225,7 @@ private fun Overview(form: Form, session: SetupSession) {
     Caption(label(S.setup_name_hint))
     val change = form.preview()
     if (change == null && setupName.matches(form.name)) Banner(BannerSeverity.Warning, label(S.setup_fix))
-    Button({ change?.let(session::inspect) }, Modifier.fillMaxWidth(), enabled = change != null) {
+    HavenButton({ change?.let(session::inspect) }, Modifier.fillMaxWidth(), enabled = change != null) {
         Text(label(S.setup_preview))
     }
     if (row.effective?.enabled == true) {
@@ -278,7 +278,7 @@ private fun Inputs(form: Form, session: SetupSession) {
             form.draft = draft.copy(reverse_streams = it)
         }
         for (role in if (row.main) listOf("sub", "main") else listOf("sub")) {
-            OutlinedButton({
+            HavenOutlinedButton({
                 session.inspect(SetupChange(row.id, form.current.revision, "test", 1, draft, role = role))
             }, Modifier.fillMaxWidth()) {
                 Text(label(when (role) {
@@ -379,8 +379,8 @@ private fun Review(form: Form, preview: SetupPreview, session: SetupSession) {
     }
     Caption(label(S.setup_expiry))
     if (preview.blocked) Banner(BannerSeverity.Warning, label(S.setup_blocked))
-    else Button(session::publish, Modifier.fillMaxWidth()) { Text(label(S.setup_publish)) }
-    OutlinedButton(session::discardReview, Modifier.fillMaxWidth()) { Text(label(S.setup_return)) }
+    else HavenButton(session::publish, Modifier.fillMaxWidth()) { Text(label(S.setup_publish)) }
+    HavenOutlinedButton(session::discardReview, Modifier.fillMaxWidth()) { Text(label(S.setup_return)) }
 }
 
 @Composable

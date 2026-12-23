@@ -4,6 +4,7 @@ import ai.havencore.companion.R.string as S
 import ai.havencore.companion.pairing.VisitMedia
 import ai.havencore.companion.ui.components.Banner
 import ai.havencore.companion.ui.components.BannerSeverity
+import ai.havencore.companion.ui.components.HavenButton
 import ai.havencore.companion.ui.theme.HavenTokens.Layout
 import android.view.TextureView
 import android.view.View
@@ -107,8 +108,8 @@ internal fun VisitClip(
         AndroidView({ texture }, Modifier.aspectRatio(ratio))
         if (!ready) Banner(BannerSeverity.Progress, label(S.visit_preparing))
     }
-    if (ready) Button({
-        val player = video ?: return@Button
+    if (ready) HavenButton({
+        val player = video ?: return@HavenButton
         if (ended) player.seekTo(0)
         paused = !ended && !paused
         if (paused) player.pause() else player.play()

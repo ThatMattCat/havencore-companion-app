@@ -8,6 +8,7 @@ import ai.havencore.companion.ui.components.Banner
 import ai.havencore.companion.ui.components.BannerSeverity
 import ai.havencore.companion.ui.components.CompanionScreen
 import ai.havencore.companion.ui.components.ErrorState
+import ai.havencore.companion.ui.components.HavenButton
 import ai.havencore.companion.ui.components.LoadingState
 import ai.havencore.companion.ui.components.StatusPill
 import ai.havencore.companion.ui.theme.HavenCoreTheme
@@ -118,7 +119,7 @@ private fun ShareEditor(vm: ShareViewModel, openDraft: () -> Unit) {
             OutlinedTextField(vm.draft, { vm.draft = it }, Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.share_draft)) },
                 minLines = 5, maxLines = 12, shape = MaterialTheme.shapes.large)
-            Button(onClick = openDraft, enabled = vm.draft.isNotBlank(), modifier = action) {
+            HavenButton(onClick = openDraft, enabled = vm.draft.isNotBlank(), modifier = action) {
                 Text(stringResource(R.string.share_open_chat))
                 Spacer(Modifier.width(HavenTokens.Spacing.sm))
                 Icon(Icons.AutoMirrored.Rounded.ArrowForward, null)
@@ -134,7 +135,7 @@ private fun ShareEditor(vm: ShareViewModel, openDraft: () -> Unit) {
                 if (vm.failed) Banner(BannerSeverity.Error, stringResource(R.string.share_failed))
                 Banner(BannerSeverity.Info, stringResource(R.string.share_privacy, vm.destination),
                     icon = Icons.Rounded.Info)
-                Button(onClick = vm::analyze, enabled = vm.question.isNotBlank(), modifier = action) {
+                HavenButton(onClick = vm::analyze, enabled = vm.question.isNotBlank(), modifier = action) {
                     Icon(Icons.Rounded.ImageSearch, null)
                     Spacer(Modifier.width(HavenTokens.Spacing.sm))
                     Text(stringResource(R.string.share_analyze))

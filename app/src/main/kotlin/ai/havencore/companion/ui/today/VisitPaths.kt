@@ -4,6 +4,8 @@ import ai.havencore.companion.R.string as S
 import ai.havencore.companion.pairing.*
 import ai.havencore.companion.ui.components.Banner
 import ai.havencore.companion.ui.components.BannerSeverity
+import ai.havencore.companion.ui.components.HavenButton
+import ai.havencore.companion.ui.components.HavenOutlinedButton
 import ai.havencore.companion.ui.theme.HavenTokens.Layout
 import ai.havencore.companion.ui.theme.HavenTokens.Motion
 import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
@@ -31,7 +33,7 @@ internal fun ObjectPaths(
     var visible by remember { mutableStateOf(false) }
     val width = Modifier.fillMaxWidth().heightIn(min = Layout.TouchTarget)
     Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-        OutlinedButton({ visible = !visible }, width) {
+        HavenOutlinedButton({ visible = !visible }, width) {
             Icon(Icons.Rounded.Route, null)
             Spacer(Modifier.width(Space.sm))
             Text(label(if (visible) S.path_hide else S.path_show))
@@ -152,7 +154,7 @@ internal fun ObjectPaths(
                         IconButton({ scrub(index - 1) }, enabled = index > 0) {
                             Icon(Icons.Rounded.SkipPrevious, label(S.path_previous))
                         }
-                        Button({
+                        HavenButton({
                             if (playing) playing = false
                             else {
                                 checking = true

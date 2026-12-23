@@ -2,6 +2,8 @@ package ai.havencore.companion.ui.today
 
 import ai.havencore.companion.R.string as S
 import ai.havencore.companion.pairing.*
+import ai.havencore.companion.ui.components.HavenButton
+import ai.havencore.companion.ui.components.HavenOutlinedButton
 import ai.havencore.companion.ui.theme.HavenTokens.Layout
 import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
 import androidx.compose.foundation.*
@@ -102,8 +104,8 @@ internal fun GeometryEditor(drawing: Drawing, host: List<Polygon>, projected: Bo
     if (shape != null) Choice(label(S.setup_shape), drawing.index, drawing.shapes.indices.toList(),
         { drawing.shapes[it].id.ifEmpty { label(S.setup_name) } }) { drawing.choose(kind, it) }
     Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-        Button(drawing::add, Modifier.weight(1f), enabled = drawing.shapes.size < 16) { Text(label(S.setup_add)) }
-        OutlinedButton(drawing::undo, Modifier.weight(1f), enabled = drawing.canUndo) { Text(label(S.setup_undo)) }
+        HavenButton(drawing::add, Modifier.weight(1f), enabled = drawing.shapes.size < 16) { Text(label(S.setup_add)) }
+        HavenOutlinedButton(drawing::undo, Modifier.weight(1f), enabled = drawing.canUndo) { Text(label(S.setup_undo)) }
     }
     if (projected) Caption(label(S.setup_projected))
     val source = !projected || kind == ShapeType.Mask
@@ -147,7 +149,7 @@ internal fun GeometryEditor(drawing: Drawing, host: List<Polygon>, projected: Bo
     var y by remember(shape, vertex) { mutableStateOf(p[1].toString()) }
     SetupField(label(S.setup_x, vertex + 1), x, x.unit() == null, true) { x = it }
     SetupField(label(S.setup_y, vertex + 1), y, y.unit() == null, true) { y = it }
-    OutlinedButton({ drawing.move(x.unit()!!, y.unit()!!) }, Modifier.fillMaxWidth(),
+    HavenOutlinedButton({ drawing.move(x.unit()!!, y.unit()!!) }, Modifier.fillMaxWidth(),
         enabled = x.unit() != null && y.unit() != null) { Text(label(S.setup_move)) }
     Caption(label(S.setup_nudge))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -157,7 +159,7 @@ internal fun GeometryEditor(drawing: Drawing, host: List<Polygon>, projected: Bo
         IconButton({ drawing.nudge(1, 0) }) { Icon(Icons.Rounded.ChevronRight, label(S.setup_right)) }
     }
     if (kind != ShapeType.Line) {
-        OutlinedButton({
+        HavenOutlinedButton({
             val next = points[(vertex + 1) % points.size]
             val midpoint = p.zip(next) { a, b -> (a + b) / 2 }
             drawing.points(points.toMutableList().apply { add(vertex + 1, midpoint) }, vertex + 1)

@@ -4,17 +4,19 @@ import ai.havencore.companion.R.string as S
 import ai.havencore.companion.ui.studio.*
 import ai.havencore.companion.ui.components.Banner
 import ai.havencore.companion.ui.components.BannerSeverity
+import ai.havencore.companion.ui.components.HavenMark
 import ai.havencore.companion.ui.components.LoadingState
+import ai.havencore.companion.ui.theme.DashboardIcons
 import ai.havencore.companion.ui.theme.HavenTokens
 import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -22,8 +24,9 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource as label
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -116,34 +119,36 @@ private fun DashboardScreen(
                         if (page == Destination.Chat) {
                             conversations(::back)
                         } else {
-                            Column(Modifier.fillMaxSize().padding(horizontal = Space.lg)) {
+                            Column(Modifier.fillMaxSize()) {
                                 val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
                                 Heading(page, details.isNotEmpty(), {
                                     if (page in setOf(Destination.CameraSetup, Destination.CameraRules) && dispatcher != null) dispatcher.onBackPressed()
                                     else back()
-                                }, onSettings)
-                                when (page) {
-                                    Destination.Home -> Overview(data, pins, editPin, ::open, onResume)
-                                    Destination.More -> Directory(pins, ::open) { editPin(it, false) }
-                                    Destination.Create -> Create(::open, studioModel(data.url),
-                                        imageModel(data.url), visionModel(data.url))
-                                    Destination.Image -> ImageStudio(imageModel(data.url))
-                                    Destination.Vision -> VisionStudio(visionModel(data.url), onDraft)
-                                    Destination.Speech -> SpeechStudio(studioModel(data.url))
-                                    Destination.Transcribe -> Transcribe(studioModel(data.url), onDraft) {
-                                        open(Destination.Speech)
+                                }, onSettings) { select(Destination.More) }
+                                Column(Modifier.fillMaxSize().padding(horizontal = Space.lg)) {
+                                    when (page) {
+                                        Destination.Home -> Overview(data, pins, editPin, ::open, onResume)
+                                        Destination.More -> Directory(pins, ::open) { editPin(it, false) }
+                                        Destination.Create -> Create(::open, studioModel(data.url),
+                                            imageModel(data.url), visionModel(data.url))
+                                        Destination.Image -> ImageStudio(imageModel(data.url))
+                                        Destination.Vision -> VisionStudio(visionModel(data.url), onDraft)
+                                        Destination.Speech -> SpeechStudio(studioModel(data.url))
+                                        Destination.Transcribe -> Transcribe(studioModel(data.url), onDraft) {
+                                            open(Destination.Speech)
+                                        }
+                                        Destination.Cameras, Destination.Visits, Destination.CameraSetup, Destination.CameraRules, Destination.People,
+                                        Destination.Detections, Destination.Unknowns ->
+                                            Visitors(data.url, page, onSettings) { next -> details = details.dropLast(1) + next }
+                                        Destination.Devices -> Devices(data.url, data.devices, ::open)
+                                        Destination.System -> SystemHealthPage(data, ::open, onSettings)
+                                        Destination.Metrics -> MetricsPage(data.url, onSettings)
+                                        Destination.Tools -> Tools(data.tools, data.health)
+                                        Destination.Routines -> if (data.access != null)
+                                            PairedRoutines(data, data.access) else LegacyRoutines(data)
+                                        Destination.Memory -> Memories(data, onSettings)
+                                        else -> Unit
                                     }
-                                    Destination.Cameras, Destination.Visits, Destination.CameraSetup, Destination.CameraRules, Destination.People,
-                                    Destination.Detections, Destination.Unknowns ->
-                                        Visitors(data.url, page, onSettings) { next -> details = details.dropLast(1) + next }
-                                    Destination.Devices -> Devices(data.url, data.devices, ::open)
-                                    Destination.System -> SystemHealthPage(data, ::open, onSettings)
-                                    Destination.Metrics -> MetricsPage(data.url, onSettings)
-                                    Destination.Tools -> Tools(data.tools, data.health)
-                                    Destination.Routines -> if (data.access != null)
-                                        PairedRoutines(data, data.access) else LegacyRoutines(data)
-                                    Destination.Memory -> Memories(data, onSettings)
-                                    else -> Unit
                                 }
                             }
                         }
@@ -162,40 +167,50 @@ private fun DashboardScreen(
 }
 
 @Composable
-private fun Heading(page: Destination, nested: Boolean, back: () -> Unit, settings: () -> Unit) {
+private fun Heading(page: Destination, nested: Boolean, back: () -> Unit, settings: () -> Unit, search: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val home = page == Destination.Home
     Row(
-        Modifier.fillMaxWidth().padding(vertical = Space.xs),
+        Modifier.fillMaxWidth().background(colors.surfaceContainerLow)
+            .padding(horizontal = Space.sm, vertical = Space.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
         if (nested) {
             IconButton(onClick = back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, label(S.home_back)) }
-        } else {
-            Icon(painterResource(ai.havencore.companion.R.drawable.ic_push_small), null,
-                Modifier.size(HavenTokens.Hero.Icon), tint = MaterialTheme.colorScheme.primary)
+        } else if (home) {
+            IconButton(onClick = search) { Icon(DashboardIcons.Search, label(S.home_search), tint = colors.secondary) }
         }
-        Text(label(if (page == Destination.Home) S.app_name else page.title), Modifier.weight(1f),
-            style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-        IconButton(onClick = settings) { Icon(Icons.Rounded.Settings, label(S.today_settings)) }
+        Row(Modifier.weight(1f).semantics { heading() }, verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Space.sm, if (home) Alignment.CenterHorizontally else Alignment.Start)) {
+            if (!nested) HavenMark(Modifier.size(Space.xxl))
+            Text(label(if (home) S.app_name else page.title),
+                style = if (home) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
+                fontWeight = if (home) FontWeight.Bold else FontWeight.SemiBold)
+        }
+        IconButton(onClick = settings) { Icon(DashboardIcons.Settings2, label(S.today_settings), tint = colors.secondary) }
     }
+    HorizontalDivider()
+    if (!home) Spacer(Modifier.height(Space.sm))
 }
 
 @Composable
 private fun QuickChat(onNew: (Boolean) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Surface(Modifier.padding(horizontal = Space.lg, vertical = Space.sm), shape = HavenTokens.Radius.pill,
-        color = colors.secondaryContainer, contentColor = colors.onSecondaryContainer) {
+    Surface(Modifier.padding(horizontal = Space.lg, vertical = Space.sm), shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(HavenTokens.Layout.Border, colors.outlineVariant),
+        color = colors.surface, contentColor = colors.onSurfaceVariant) {
         Row(Modifier.padding(Space.xs), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).clickable { onNew(false) }.minimumInteractiveComponentSize()
                 .padding(horizontal = Space.lg),
                 horizontalArrangement = Arrangement.spacedBy(Space.md),
                 verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.ChatBubbleOutline, null)
+                Icon(DashboardIcons.Sparkles, null, tint = colors.primary)
                 Text(label(S.today_chat))
             }
-            IconButton(onClick = { onNew(true) },
-                modifier = Modifier.background(colors.primaryContainer, HavenTokens.Radius.pill)) {
-                Icon(Icons.Rounded.Mic, label(S.home_voice), tint = colors.onPrimaryContainer)
+            FilledIconButton(onClick = { onNew(true) }, shape = MaterialTheme.shapes.small,
+                modifier = Modifier.size(HavenTokens.Layout.TouchTarget)) {
+                Icon(DashboardIcons.Mic, label(S.home_voice))
             }
         }
     }
@@ -204,7 +219,7 @@ private fun QuickChat(onNew: (Boolean) -> Unit) {
 @Composable
 internal fun RefreshButton(refreshing: Boolean, refresh: () -> Unit) {
     IconButton(onClick = refresh, enabled = !refreshing) {
-        Icon(Icons.Rounded.Refresh, label(S.today_refresh))
+        Icon(DashboardIcons.RefreshCw, label(S.today_refresh), Modifier.size(Space.xl))
     }
 }
 

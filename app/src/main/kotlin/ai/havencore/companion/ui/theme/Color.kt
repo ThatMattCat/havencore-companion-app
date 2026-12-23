@@ -1,104 +1,127 @@
 package ai.havencore.companion.ui.theme
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
-/**
- * Quiet Tech palette. Slate canvas, cool blue primary, warm amber as
- * the rare accent role. See `docs/design-system.md` for the full
- * identity rationale and role usage rules.
- *
- * Both schemes define every Material 3 role explicitly. To re-skin,
- * regenerate from the [theme builder](https://material-foundation.github.io/material-theme-builder/)
- * seeded with `BrandSeed` and paste the output here. Do not hand-edit
- * individual roles in isolation.
- *
- * Dynamic color (Android 12+) is OFF by default so the brand identity
- * is the canonical experience. Users can opt in via Settings.
- */
-val BrandSeed: Color = Color(0xFF2D5BA1)
-
-val HavenLightColors = lightColorScheme(
-    primary = Color(0xFF2D5BA1),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFD5E3FF),
-    onPrimaryContainer = Color(0xFF001B3D),
-    inversePrimary = Color(0xFFADCBF8),
-
-    secondary = Color(0xFF545F71),
-    onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFD8E3F8),
-    onSecondaryContainer = Color(0xFF111C2B),
-
-    // Tertiary is the rare "alive" accent. Reserved for moments
-    // worth noticing (assist Replying, cache-hit chip). Warm
-    // ochre/amber so it pops against the cool palette.
-    tertiary = Color(0xFF8A6420),
-    onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFFFDDB1),
-    onTertiaryContainer = Color(0xFF2C1700),
-
-    error = Color(0xFFBA1A1A),
-    onError = Color(0xFFFFFFFF),
-    errorContainer = Color(0xFFFFDAD6),
-    onErrorContainer = Color(0xFF410002),
-
-    background = Color(0xFFFBFCFE),
-    onBackground = Color(0xFF1A1C1E),
-    surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF1A1C1E),
-    surfaceVariant = Color(0xFFE0E2EC),
-    onSurfaceVariant = Color(0xFF44474F),
-    surfaceTint = Color(0xFF2D5BA1),
-    inverseSurface = Color(0xFF2F3033),
-    inverseOnSurface = Color(0xFFF1F0F4),
-
-    outline = Color(0xFF74777F),
-    outlineVariant = Color(0xFFC4C6CF),
-
-    scrim = Color(0xFF000000),
-)
+// HavenCore services/agent/frontend/src/lib/theme.css. The dashboard distinguishes
+// lavender links and selection from the deeper violet used behind white button text.
+private val Action = Color(0xFF6955D9)
+private val Accent = Color(0xFFB7A9FF)
+private val Canvas = Color(0xFF0C0E16)
+private val Panel = Color(0xFF151823)
+private val Heading = Color(0xFFF5F6FE)
+private val Text = Color(0xFFE2E5F3)
+private val Secondary = Color(0xFFBBC1D4)
+private val Muted = Color(0xFF969FBA)
+private val Edge = Color(0xFF282D3E)
+private val Raised = Color(0xFF1B1F2E)
 
 val HavenDarkColors = darkColorScheme(
-    primary = Color(0xFFADCBF8),
-    onPrimary = Color(0xFF002F5F),
-    primaryContainer = Color(0xFF194878),
-    onPrimaryContainer = Color(0xFFD5E3FF),
-    inversePrimary = Color(0xFF2D5BA1),
-
-    secondary = Color(0xFFBCC7DC),
-    onSecondary = Color(0xFF263141),
-    secondaryContainer = Color(0xFF3C4858),
-    onSecondaryContainer = Color(0xFFD8E3F8),
-
-    // Warm amber accent. The single point of warmth in the dark
-    // scheme — used sparingly so it keeps meaning.
-    tertiary = Color(0xFFFFB870),
-    onTertiary = Color(0xFF492A00),
-    tertiaryContainer = Color(0xFF693E00),
-    onTertiaryContainer = Color(0xFFFFDDB1),
-
-    error = Color(0xFFFFB4AB),
-    onError = Color(0xFF690005),
-    errorContainer = Color(0xFF93000A),
-    onErrorContainer = Color(0xFFFFDAD6),
-
-    // Deep slate canvas. Slightly deeper than the previous
-    // #111827 so cards (#1A2332) have clear separation without
-    // a stroke.
-    background = Color(0xFF0F1622),
-    onBackground = Color(0xFFE2E2E6),
-    surface = Color(0xFF1A2332),
-    onSurface = Color(0xFFE2E2E6),
-    surfaceVariant = Color(0xFF44474F),
-    onSurfaceVariant = Color(0xFFC4C6CF),
-    surfaceTint = Color(0xFFADCBF8),
-    inverseSurface = Color(0xFFE2E2E6),
-    inverseOnSurface = Color(0xFF2F3033),
-
-    outline = Color(0xFF8E9099),
-    outlineVariant = Color(0xFF44474F),
-
-    scrim = Color(0xFF000000),
+    primary = Accent,
+    onPrimary = Color(0xFF17162C),
+    primaryContainer = Color(0xFF292540),
+    onPrimaryContainer = Color(0xFFDAD3FF),
+    inversePrimary = Action,
+    secondary = Secondary,
+    onSecondary = Panel,
+    secondaryContainer = Edge,
+    onSecondaryContainer = Text,
+    tertiary = Color(0xFFFFBD70),
+    onTertiary = Color(0xFF392100),
+    tertiaryContainer = Color(0xFF382B21),
+    onTertiaryContainer = Color(0xFFFFC789),
+    error = Color(0xFFFF939D),
+    onError = Color(0xFF4A111E),
+    errorContainer = Color(0xFF401F2C),
+    onErrorContainer = Color(0xFFFFB6BD),
+    background = Canvas,
+    onBackground = Heading,
+    surface = Panel,
+    onSurface = Heading,
+    surfaceVariant = Raised,
+    onSurfaceVariant = Secondary,
+    surfaceTint = Color(0xFF997DFF),
+    surfaceDim = Canvas,
+    surfaceBright = Color(0xFF383E55),
+    surfaceContainerLowest = Canvas,
+    surfaceContainerLow = Color(0xFF10121C),
+    surfaceContainer = Panel,
+    surfaceContainerHigh = Raised,
+    surfaceContainerHighest = Color(0xFF202435),
+    inverseSurface = Text,
+    inverseOnSurface = Panel,
+    outline = Muted,
+    outlineVariant = Edge,
+    scrim = Color(0xFF03050D),
 )
+
+// The web palette is dark only. Keep Android's day mode with darker ink on pale panels.
+val HavenLightColors = lightColorScheme(
+    primary = Color(0xFF5942C2),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFEAE5FF),
+    onPrimaryContainer = Color(0xFF422B98),
+    inversePrimary = Accent,
+    secondary = Color(0xFF535971),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFE7E9F5),
+    onSecondaryContainer = Color(0xFF313751),
+    tertiary = Color(0xFF865000),
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFFFEACC),
+    onTertiaryContainer = Color(0xFF713D00),
+    error = Color(0xFFAE283F),
+    onError = Color.White,
+    errorContainer = Color(0xFFFFE1E5),
+    onErrorContainer = Color(0xFF88132D),
+    background = Color(0xFFF6F6FC),
+    onBackground = Panel,
+    surface = Color.White,
+    onSurface = Panel,
+    surfaceVariant = Color(0xFFEDEEF8),
+    onSurfaceVariant = Color(0xFF484E66),
+    surfaceTint = Action,
+    surfaceDim = Color(0xFFDEDFEB),
+    surfaceBright = Color.White,
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFFCFCFF),
+    surfaceContainer = Color(0xFFF3F3FB),
+    surfaceContainerHigh = Color(0xFFEDEEF8),
+    surfaceContainerHighest = Color(0xFFE6E7F2),
+    inverseSurface = Raised,
+    inverseOnSurface = Heading,
+    outline = Color(0xFF6B7089),
+    outlineVariant = Color(0xFFDADBEA),
+    scrim = Color(0xFF03050D),
+)
+
+// Additional dashboard roles. Use Android's paired roles for wallpaper palettes.
+internal val ColorScheme.action: Color
+    get() = if (background == Canvas || background == HavenLightColors.background) Action else primary
+internal val ColorScheme.onAction: Color
+    get() = if (action == Action) Color.White else onPrimary
+internal val ColorScheme.mint: Color
+    get() = when (background) {
+        Canvas -> Color(0xFF57DCB0)
+        HavenLightColors.background -> Color(0xFF006C52)
+        else -> tertiary
+    }
+internal val ColorScheme.blue: Color
+    get() = when (background) {
+        Canvas -> Color(0xFF78BAFF)
+        HavenLightColors.background -> Color(0xFF155DA8)
+        else -> secondary
+    }
+
+// Fixed artwork, matching the layered highlights of .orb in the dashboard theme.
+internal object SeleneArt {
+    val ice = Color(0xFF77D6FF)
+    val lilac = Color(0xFFAF94FC)
+    val violet = Color(0xFF624DE7)
+    val rose = Color(0xFFF8ADFF)
+    val shadow = Color(0xFF4536AB)
+    val pearl = Color(0xFFC5DDFF)
+    val highlight = Color.White
+}

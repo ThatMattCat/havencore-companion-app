@@ -31,16 +31,19 @@ class AppIconTest {
     private val app get() = getApplicationContext<Application>()
     private fun launcher(id: Int) = app.getDrawable(id) as AdaptiveIconDrawable
 
-    // A scan across the middle should cross the halo, the core and the halo again.
-    private fun checkSilhouette(image: Bitmap) {
+    // A horizontal scan should cross both walls and the transparent diamond.
+    private fun checkCutout(image: Bitmap) {
         val mid = image.width / 2
         val row = (0 until image.width).map { Color.alpha(image.getPixel(it, mid)) >= 128 }
         assertEquals(
-            listOf(false, true, false, true, false, true, false),
+            listOf(false, true, false, true, false),
             row.filterIndexed { i, ink -> i == 0 || ink != row[i - 1] },
         )
-        assertTrue(row[mid])
-        for (y in 0 until mid * 2 / 3) assertEquals(0, Color.alpha(image.getPixel(mid, y)))
+        assertEquals(0, Color.alpha(image.getPixel(mid, mid)))
+        val left = row.indexOf(true)
+        val roof = mid - (mid - left) * 3 / 4
+        assertTrue(Color.alpha(image.getPixel(mid, roof)) >= 128)
+        assertEquals(0, Color.alpha(image.getPixel(left, roof)))
     }
 
     @Test fun bothAdaptiveIconsKeepTheSameSilhouetteInsideTheSafeCircle() {
@@ -49,14 +52,20 @@ class AppIconTest {
             val color = icon.foreground.toBitmap(108, 108)
             val mono = requireNotNull(icon.monochrome).toBitmap(108, 108)
             val background = icon.background.toBitmap(108, 108)
-            checkSilhouette(color)
+            checkCutout(mono)
+            assertEquals(Color.WHITE, color.getPixel(54, 54))
+            assertTrue(Color.red(color.getPixel(40, 54)) > Color.red(color.getPixel(68, 54)))
             for (y in 0..107) for (x in 0..107) {
                 val pixel = color.getPixel(x, y)
                 val alpha = Color.alpha(pixel)
                 val mask = Color.alpha(mono.getPixel(x, y))
                 if (alpha == 0 && mask == 0) continue
-                // Skia rounds coverage differently for gradient and solid strokes.
-                assertTrue("Different silhouettes at ($x,$y)", abs(alpha - mask) <= 1)
+                // Only the white diamond should disappear from the single-color version.
+                if (alpha < 255 || mask == 255) {
+                    assertTrue("Different silhouettes at ($x,$y): $alpha vs $mask", abs(alpha - mask) <= 16)
+                } else if (mask == 0) {
+                    assertEquals("Cutout outside diamond at ($x,$y)", Color.WHITE, pixel)
+                }
                 if (alpha == 255) {
                     assertTrue("Low contrast at ($x,$y)",
                         ColorUtils.calculateContrast(pixel, background.getPixel(x, y)) >= 3.0)
@@ -70,7 +79,7 @@ class AppIconTest {
 
     @Test fun notificationKeepsItsNegativeSpaceAtSmallSizes() {
         for (size in listOf(16, 22, 24)) {
-            checkSilhouette(app.getDrawable(R.drawable.ic_push_small)!!.toBitmap(size, size))
+            checkCutout(app.getDrawable(R.drawable.ic_push_small)!!.toBitmap(size, size))
         }
     }
 
@@ -100,7 +109,7 @@ class AppIconTest {
         val size = if (background == plate) 288 else 240
         canvas.drawCircle(120f, 120f, 80f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = plate })
         canvas.drawBitmap(splash.toBitmap(size, size), 120f - size / 2, 120f - size / 2, null)
-        assertEquals(app.getColor(R.color.haven_core), image.getPixel(120, 120))
+        assertEquals(Color.WHITE, image.getPixel(120, 120))
 
         for (round in listOf(true, false)) {
             val icon = launcher(if (round) R.mipmap.ic_launcher_round else R.mipmap.ic_launcher)
@@ -111,7 +120,8 @@ class AppIconTest {
             val x = if (round) 292f else 380f
             canvas.drawTile(icon, round, x, 50f)
             canvas.drawTile(themed, round, x, 126f)
-            assertEquals(ink, image.getPixel(x.toInt(), 126))
+            assertEquals(paper, image.getPixel(x.toInt(), 126))
+            assertEquals(ink, image.getPixel(x.toInt() - 12, 126))
         }
         listOf(16, 22, 24).forEachIndexed { i, side ->
             val glyph = app.getDrawable(R.drawable.ic_push_small)!!.mutate()

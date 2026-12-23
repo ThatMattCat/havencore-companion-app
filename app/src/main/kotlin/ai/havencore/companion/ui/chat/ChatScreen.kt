@@ -3,7 +3,7 @@ package ai.havencore.companion.ui.chat
 import ai.havencore.companion.R
 import ai.havencore.companion.ui.chat.components.*
 import ai.havencore.companion.ui.components.*
-import ai.havencore.companion.ui.theme.HavenTokens
+import ai.havencore.companion.ui.theme.*
 import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
 import ai.havencore.companion.voice.DefaultAssistantHelper
 import ai.havencore.companion.voice.MicLevelEqualizer
@@ -13,17 +13,21 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -141,7 +145,7 @@ fun ChatScreen(
         actions = {
             AutoSpeakToggle(state.autoSpeak, vm::toggleAutoSpeak)
             IconButton(onClick = onOpenSettings, enabled = !recording) {
-                Icon(Icons.Rounded.Settings, label(R.string.today_settings))
+                Icon(DashboardIcons.Settings2, label(R.string.today_settings))
             }
         }) {
         val connected = state.connection is ConnectionUi.Connected
@@ -168,8 +172,7 @@ fun ChatScreen(
             }
             if (state.turns.isEmpty() && connected && !WindowInsets.isImeVisible && !state.loadingHistory && !state.historyUnavailable &&
                 state.voice == VoiceUi.Idle) {
-                EmptyState(Icons.Rounded.ChatBubbleOutline, label(R.string.chat_empty),
-                    label(if (state.draft.isBlank()) R.string.chat_hint else R.string.chat_draft_hint))
+                ChatWelcome(draft = state.draft.isNotBlank())
             }
             LazyColumn(
                 state = listState,
@@ -210,7 +213,16 @@ private fun ChatInputBar(state: ChatUiState, vm: ChatViewModel, onMicTap: () -> 
             }
         }
     }
-    Row(space, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (largeText) Space.xs else Space.sm)) {
+    val colors = MaterialTheme.colorScheme
+    val typing = remember { MutableInteractionSource() }
+    val focused by typing.collectIsFocusedAsState()
+    val frame = if (voice == VoiceUi.Recording || voice == VoiceUi.Transcribing) space else space
+        .background(colors.surface, MaterialTheme.shapes.large)
+        .border(HavenTokens.Layout.Border, if (focused) colors.primary else colors.outlineVariant,
+            MaterialTheme.shapes.large)
+        .padding(end = Space.sm, top = Space.xs, bottom = Space.xs)
+    Row(frame, verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(if (largeText) Space.xs else Space.sm)) {
         when (voice) {
             VoiceUi.Recording -> {
                 IconButton(onClick = vm::cancelRecording) {
@@ -232,12 +244,16 @@ private fun ChatInputBar(state: ChatUiState, vm: ChatViewModel, onMicTap: () -> 
                     modifier = Modifier.weight(1f),
                     placeholder = { Text(label(R.string.chat_message)) },
                     maxLines = 4,
-                    shape = MaterialTheme.shapes.extraLarge,
+                    interactionSource = typing,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent),
                 )
                 if (state.draft.isNotBlank()) {
                     FilledIconButton(onClick = vm::send, enabled = ready && !speaking,
+                        shape = MaterialTheme.shapes.small,
+                        colors = IconButtonDefaults.filledIconButtonColors(colors.action, colors.onAction),
                         modifier = Modifier.size(HavenTokens.Layout.TouchTarget)) {
-                        Icon(Icons.AutoMirrored.Rounded.Send, label(R.string.chat_send))
+                        Icon(DashboardIcons.ArrowUp, label(R.string.chat_send))
                     }
                 }
             }

@@ -54,7 +54,7 @@ internal fun DashboardEditor(controller: DisplayController, lock: () -> Unit, sa
                     Banner(BannerSeverity.Progress, label(S.editor_saving))
                 } else {
                     Banner(BannerSeverity.Warning, label(if (submitted == null) S.display_offline_body else S.editor_wait))
-                    Button(controller::refresh, Modifier.fillMaxWidth()) { Text(label(S.display_retry)) }
+                    HavenButton(controller::refresh, Modifier.fillMaxWidth()) { Text(label(S.display_retry)) }
                 }
             }
         }
@@ -236,7 +236,7 @@ internal fun EditSelection(
         Row(Modifier.fillMaxWidth().padding(vertical = Space.sm), horizontalArrangement = Arrangement.spacedBy(Space.sm),
             verticalAlignment = Alignment.CenterVertically) {
             if (!compact) Box(Modifier.weight(1f)) { summary() }
-            Button({ choosing = false }, if (compact) Modifier.fillMaxWidth() else Modifier,
+            HavenButton({ choosing = false }, if (compact) Modifier.fillMaxWidth() else Modifier,
                 enabled = catalog != null || room != null || tiles.isNotEmpty()) {
                 Text(label(S.editor_review))
             }

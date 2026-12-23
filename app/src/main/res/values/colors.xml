@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- The dashboard mark keeps its gradient even with dynamic color enabled. -->
+    <color name="haven_mark_light">#BBBCFF</color>
+    <color name="haven_mark_mid">#9D8AFF</color>
+    <color name="haven_mark_deep">#7661ED</color>
     <!-- System artwork is drawn before the Compose theme is available. -->
-    <color name="haven_slate">#0F1622</color>
-    <color name="haven_slate_blue">#203D62</color>
-    <color name="haven_halo_light">#CDEEFF</color>
-    <color name="haven_halo_blue">#79A7FF</color>
-    <color name="haven_core">#FFB870</color>
-    <color name="splash_background">#FBFCFE</color>
+    <color name="haven_canvas">#0C0E16</color>
+    <color name="haven_selected">#292540</color>
+    <color name="splash_background">#F6F6FC</color>
 </resources>

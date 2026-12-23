@@ -4,9 +4,11 @@ import ai.havencore.companion.R
 import ai.havencore.companion.R.string as S
 import ai.havencore.companion.pairing.*
 import ai.havencore.companion.ui.components.*
+import ai.havencore.companion.ui.theme.DashboardIcons
 import ai.havencore.companion.ui.theme.HavenTokens
 import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
-import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -18,6 +20,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource as label
 import androidx.compose.ui.semantics.*
@@ -61,7 +67,7 @@ internal fun MetricsPage(url: String, settings: () -> Unit) {
             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             EmptyState(if (access) Icons.Rounded.Lock else Icons.Rounded.Insights,
                 label(if (access) S.ops_access else S.ops_report), label(issue))
-            Button(onClick = { if (setup) settings() else revision++ }) {
+            HavenButton(onClick = { if (setup) settings() else revision++ }) {
                 Text(label(if (setup) S.today_settings else S.home_retry))
             }
             Spacer(Modifier.height(Space.xxl))
@@ -118,6 +124,38 @@ internal fun MetricsPage(url: String, settings: () -> Unit) {
     }
 }
 
+// Match ActivityChart.svelte's horizontal tangents. The paired reader validates
+// 14 consecutive daily totals. Keep the full set available as text below the plot.
+@Composable
+private fun ActivityChart(days: List<DailyActivity>, peak: Int) {
+    val colors = MaterialTheme.colorScheme
+    Canvas(Modifier.fillMaxWidth().padding(Space.sm).height(HavenTokens.Hero.InnerDisc)) {
+        val step = size.width / days.lastIndex
+        val unit = HavenTokens.Layout.Border.toPx()
+        val points = days.mapIndexed { i, day ->
+            Offset(i * step, size.height * (1f - day.turns.toFloat() / peak.coerceAtLeast(1)))
+        }
+        repeat(5) {
+            val y = size.height * it / 4
+            drawLine(colors.outlineVariant, Offset(0f, y), Offset(size.width, y), unit)
+        }
+        val curve = Path().apply {
+            moveTo(0f, points.first().y)
+            points.zipWithNext { a, b ->
+                cubicTo(a.x + step * .42f, a.y, b.x - step * .42f, b.y, b.x, b.y)
+            }
+        }
+        drawPath(curve, colors.primary, style = Stroke(unit * 2))
+        curve.lineTo(size.width, size.height)
+        curve.lineTo(0f, size.height)
+        curve.close()
+        drawPath(curve, Brush.verticalGradient(listOf(colors.primary.copy(.36f), colors.primary.copy(0f))))
+        points.forEach { drawCircle(colors.primary, unit * 2, it) }
+        drawCircle(colors.primary.copy(.22f), unit * 7, points.last())
+        drawCircle(colors.primary, unit * 4, points.last())
+    }
+}
+
 @Composable
 private fun ActivitySummary(summary: Performance) {
     val colors = MaterialTheme.colorScheme
@@ -126,11 +164,12 @@ private fun ActivitySummary(summary: Performance) {
     val date = remember { DateTimeFormatter.ofPattern("MMM d") }
     fun day(item: DailyActivity) = date.format(LocalDate.parse(item.day))
     var daily by remember(summary) { mutableStateOf(false) }
-    Surface(shape = MaterialTheme.shapes.large, color = colors.surface) {
+    Surface(shape = MaterialTheme.shapes.medium, color = colors.surface,
+        border = BorderStroke(HavenTokens.Layout.Border, colors.outlineVariant)) {
         Column(Modifier.fillMaxWidth().padding(Space.lg)) {
             Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Space.md)) {
-                AccentDisc(Icons.Rounded.Insights, colors.primaryContainer, colors.onPrimaryContainer)
+                AccentDisc(DashboardIcons.Activity, colors.primaryContainer, colors.onPrimaryContainer)
                 Text(label(S.ops_today), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 Text(days.last().turns.toString(), style = MaterialTheme.typography.headlineLarge, color = colors.primary)
             }
@@ -140,14 +179,7 @@ private fun ActivitySummary(summary: Performance) {
                 Text(label(S.ops_peak, turns(peak.turns), day(peak)), style = MaterialTheme.typography.bodySmall,
                     color = colors.secondary)
             }
-            Row(Modifier.fillMaxWidth().padding(vertical = Space.sm).height(HavenTokens.Hero.InnerDisc),
-                horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.Bottom) {
-                days.forEach { item ->
-                    val fraction = item.turns.toFloat() / peak.turns.coerceAtLeast(1)
-                    Spacer(Modifier.weight(1f).fillMaxHeight(fraction)
-                        .background(if (item == days.last()) colors.primary else colors.secondary, MaterialTheme.shapes.extraSmall))
-                }
-            }
+            ActivityChart(days, peak.turns)
             HorizontalDivider()
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(day(days.first()), style = MaterialTheme.typography.labelMedium)

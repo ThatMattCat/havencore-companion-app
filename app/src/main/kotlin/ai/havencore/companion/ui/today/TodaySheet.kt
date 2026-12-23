@@ -109,7 +109,7 @@ internal fun TodaySheet(detail: TodayDetail, feed: TodayFeed, stale: Boolean, di
             item {
                 val path = if (detail == TodayDetail.Memories) "memory" else "autonomy"
                 val browser = dashboardLink(feed.baseUrl)
-                Button(modifier = Modifier.fillMaxWidth().heightIn(min = HavenTokens.Layout.TouchTarget),
+                HavenButton(modifier = Modifier.fillMaxWidth().heightIn(min = HavenTokens.Layout.TouchTarget),
                     onClick = { browser(path) }) {
                     Text(stringResource(R.string.today_dashboard))
                     Spacer(Modifier.width(Space.sm))

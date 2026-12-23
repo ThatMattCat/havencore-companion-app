@@ -50,7 +50,7 @@ internal fun LoadingCatalog(load: suspend () -> Unit) {
         if (message == null) Banner(BannerSeverity.Progress, label(S.editor_loading))
         else {
             Banner(BannerSeverity.Error, label(message))
-            FilledTonalButton({ attempt++ }, Modifier.heightIn(min = TouchTarget)) {
+            HavenTonalButton({ attempt++ }, Modifier.heightIn(min = TouchTarget)) {
                 Icon(Icons.Rounded.Refresh, null)
                 Spacer(Modifier.width(Space.sm))
                 Text(label(S.display_retry))
@@ -74,7 +74,7 @@ private fun ChoiceMenu(
     var open by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     Box(modifier) {
-        FilledTonalButton({ focus.clearFocus(); open = true }, Modifier.fillMaxWidth(),
+        HavenTonalButton({ focus.clearFocus(); open = true }, Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.medium, contentPadding = PaddingValues(Space.sm)) {
             Text(choices[value] ?: all ?: title, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
             Icon(Icons.Rounded.ExpandMore, title)
@@ -142,7 +142,7 @@ internal fun DevicePicker(
             }
             if (compact) Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) { filterButtons() }
             val cameraButton: @Composable () -> Unit = {
-                FilledTonalButton({ focus.clearFocus(); cameras() }, Modifier.heightIn(min = TouchTarget)) {
+                HavenTonalButton({ focus.clearFocus(); cameras() }, Modifier.heightIn(min = TouchTarget)) {
                     Icon(Icons.Rounded.Videocam, null)
                     Spacer(Modifier.width(Space.sm))
                     Text(label(S.camera_list))

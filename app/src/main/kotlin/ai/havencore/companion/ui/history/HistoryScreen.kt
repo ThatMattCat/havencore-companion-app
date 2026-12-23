@@ -6,6 +6,7 @@ import ai.havencore.companion.net.deviceName
 import ai.havencore.companion.net.rollingSummaryPreview
 import ai.havencore.companion.ui.components.*
 import ai.havencore.companion.ui.theme.HavenTokens
+import ai.havencore.companion.ui.theme.DashboardIcons
 import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -42,10 +43,10 @@ fun HistoryScreen(
     val wall = onBack == null
     CompanionScreen(label(R.string.history_title), onBack, label(R.string.today_back), actions = {
         IconButton(onClick = vm::refresh, enabled = state !is HistoryListState.Loading) {
-            Icon(Icons.Rounded.Refresh, label(R.string.today_refresh))
+            Icon(DashboardIcons.RefreshCw, label(R.string.today_refresh))
         }
         IconButton(onClick = onOpenSettings) {
-            Icon(Icons.Rounded.Settings, label(R.string.today_settings))
+            Icon(DashboardIcons.Settings2, label(R.string.today_settings))
         }
     }) {
         if (wall) {
@@ -60,7 +61,7 @@ fun HistoryScreen(
             label = "history-state") { page ->
             when (page) {
                 HistoryListState.Loading -> LoadingState()
-                HistoryListState.Empty -> EmptyState(Icons.Rounded.ChatBubbleOutline,
+                HistoryListState.Empty -> EmptyState(DashboardIcons.MessagesSquare,
                     label(R.string.history_empty), label(R.string.history_start))
                 is HistoryListState.Failed -> ErrorState(label(R.string.history_error),
                     page.message, onRetry = vm::refresh)
@@ -74,7 +75,7 @@ fun HistoryScreen(
                 }
             }
         }
-        Button(onClick = {
+        HavenButton(onClick = {
             vm.clearLastSessionForNewChat()
             onNew()
         }, modifier = Modifier.padding(Space.lg).fillMaxWidth().heightIn(min = HavenTokens.Layout.TouchTarget)) {
@@ -96,7 +97,7 @@ private fun HistoryRow(row: ConversationSummary, wall: Boolean, onClick: () -> U
     val count = pluralStringResource(R.plurals.home_messages, row.message_count, row.message_count)
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = Space.lg),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
-        AccentDisc(Icons.Rounded.ChatBubbleOutline, MaterialTheme.colorScheme.secondaryContainer,
+        AccentDisc(DashboardIcons.MessagesSquare, MaterialTheme.colorScheme.secondaryContainer,
             MaterialTheme.colorScheme.onSecondaryContainer)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Text(title ?: device ?: row.agent_name.ifBlank { label(R.string.app_name) },

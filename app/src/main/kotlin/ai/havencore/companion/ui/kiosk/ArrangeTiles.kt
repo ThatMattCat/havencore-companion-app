@@ -141,7 +141,7 @@ internal fun ArrangeTiles(
                     } else TextButton(undo, enabled = free && edits.canUndo, modifier = Modifier.heightIn(min = TouchTarget)) {
                         Text(label(S.arrange_undo))
                     }
-                    FilledTonalButton({ details = true }, enabled = free, modifier = Modifier.heightIn(min = TouchTarget),
+                    HavenTonalButton({ details = true }, enabled = free, modifier = Modifier.heightIn(min = TouchTarget),
                         contentPadding = PaddingValues(Space.md), shape = MaterialTheme.shapes.medium) {
                         Text(label(S.arrange_edit))
                     }
@@ -177,7 +177,7 @@ internal fun ArrangeTiles(
                     TextButton(lock, Modifier.heightIn(min = TouchTarget), enabled = free) { Text(label(S.pair_cancel)) }
                 }
                 val saveAndLock: @Composable (Modifier) -> Unit = { modifier ->
-                    Button({ save(true) }, modifier.heightIn(min = TouchTarget), enabled = free && canSave,
+                    HavenButton({ save(true) }, modifier.heightIn(min = TouchTarget), enabled = free && canSave,
                         shape = MaterialTheme.shapes.medium, contentPadding = PaddingValues(Space.sm)) {
                         Text(label(S.display_save), textAlign = TextAlign.Center)
                     }
@@ -193,9 +193,9 @@ internal fun ArrangeTiles(
                         cancel()
                     }
                     val button = (if (compact) Modifier.weight(1f) else Modifier).heightIn(min = TouchTarget)
-                    FilledTonalButton(preview, button, enabled = free, shape = MaterialTheme.shapes.medium,
+                    HavenTonalButton(preview, button, enabled = free, shape = MaterialTheme.shapes.medium,
                         contentPadding = PaddingValues(Space.sm)) { Text(label(S.editor_preview)) }
-                    OutlinedButton({ save(false) }, button, enabled = free && canSave,
+                    HavenOutlinedButton({ save(false) }, button, enabled = free && canSave,
                         shape = MaterialTheme.shapes.medium, contentPadding = PaddingValues(Space.sm)) {
                         Text(label(S.editor_save))
                     }

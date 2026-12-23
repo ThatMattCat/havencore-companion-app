@@ -3,7 +3,6 @@ package ai.havencore.companion.prototype
 import ai.havencore.companion.R.string as S
 import ai.havencore.companion.ui.chat.components.UserBubble
 import ai.havencore.companion.ui.components.*
-import ai.havencore.companion.ui.theme.HavenTokens
 import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -63,7 +62,7 @@ internal fun Chat(voice: Boolean, denied: Boolean, setVoice: (Boolean) -> Unit, 
             }
             UserBubble(label(S.demo_followup))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                Halo()
+                HavenMark()
                 Text(label(S.demo_agent), style = MaterialTheme.typography.titleMedium)
             }
             Text(label(S.demo_script), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Medium)
@@ -82,7 +81,7 @@ internal fun Chat(voice: Boolean, denied: Boolean, setVoice: (Boolean) -> Unit, 
             Surface(shape = MaterialTheme.shapes.extraLarge, color = colors.primaryContainer,
                 modifier = Modifier.fillMaxWidth().padding(vertical = Space.sm)) {
                 Column(Modifier.padding(Space.sm), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Halo()
+                    HavenMark()
                     Text(label(S.demo_listening), style = MaterialTheme.typography.titleMedium)
                     Row {
                         TextButton(onClick = { setVoice(false) }) { Text(label(S.demo_cancel)) }

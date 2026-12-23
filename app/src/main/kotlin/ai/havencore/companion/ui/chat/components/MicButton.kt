@@ -3,11 +3,11 @@ package ai.havencore.companion.ui.chat.components
 import ai.havencore.companion.R
 import ai.havencore.companion.ui.chat.VoiceUi
 import ai.havencore.companion.ui.components.VoiceHalo
+import ai.havencore.companion.ui.theme.DashboardIcons
 import ai.havencore.companion.ui.theme.HavenTokens
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -41,6 +41,7 @@ fun MicButton(
             VoiceHalo(Modifier.matchParentSize(), amplitude / AMPLITUDE_REFERENCE)
         }
         FilledIconButton(onClick = onTap, enabled = enabled, modifier = Modifier.size(HavenTokens.Layout.TouchTarget),
+            shape = if (recording) HavenTokens.Radius.pill else MaterialTheme.shapes.small,
             colors = when {
                 recording -> IconButtonDefaults.filledIconButtonColors(
                     containerColor = MaterialTheme.colorScheme.error,
@@ -49,7 +50,7 @@ fun MicButton(
                 secondary -> IconButtonDefaults.filledTonalIconButtonColors()
                 else -> IconButtonDefaults.filledIconButtonColors()
             }) {
-            Icon(if (recording) Icons.Filled.Stop else Icons.Filled.Mic, stringResource(when (voice) {
+            Icon(if (recording) Icons.Filled.Stop else DashboardIcons.Mic, stringResource(when (voice) {
                 VoiceUi.Recording -> R.string.chat_stop
                 VoiceUi.Speaking -> R.string.chat_interrupt
                 else -> R.string.chat_mic

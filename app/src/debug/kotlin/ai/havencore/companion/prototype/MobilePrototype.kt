@@ -3,13 +3,13 @@ package ai.havencore.companion.prototype
 import ai.havencore.companion.R.string as S
 import ai.havencore.companion.ui.components.Banner
 import ai.havencore.companion.ui.components.BannerSeverity
+import ai.havencore.companion.ui.components.HavenMark
 import ai.havencore.companion.ui.components.StatusPill
 import ai.havencore.companion.ui.theme.HavenCoreTheme
 import ai.havencore.companion.ui.theme.HavenTokens
 import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -23,8 +23,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource as label
@@ -141,25 +139,13 @@ internal fun MobilePrototype(initialFeed: Feed = Feed.Ready, micDenied: Boolean 
 }
 
 @Composable
-internal fun Halo() {
-    val ink = MaterialTheme.colorScheme.primary
-    Canvas(Modifier.size(HavenTokens.Hero.Icon)) {
-        val d = size.minDimension
-        drawCircle(ink.copy(alpha = .12f))
-        drawArc(ink, -45f, 270f, false, center * .28f, size * .72f,
-            style = Stroke(width = d * .09f, cap = StrokeCap.Round))
-        drawCircle(ink, radius = d * .15f)
-    }
-}
-
-@Composable
 internal fun Heading(@StringRes title: Int, trailing: @Composable () -> Unit = {}) {
     Row(
         Modifier.fillMaxWidth().padding(vertical = Space.md),
         horizontalArrangement = Arrangement.spacedBy(Space.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Halo()
+        HavenMark()
         Text(label(title), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.SemiBold)
         trailing()

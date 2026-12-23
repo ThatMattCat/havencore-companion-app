@@ -68,7 +68,7 @@ internal fun VisitHistory(session: VisitSession, open: (CameraAlert) -> Unit) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                 if (cameras.size > 1) {
-                    FilledTonalButton({ choosing = true }, Modifier.weight(1f).heightIn(min = Layout.TouchTarget)) {
+                    HavenTonalButton({ choosing = true }, Modifier.weight(1f).heightIn(min = Layout.TouchTarget)) {
                         Icon(Icons.Rounded.Videocam, null)
                         Text(camera, Modifier.weight(1f).padding(horizontal = Space.sm))
                         Icon(Icons.Rounded.ExpandMore, label(S.visit_choose))
@@ -94,7 +94,7 @@ internal fun VisitHistory(session: VisitSession, open: (CameraAlert) -> Unit) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
         if (page.next != null) item {
-            OutlinedButton(session::older, Modifier.fillMaxWidth().padding(top = Space.md)) {
+            HavenOutlinedButton(session::older, Modifier.fillMaxWidth().padding(top = Space.md)) {
                 Text(label(S.visit_older))
             }
         }
@@ -299,7 +299,7 @@ private fun EvidenceViewer(
         Caption(label(kind, caption))
         Caption(label(S.visit_expires, timestamp(selected.expires_at)))
         session.review?.let { before -> key(before) { ReviewVisit(session, before) } }
-        OutlinedButton({ session.closeMedia() }, Modifier.fillMaxWidth()) { Text(label(S.visit_hide)) }
+        HavenOutlinedButton({ session.closeMedia() }, Modifier.fillMaxWidth()) { Text(label(S.visit_hide)) }
     }
 }
 
@@ -321,7 +321,7 @@ private fun ReviewVisit(session: VisitSession, before: ReviewPreview) {
                 Text(label(S.vis_selected, person.name, person.accessText(), person.id.take(8)))
                 Caption(label(S.vis_label_only))
             } else Caption(label(S.visit_review_ignore))
-            Button({ session.saveReview(before, selected) }, width) {
+            HavenButton({ session.saveReview(before, selected) }, width) {
                 Text(label(if (person == null) S.visit_review_dismiss else S.vis_confirm))
             }
             TextButton({ choice = null }, width) { Text(label(S.vis_cancel)) }
@@ -339,10 +339,10 @@ private fun ReviewVisit(session: VisitSession, before: ReviewPreview) {
             }
         }
         else -> {
-            Button({ choosing = true }, width) {
+            HavenButton({ choosing = true }, width) {
                 Text(label(if (info.person_id == null) S.vis_identify else S.vis_correct))
             }
-            OutlinedButton({ choice = VisitorReview(ReviewAction.Dismiss) }, width) {
+            HavenOutlinedButton({ choice = VisitorReview(ReviewAction.Dismiss) }, width) {
                 Text(label(if (info.person_id == null) S.vis_reject else S.vis_remove))
             }
         }

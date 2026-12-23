@@ -1,6 +1,7 @@
 package ai.havencore.companion.ui.kiosk
 
 import ai.havencore.companion.R.string as S
+import ai.havencore.companion.ui.components.HavenButton
 import ai.havencore.companion.ui.theme.HavenTokens.Layout.TouchTarget
 import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
 import androidx.compose.foundation.layout.*
@@ -58,7 +59,7 @@ internal fun LevelDialog(item: DeviceTile, title: String, live: GridControls, di
             }
         },
         confirmButton = {
-            Button({
+            HavenButton({
                 dismiss()
                 command?.let(live.change)
             }, enabled = command != null, modifier = Modifier.heightIn(min = TouchTarget)) {

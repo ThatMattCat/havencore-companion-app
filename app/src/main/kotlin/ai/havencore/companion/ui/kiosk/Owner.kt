@@ -67,7 +67,7 @@ internal fun WallReview(container: AppContainer) {
             verticalArrangement = Arrangement.spacedBy(Space.lg)) {
             Text(label(S.display_legacy_body))
             DisplaySetupCard()
-            OutlinedButton({
+            HavenOutlinedButton({
                 scope.launch {
                     container.settings.setWallDisplayEnabled(true)
                     WakeWordAutostart.maybeStart(container.appContext)
@@ -83,7 +83,7 @@ internal fun DisplaySetupCard() {
     var setup by remember { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { setup = false }
     SettingsCard(Icons.Rounded.TabletAndroid, label(S.display_name), label(S.display_summary)) {
-        Button({ setup = true }, action) { Text(label(S.display_start)) }
+        HavenButton({ setup = true }, action) { Text(label(S.display_start)) }
     }
     if (setup) {
         val scope = rememberCoroutineScope()
@@ -105,7 +105,7 @@ internal fun DisplaySetupCard() {
                 }
             },
             confirmButton = {
-                Button({
+                HavenButton({
                     busy = true
                     scope.launch {
                         error = withContext(Dispatchers.IO) { runCatching { app.container.display.create(pin) }.isFailure }
@@ -343,7 +343,7 @@ private fun OwnerPanel(
                             editor = true
                         }
                         HorizontalDivider()
-                        OutlinedButton({ navigate(Panel.Exit) }, action, enabled = !controller.claiming) {
+                        HavenOutlinedButton({ navigate(Panel.Exit) }, action, enabled = !controller.claiming) {
                             Text(label(S.display_exit))
                         }
                     }
@@ -353,7 +353,7 @@ private fun OwnerPanel(
                         var busy by remember { mutableStateOf(false) }
                         Text(label(S.display_exit_body))
                         if (error) Banner(BannerSeverity.Error, label(S.display_storage))
-                        Button({
+                        HavenButton({
                             busy = true
                             scope.launch {
                                 error = withContext(Dispatchers.IO) {
@@ -382,7 +382,7 @@ private fun Unlock(store: DisplayStore, granted: () -> Unit) {
     val scope = rememberCoroutineScope()
     Pin(pin) { pin = it }
     error?.let { Banner(BannerSeverity.Error, label(it)) }
-    Button({
+    HavenButton({
         busy = true
         val code = pin
         pin = ""
@@ -422,7 +422,7 @@ private fun OwnerSettings(controller: DisplayController, saved: (DisplayPreferen
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             visualTransformation = PasswordVisualTransformation())
         controller.claimError?.let { Banner(BannerSeverity.Error, label(it)) }
-        Button({ controller.enroll(checkNotNull(origin), name.trim(), token) }, action,
+        HavenButton({ controller.enroll(checkNotNull(origin), name.trim(), token) }, action,
             enabled = origin != null && name.isNotBlank() && token.isNotBlank()) {
             Text(if (origin == null) label(S.display_pair) else label(S.pair_destination, origin))
         }
@@ -433,8 +433,8 @@ private fun OwnerSettings(controller: DisplayController, saved: (DisplayPreferen
         val room = state.room
         if (room == null) {
             Text(label(if (state.connection == Connection.Offline) S.display_offline_body else S.display_assign))
-            if (controller.draft != null) Button(edit, action) { Text(label(S.editor_choose)) }
-            OutlinedButton(controller::refresh, action) { Text(label(S.pair_check)) }
+            if (controller.draft != null) HavenButton(edit, action) { Text(label(S.editor_choose)) }
+            HavenOutlinedButton(controller::refresh, action) { Text(label(S.pair_check)) }
         } else key(room.assignment, room.management, room.revision) {
             if (state.syncFailed) Banner(BannerSeverity.Warning, label(S.remote_sync_failed))
             Arrange(controller, room, saved, edit)
@@ -466,14 +466,14 @@ private fun Arrange(controller: DisplayController, room: Dashboard, saved: (Disp
     val clean = options == live && selected == controller.state.order
     var justSaved by remember { mutableStateOf(false) }
     if (!expanded) {
-        FilledTonalButton(edit, action, enabled = clean && !saving && controller.draft != null) {
+        HavenTonalButton(edit, action, enabled = clean && !saving && controller.draft != null) {
             Icon(Icons.Rounded.DashboardCustomize, null)
             Spacer(Modifier.width(Space.sm))
             Text(label(if (room.dashboard == null) S.editor_choose else S.editor_edit))
         }
         if (!clean) Text(label(S.editor_local), style = MaterialTheme.typography.bodyMedium)
     }
-    OutlinedButton({ expanded = !expanded }, action.semantics { stateDescription = disclosure }) {
+    HavenOutlinedButton({ expanded = !expanded }, action.semantics { stateDescription = disclosure }) {
         Icon(Icons.Rounded.BrightnessMedium, null)
         Spacer(Modifier.width(Space.sm))
         Text(label(S.display_options), Modifier.weight(1f))
@@ -487,7 +487,7 @@ private fun Arrange(controller: DisplayController, room: Dashboard, saved: (Disp
             CameraConsent(room, options) { options = it }
             var preview by remember { mutableStateOf(false) }
             val draft = controller.draft
-            OutlinedButton({ preview = true }, action, enabled = draft != null && !saving) {
+            HavenOutlinedButton({ preview = true }, action, enabled = draft != null && !saving) {
                 Icon(Icons.Rounded.Dashboard, null)
                 Spacer(Modifier.width(Space.sm))
                 Text(label(S.grid_preview))
@@ -545,6 +545,6 @@ private fun Arrange(controller: DisplayController, room: Dashboard, saved: (Disp
     }
     val canSave = controller.state.pending == null && options.valid() && !saving
     if (justSaved && clean) Banner(BannerSeverity.Info, label(S.display_saved), icon = Icons.Rounded.Check)
-    if (!clean) OutlinedButton({ save(false) }, action, enabled = canSave) { Text(label(S.editor_save)) }
-    Button({ save(true) }, action, enabled = canSave) { Text(label(S.display_save)) }
+    if (!clean) HavenOutlinedButton({ save(false) }, action, enabled = canSave) { Text(label(S.editor_save)) }
+    HavenButton({ save(true) }, action, enabled = canSave) { Text(label(S.display_save)) }
 }

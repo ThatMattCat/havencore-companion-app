@@ -109,7 +109,7 @@ private fun MediaPicker(vm: VisionViewModel, enabled: Boolean) {
     val button = Modifier.heightIn(min = HavenTokens.Layout.TouchTarget)
     Row(Modifier.fillMaxWidth().padding(vertical = Space.sm),
         horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedButton({
+        HavenOutlinedButton({
             val cameraPermission = Manifest.permission.CAMERA
             if (ContextCompat.checkSelfPermission(ctx, cameraPermission) == PackageManager.PERMISSION_GRANTED)
                 launchCamera() else permission.launch(cameraPermission)
@@ -120,7 +120,7 @@ private fun MediaPicker(vm: VisionViewModel, enabled: Boolean) {
             }
             Text(label(S.vision_camera))
         }
-        FilledTonalButton({
+        HavenTonalButton({
             runCatching { picker.launch(arrayOf("image/*", "video/mp4", "video/webm")) }
                 .onFailure { vm.error = S.vision_import_error }
         }, button.weight(1f), enabled, contentPadding = PaddingValues(Space.sm)) {

@@ -2,8 +2,7 @@ package ai.havencore.companion
 
 import ai.havencore.companion.net.TodayApi
 import ai.havencore.companion.pairing.*
-import ai.havencore.companion.ui.theme.HavenLightColors
-import ai.havencore.companion.ui.theme.HavenDarkColors
+import ai.havencore.companion.ui.theme.*
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.ui.graphics.luminance
@@ -156,7 +155,9 @@ class OperationsTest {
             with(scheme) {
                 val pairs = listOf(onPrimary to primary, onSecondaryContainer to secondaryContainer,
                     onTertiaryContainer to tertiaryContainer, onSurface to surface, onSurfaceVariant to background,
-                    primary to background, primary to surface, secondary to background, secondary to surface)
+                    primary to background, primary to surface, secondary to background, secondary to surface,
+                    onAction to action, onPrimaryContainer to primaryContainer, secondary to surfaceContainerLow,
+                    mint to surface, blue to surface, tertiary to surface, onErrorContainer to errorContainer)
                 pairs.forEach { (ink, paper) ->
                     val a = ink.luminance()
                     val b = paper.luminance()

@@ -41,7 +41,7 @@ private val action = Modifier.fillMaxWidth().heightIn(min = Layout.TouchTarget)
 @Composable
 internal fun DisplayManagementButton(controller: PairingController, origin: String, id: String) {
     var open by rememberSaveable(origin, id) { mutableStateOf(false) }
-    OutlinedButton({ open = true }, action) {
+    HavenOutlinedButton({ open = true }, action) {
         Icon(Icons.Rounded.TabletAndroid, null)
         Spacer(Modifier.width(Space.sm))
         Text(label(S.remote_title))
@@ -255,7 +255,7 @@ private fun DisplayEditor(
         Text(label(S.remote_clock), style = type.titleLarge, modifier = Modifier.semantics { heading() })
         ClockChoices(draft.applyTo(DisplayPreferences())) { change(it.appearance()) }
         Text(label(S.remote_local), style = type.bodySmall, color = colors.secondary)
-        Button({ send(draft) }, action, enabled = draft != reported, shape = MaterialTheme.shapes.large) {
+        HavenButton({ send(draft) }, action, enabled = draft != reported, shape = MaterialTheme.shapes.large) {
             Text(label(S.remote_apply, display.label), textAlign = TextAlign.Center)
         }
     }

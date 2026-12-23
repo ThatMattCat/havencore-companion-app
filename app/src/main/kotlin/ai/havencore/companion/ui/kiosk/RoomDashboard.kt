@@ -183,7 +183,7 @@ private fun Recovery(state: DisplayState, refresh: () -> Unit) {
             if (state.progress != null) RequestReport(state)
             else state.notice?.let { Banner(BannerSeverity.Warning, label(it)) }
             if (state.pairingId != null) {
-                Button(refresh, Modifier.heightIn(min = Layout.TouchTarget)) { Text(label(S.display_retry)) }
+                HavenButton(refresh, Modifier.heightIn(min = Layout.TouchTarget)) { Text(label(S.display_retry)) }
             }
         }
     }

@@ -72,7 +72,7 @@ fun AssistOverlay(
                         Phase.Listening -> {
                             MicLevelHero(amplitudeFlow)
                             MicLevelEqualizer(amplitudeFlow)
-                            FilledTonalButton(onClick = onStopMic,
+                            HavenTonalButton(onClick = onStopMic,
                                 modifier = Modifier.heightIn(min = HavenTokens.Layout.TouchTarget)) {
                                 Icon(Icons.Rounded.Stop, null)
                                 Spacer(Modifier.width(Space.sm))
@@ -111,7 +111,7 @@ fun AssistOverlay(
                                 else -> state.errorMessage ?: label(R.string.assist_unknown)
                             })
                             if (permission) {
-                                Button(onClick = onOpenApp) { Text(label(R.string.assist_open)) }
+                                HavenButton(onClick = onOpenApp) { Text(label(R.string.assist_open)) }
                             } else {
                                 TextButton(onClick = onDismiss) { Text(label(R.string.assist_dismiss)) }
                             }

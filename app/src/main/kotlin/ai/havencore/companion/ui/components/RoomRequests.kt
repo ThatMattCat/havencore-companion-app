@@ -116,7 +116,7 @@ internal fun RoomRequests(source: String?, targets: List<RoomTarget>, wide: Bool
                 if (query.isNotBlank()) Text(label(S.request_hint), style = MaterialTheme.typography.bodyMedium)
                 RoomIntent.entries.forEach { intent ->
                     val phrase = label(intent.title)
-                    OutlinedButton({ query = phrase }, Modifier.fillMaxWidth().heightIn(min = Layout.TouchTarget)) {
+                    HavenOutlinedButton({ query = phrase }, Modifier.fillMaxWidth().heightIn(min = Layout.TouchTarget)) {
                         Text(phrase)
                     }
                 }
@@ -136,7 +136,7 @@ internal fun RoomRequests(source: String?, targets: List<RoomTarget>, wide: Bool
                     if (on == null) Text(target.temperature.orEmpty(), style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.primary)
                     else if (on == target.power) Text(label(if (on) S.room_on else S.room_off))
-                    else Button({
+                    else HavenButton({
                         open = false
                         change(target, on, source != null && request.destination == null)
                     }, Modifier.fillMaxWidth().heightIn(min = Layout.TouchTarget)) {

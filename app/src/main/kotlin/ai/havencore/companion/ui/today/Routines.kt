@@ -180,11 +180,11 @@ private fun RoutineList(
                                     SectionTitle(S.auto_agenda)
                                     Caption(label(S.home_schedule_count, items.count { it.enabled }, items.size))
                                 }
-                                if (page.manage && page.reminders && !large) FilledTonalButton({ vm.edit(ScheduleDraft()) }, enabled = !vm.saving) {
+                                if (page.manage && page.reminders && !large) HavenTonalButton({ vm.edit(ScheduleDraft()) }, enabled = !vm.saving) {
                                     Text(label(S.auto_create))
                                 }
                             }
-                            if (page.manage && page.reminders && large) FilledTonalButton({ vm.edit(ScheduleDraft()) }, routineButton) {
+                            if (page.manage && page.reminders && large) HavenTonalButton({ vm.edit(ScheduleDraft()) }, routineButton) {
                                 Text(label(S.auto_create))
                             }
                             if (items.isEmpty()) EmptyState(Icons.Rounded.EventAvailable, label(S.home_no_agenda))
@@ -218,7 +218,7 @@ private fun RoutineList(
                     }
                     RoutineSection.Engine -> item {
                         if (page.admin) {
-                            OutlinedButton({
+                            HavenOutlinedButton({
                                 vm.preview(ScheduleChange(if (status.paused) "resume" else "pause", revision = page.revision))
                             }, routineButton) { Text(label(if (status.paused) S.auto_resume else S.auto_pause)) }
                         }
@@ -281,8 +281,8 @@ private fun TaskDetail(task: PhoneTask, close: () -> Unit, submit: (Boolean) -> 
     RoutineTitle(task.name(), close)
     if (task.body.isNotBlank() && task.body != task.title) Text(task.body)
     Caption(task.caption())
-    if (task.state != "done") Button({ submit(true) }, routineButton) { Text(label(S.reminder_done)) }
+    if (task.state != "done") HavenButton({ submit(true) }, routineButton) { Text(label(S.reminder_done)) }
     if (task.state in listOf("queued", "posted")) {
-        OutlinedButton({ submit(false) }, routineButton) { Text(label(S.reminder_snooze)) }
+        HavenOutlinedButton({ submit(false) }, routineButton) { Text(label(S.reminder_snooze)) }
     }
 }

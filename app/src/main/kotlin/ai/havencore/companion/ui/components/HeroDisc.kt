@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,7 +56,7 @@ fun HeroDisc(
 
 /**
  * Inline-sized variant of `HeroDisc` for leading positions in cards
- * and list rows — same circle-with-icon pattern, just smaller and
+ * and list rows — rounded dashboard tile, just smaller and
  * without the outer halo box. Default size matches a comfortable
  * card-leading visual weight (32 dp disc, 18 dp icon).
  */
@@ -71,7 +72,7 @@ fun AccentDisc(
     Box(
         modifier = Modifier
             .size(size)
-            .clip(CircleShape)
+            .clip(MaterialTheme.shapes.small)
             .background(discColor),
         contentAlignment = Alignment.Center,
     ) {

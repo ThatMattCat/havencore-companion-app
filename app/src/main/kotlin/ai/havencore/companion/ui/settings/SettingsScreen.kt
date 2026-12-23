@@ -10,6 +10,8 @@ import ai.havencore.companion.ui.components.AnimatedSwap
 import ai.havencore.companion.ui.components.Banner
 import ai.havencore.companion.ui.components.BannerSeverity
 import ai.havencore.companion.ui.components.CompanionScreen
+import ai.havencore.companion.ui.components.HavenButton
+import ai.havencore.companion.ui.components.HavenOutlinedButton
 import ai.havencore.companion.ui.theme.HavenTokens
 import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
 import ai.havencore.companion.voice.DefaultAssistantHelper
@@ -24,6 +26,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -110,7 +113,7 @@ internal fun SettingsScreen(vm: SettingsViewModel, pairing: PairingController?, 
             )
 
             if (initialSetup && config.baseUrl.isNotBlank()) {
-                Button(onClick = onBack, enabled = !changed, modifier = Modifier.fillMaxWidth()) {
+                HavenButton(onClick = onBack, enabled = !changed, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.settings_continue))
                 }
             }
@@ -184,13 +187,14 @@ internal fun SettingsCard(
     val colors = MaterialTheme.colorScheme
     val header = if (expandable) Modifier.clickable(role = Role.Button) { expanded = !expanded }
         .semantics { stateDescription = status } else Modifier
-    Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+    Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(HavenTokens.Layout.Border, colors.outlineVariant),
         color = if (expandable) colors.surface else colors.primaryContainer.copy(alpha = 0.5f),
         contentColor = colors.onSurface) {
         Column(Modifier.animateContentSize(tween(HavenTokens.Motion.Slow))) {
             Row(header.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.md),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
-                AccentDisc(icon, colors.secondaryContainer, colors.onSecondaryContainer)
+                AccentDisc(icon, colors.primaryContainer, colors.onPrimaryContainer)
                 Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
                 if (expandable) Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
             }
@@ -245,8 +249,8 @@ private fun ConnectionCard(
             modifier = Modifier.fillMaxWidth(),
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-            Button(onClick = onSave, enabled = valid && changed) { Text(stringResource(R.string.settings_save)) }
-            OutlinedButton(
+            HavenButton(onClick = onSave, enabled = valid && changed) { Text(stringResource(R.string.settings_save)) }
+            HavenOutlinedButton(
                 onClick = onTest,
                 enabled = valid && !changed && ping !is PingState.InFlight,
             ) {
@@ -504,7 +508,7 @@ private fun PermissionRow(title: String, explanation: String, request: (() -> Un
     Text(title, style = MaterialTheme.typography.titleSmall)
     Text(explanation, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
     if (request != null) {
-        OutlinedButton(onClick = request) { Text(stringResource(R.string.settings_allow)) }
+        HavenOutlinedButton(onClick = request) { Text(stringResource(R.string.settings_allow)) }
     }
     HorizontalDivider()
 }
@@ -618,7 +622,7 @@ private fun DefaultAssistantCard(
 ) {
     SettingsCard(Icons.Rounded.RecordVoiceOver, stringResource(R.string.settings_assist)) {
         Text(stringResource(if (held) R.string.settings_held else R.string.assist_body))
-        OutlinedButton(onClick = onLaunchPicker) {
+        HavenOutlinedButton(onClick = onLaunchPicker) {
             Text(stringResource(if (held) R.string.settings_manage else R.string.assist_setup))
         }
     }

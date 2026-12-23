@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -93,7 +92,7 @@ fun ErrorState(
             modifier = Modifier.padding(top = HavenTokens.Spacing.sm),
         )
         if (onRetry != null) {
-            Button(
+            HavenButton(
                 onClick = onRetry,
                 modifier = Modifier.padding(top = HavenTokens.Spacing.lg),
             ) {

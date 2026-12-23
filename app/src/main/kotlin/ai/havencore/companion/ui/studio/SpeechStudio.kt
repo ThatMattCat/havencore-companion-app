@@ -101,7 +101,7 @@ internal fun StudioAction(title: String, enabled: Boolean, description: String? 
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.xs)) {
         description?.let { Text(it, style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        Button(onClick = { focus.clearFocus(); action() }, enabled = enabled,
+        HavenButton(onClick = { focus.clearFocus(); action() }, enabled = enabled,
             modifier = Modifier.fillMaxWidth().heightIn(min = HavenTokens.Layout.TouchTarget)) { Text(title) }
     }
 }
@@ -180,7 +180,7 @@ private fun <T> Choice(title: String, options: List<T>, current: T, enabled: Boo
                        display: @Composable (T) -> String, select: (T) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier) {
-        OutlinedButton({ expanded = true }, Modifier.fillMaxWidth().heightIn(min = HavenTokens.Layout.TouchTarget),
+        HavenOutlinedButton({ expanded = true }, Modifier.fillMaxWidth().heightIn(min = HavenTokens.Layout.TouchTarget),
             enabled = enabled, contentPadding = PaddingValues(horizontal = Space.md)) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.labelSmall)
@@ -244,14 +244,14 @@ internal fun Export(
         if (it != null) onSave(it)
     }
     Row(Modifier.fillMaxWidth().padding(vertical = Space.sm), horizontalArrangement = Arrangement.spacedBy(Space.md)) {
-        Button({
+        HavenButton({
             runCatching { save.launch("HavenCore.${file.extension}") }.onFailure { saveFailed() }
         }, Modifier.weight(1f).heightIn(min = HavenTokens.Layout.TouchTarget)) {
             Icon(Icons.Rounded.Download, null)
             Spacer(Modifier.width(Space.sm))
             Text(label(S.studio_save))
         }
-        OutlinedButton({
+        HavenOutlinedButton({
             runCatching { ctx.startActivity(Intent.createChooser(share(), null)) }
                 .onFailure { shareFailed() }
         }, Modifier.weight(1f).heightIn(min = HavenTokens.Layout.TouchTarget)) {

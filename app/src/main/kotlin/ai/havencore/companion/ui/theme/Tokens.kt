@@ -18,7 +18,9 @@ object HavenTokens {
 
     object Layout {
         val ReadingWidth = 600.dp
+        val StatPairMin = 328.dp
         val TouchTarget = 48.dp
+        val Border = 1.dp
         val VoiceControl = 56.dp
         val DetailHeight = 200.dp
     }
@@ -35,7 +37,7 @@ object HavenTokens {
         val TwoColumns = 352.dp
         val ThreeColumns = 672.dp
         val FourColumns = 864.dp
-        val Border = 1.dp
+        val Border = Layout.Border
     }
 
     object Spacing {
@@ -48,11 +50,11 @@ object HavenTokens {
     }
 
     object Radius {
-        val xs: Dp = 4.dp
-        val sm: Dp = 8.dp
-        val md: Dp = 12.dp
-        val lg: Dp = 20.dp
-        val xl: Dp = 28.dp
+        val xs: Dp = 6.dp
+        val sm: Dp = 10.dp
+        val md: Dp = 15.dp
+        val lg: Dp = 19.dp
+        val xl: Dp = 24.dp
 
         val pill: Shape = RoundedCornerShape(50)
         val sheetTop: Shape = RoundedCornerShape(topStart = xl, topEnd = xl)
@@ -60,7 +62,7 @@ object HavenTokens {
 
     object Motion {
         const val Instant: Int = 100
-        const val Fast: Int = 150
+        const val Fast: Int = 160
         const val Standard: Int = 200
         const val Slow: Int = 220
         const val MoonDrift: Int = 5_600

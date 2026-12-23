@@ -5,6 +5,7 @@ import ai.havencore.companion.R.string as S
 import ai.havencore.companion.pairing.DisplayCommand
 import ai.havencore.companion.ui.components.Banner
 import ai.havencore.companion.ui.components.BannerSeverity
+import ai.havencore.companion.ui.components.HavenButton
 import ai.havencore.companion.ui.theme.HavenTokens.Layout
 import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
 import androidx.compose.foundation.clickable
@@ -162,13 +163,13 @@ internal fun RequestResults(review: DashboardReview, send: (List<DisplayCommand>
                         horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                         Icon(Icons.Rounded.CheckCircle, null, tint = colors.primary)
                         Text(title, color = colors.primary, style = type.titleMedium)
-                    } else Button({ send(listOf(command)) }, Modifier.fillMaxWidth().heightIn(min = Layout.TouchTarget)) {
+                    } else HavenButton({ send(listOf(command)) }, Modifier.fillMaxWidth().heightIn(min = Layout.TouchTarget)) {
                         Text(label(S.room_metadata, title, item.title), textAlign = TextAlign.Center)
                     }
                 }
             }
         }
-        if (together) Button({ send(review.commands) }, Modifier.fillMaxWidth().heightIn(min = Layout.TouchTarget)) {
+        if (together) HavenButton({ send(review.commands) }, Modifier.fillMaxWidth().heightIn(min = Layout.TouchTarget)) {
             Text(label(if (review.commands.first().power == true) S.selene_confirm_on else S.selene_confirm_off,
                 review.commands.size), textAlign = TextAlign.Center)
         }

@@ -4,6 +4,8 @@ import ai.havencore.companion.R.string as S
 import ai.havencore.companion.pairing.HomeEntity
 import ai.havencore.companion.ui.components.Banner
 import ai.havencore.companion.ui.components.BannerSeverity
+import ai.havencore.companion.ui.components.HavenButton
+import ai.havencore.companion.ui.components.HavenOutlinedButton
 import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -97,12 +99,12 @@ internal fun DeviceDetail(entity: HomeEntity, vm: RoomViewModel, dismiss: () -> 
                         steps = if (count <= 10) count - 2 else 0,
                         modifier = Modifier.semantics { contentDescription = title; stateDescription = value })
                 }
-                Button(onClick = { vm.change(entity, true, level) }, modifier = Modifier.fillMaxWidth(),
+                HavenButton(onClick = { vm.change(entity, true, level) }, modifier = Modifier.fillMaxWidth(),
                     enabled = state.writable && (!on || entity.level != level)) {
                     Text(label(if (on) S.room_set else S.room_set_on, level))
                 }
             }
-            if (entity.power_control) OutlinedButton(onClick = { vm.change(entity, !on) }, modifier = Modifier.fillMaxWidth(),
+            if (entity.power_control) HavenOutlinedButton(onClick = { vm.change(entity, !on) }, modifier = Modifier.fillMaxWidth(),
                 enabled = state.writable) {
                 Icon(Icons.Rounded.PowerSettingsNew, null)
                 Spacer(Modifier.width(Space.sm))

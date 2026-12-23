@@ -76,7 +76,7 @@ internal fun Coverage(session: VisitorSession, person: Person, gallery: FaceGall
     if (gallery.capture_cameras.isNotEmpty()) {
         var guiding by remember { mutableStateOf(false) }
         if (!guiding) {
-            Button({ guiding = true }, full) {
+            HavenButton({ guiding = true }, full) {
                 Icon(Icons.Rounded.PhotoCamera, null)
                 Spacer(Modifier.width(Space.sm))
                 Text(label(S.gallery_start))
@@ -104,7 +104,7 @@ internal fun Coverage(session: VisitorSession, person: Person, gallery: FaceGall
                 }
             }
             Consent(label(S.gallery_tag), hat) { hat = it }
-            Button({ camera?.let { session.capture(it, hat) } }, full, enabled = camera != null) {
+            HavenButton({ camera?.let { session.capture(it, hat) } }, full, enabled = camera != null) {
                 Text(label(S.gallery_capture))
             }
             TextButton({ guiding = false }, full) { Text(label(S.vis_cancel)) }
@@ -154,12 +154,12 @@ internal fun Reference(session: VisitorSession, person: Person) {
         else Caption(views(requireNotNull(selected?.preview?.conditions).tags))
     }
     Consent(label(S.gallery_consent, person.name), consent) { consent = it }
-    Button({ session.decideReference(true) }, full, enabled = consent && !session.loading) {
+    HavenButton({ session.decideReference(true) }, full, enabled = consent && !session.loading) {
         Text(label(S.vis_learn))
     }
     if (suggestion != null) {
         Caption(label(S.gallery_suggested_note))
-        OutlinedButton({ session.decideReference(false) }, full) { Text(label(S.gallery_skip)) }
+        HavenOutlinedButton({ session.decideReference(false) }, full) { Text(label(S.gallery_skip)) }
     }
     TextButton(session::coverage, full) { Text(label(if (selected != null) S.gallery_discard else S.vis_cancel)) }
 }

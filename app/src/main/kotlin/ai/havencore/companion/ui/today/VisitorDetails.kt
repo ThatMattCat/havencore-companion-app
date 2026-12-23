@@ -102,7 +102,7 @@ internal fun VisitorDetail(session: VisitorSession, panel: VisitorPanel) {
                     Text(if (seconds < 5) label(S.vis_now) else label(S.vis_fetched, seconds),
                         style = MaterialTheme.typography.titleMedium)
                     Caption(label(S.vis_age_unknown))
-                    Button({ session.view(camera) }, actionWidth) { Text(label(S.vis_refresh)) }
+                    HavenButton({ session.view(camera) }, actionWidth) { Text(label(S.vis_refresh)) }
                 }
                 VisitorPanel.Profile -> if (person != null) Profile(session, person)
                 VisitorPanel.Event -> if (event != null) DetectionInfo(session, event)
@@ -159,14 +159,14 @@ private fun DetectionInfo(session: VisitorSession, event: Detection) {
         }
     }
     if (session.canReview && !session.loading) {
-        Button(session::reviewFace, actionWidth) {
+        HavenButton(session::reviewFace, actionWidth) {
             Icon(Icons.Rounded.PersonSearch, null)
             Spacer(Modifier.width(Space.sm))
             Text(label(if (event.review_state == "rejected" || session.photoUnavailable(event))
                 S.vis_check_undo else S.vis_review))
         }
         if (event.group_revision != null) {
-            OutlinedButton(session::suggestions, actionWidth) { Text(label(S.vis_related)) }
+            HavenOutlinedButton(session::suggestions, actionWidth) { Text(label(S.vis_related)) }
         }
     }
 }
@@ -195,19 +195,19 @@ private fun ReviewActions(session: VisitorSession, info: ReviewDetails) {
     val actions = info.actions
     if (ReviewAction.Label in actions || ReviewAction.Correct in actions) {
         Caption(label(S.vis_label_only))
-        Button(session::identify, actionWidth) {
+        HavenButton(session::identify, actionWidth) {
             Text(label(if (ReviewAction.Correct in actions) S.vis_correct else S.vis_identify))
         }
     }
     if (ReviewAction.Dismiss in actions) {
-        OutlinedButton({ session.confirm(VisitorReview(ReviewAction.Dismiss)) }, actionWidth) {
+        HavenOutlinedButton({ session.confirm(VisitorReview(ReviewAction.Dismiss)) }, actionWidth) {
             Text(label(if (info.person_id != null) S.vis_remove else S.vis_reject))
         }
     }
     if (ReviewAction.AddReference in actions) {
         HorizontalDivider()
         Caption(label(S.vis_learn_detail, info.person_name!!))
-        OutlinedButton({ session.confirm(VisitorReview(ReviewAction.AddReference)) }, actionWidth) {
+        HavenOutlinedButton({ session.confirm(VisitorReview(ReviewAction.AddReference)) }, actionWidth) {
             Text(label(S.vis_learn))
         }
     }
@@ -242,7 +242,7 @@ private fun ConfirmReview(session: VisitorSession, info: ReviewDetails, choice: 
     }
     Banner(if (learn || info.embedding_contributed) BannerSeverity.Warning else BannerSeverity.Info,
         if (info.embedding_contributed) explanation + " " + label(S.vis_retract) else explanation)
-    Button(session::submit, actionWidth) {
+    HavenButton(session::submit, actionWidth) {
         Text(label(when (choice.action) {
             ReviewAction.Dismiss -> S.vis_reject
             ReviewAction.AddReference -> S.vis_learn
@@ -260,7 +260,7 @@ private fun Profile(session: VisitorSession, person: Person) {
     Caption(person.lastSeen())
     Caption(label(S.vis_profile_since, localTime(person.created_at.asInstant())))
     person.notes?.takeIf { it.isNotBlank() }?.let { Text(it) }
-    FilledTonalButton(session::coverage, actionWidth) {
+    HavenTonalButton(session::coverage, actionWidth) {
         Icon(Icons.Rounded.PersonSearch, null)
         Spacer(Modifier.width(Space.sm))
         Text(label(S.gallery_title))
@@ -295,14 +295,14 @@ private fun ChoosePerson(session: VisitorSession) {
         OutlinedTextField(input, { if (it.length <= 200) input = it }, Modifier.fillMaxWidth(),
             label = { Text(label(S.vis_name)) }, singleLine = true, isError = duplicate)
         if (duplicate) Caption(label(S.vis_same_name), MaterialTheme.colorScheme.error)
-        Button({ session.confirm(VisitorReview(action, name = input.trim())) }, actionWidth,
+        HavenButton({ session.confirm(VisitorReview(action, name = input.trim())) }, actionWidth,
             enabled = input.isNotBlank() && input.length <= 200 && input.none(Char::isISOControl) && !duplicate) {
             Text(label(S.vis_next))
         }
         TextButton({ new = false }, actionWidth) { Text(label(S.vis_existing)) }
     } else {
         Search(input, S.vis_search) { input = it }
-        FilledTonalButton({ new = true }, actionWidth) { Text(label(S.vis_new)) }
+        HavenTonalButton({ new = true }, actionWidth) { Text(label(S.vis_new)) }
         val matches = session.people.filter { it.id != session.event?.person_id && it.name.contains(input.trim(), true) }
         if (matches.isEmpty()) Caption(label(S.home_none))
         matches.forEach { person ->
@@ -339,5 +339,5 @@ private fun EventFilters(session: VisitorSession) {
                 label = { Text(limit.toString()) })
         }
     }
-    Button({ session.refresh(query) }, actionWidth) { Text(label(S.vis_apply)) }
+    HavenButton({ session.refresh(query) }, actionWidth) { Text(label(S.vis_apply)) }
 }

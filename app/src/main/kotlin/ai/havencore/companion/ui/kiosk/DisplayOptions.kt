@@ -4,6 +4,7 @@ import ai.havencore.companion.R.string as S
 import ai.havencore.companion.pairing.*
 import ai.havencore.companion.ui.components.Banner
 import ai.havencore.companion.ui.components.BannerSeverity
+import ai.havencore.companion.ui.components.HavenTonalButton
 import ai.havencore.companion.ui.theme.HavenTokens.Layout
 import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
 import androidx.compose.foundation.layout.*
@@ -133,7 +134,7 @@ private fun <T> Choice(title: String, value: T, choices: Map<T, String>, select:
     var open by remember { mutableStateOf(false) }
     val description = choices[value] ?: label(S.room_unavailable)
     Box {
-        FilledTonalButton({ open = true }, shape = MaterialTheme.shapes.large,
+        HavenTonalButton({ open = true }, shape = MaterialTheme.shapes.large,
             modifier = Modifier.fillMaxWidth().heightIn(min = Layout.TouchTarget)) {
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
                 Text(title, style = MaterialTheme.typography.labelLarge)

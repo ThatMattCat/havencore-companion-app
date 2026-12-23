@@ -53,10 +53,10 @@ internal fun WildlifeGallery(session: VisitSession, recap: VisitRecap) {
                 }
                 if (recap.gaps > 0) Banner(BannerSeverity.Info, label(S.recap_gaps, recap.gaps))
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                    OutlinedButton({ session.showRecap(recap.since) }, Modifier.weight(1f).heightIn(min = Layout.TouchTarget)) {
+                    HavenOutlinedButton({ session.showRecap(recap.since) }, Modifier.weight(1f).heightIn(min = Layout.TouchTarget)) {
                         Text(label(S.recap_earlier))
                     }
-                    FilledTonalButton({ session.showRecap() }, Modifier.weight(1f).heightIn(min = Layout.TouchTarget)) {
+                    HavenTonalButton({ session.showRecap() }, Modifier.weight(1f).heightIn(min = Layout.TouchTarget)) {
                         Text(label(S.recap_latest))
                     }
                 }
@@ -105,7 +105,7 @@ private fun Preview(session: VisitSession, frame: WildlifeFrame) {
     val full = Modifier.fillMaxWidth().heightIn(min = Layout.TouchTarget)
     Column(Modifier.padding(top = Space.sm), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
         if (session.frame != frame) {
-            OutlinedButton({ session.preview(frame) }, full) { Text(label(S.recap_preview)) }
+            HavenOutlinedButton({ session.preview(frame) }, full) { Text(label(S.recap_preview)) }
         } else {
             val image = session.image
             when {
@@ -117,7 +117,7 @@ private fun Preview(session: VisitSession, frame: WildlifeFrame) {
                     Caption(label(S.visit_expires, timestamp(image.expires.toString())))
                 }
             }
-            OutlinedButton(session::hidePreview, full) { Text(label(S.visit_hide)) }
+            HavenOutlinedButton(session::hidePreview, full) { Text(label(S.visit_hide)) }
         }
     }
 }

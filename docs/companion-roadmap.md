@@ -27,6 +27,29 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **HavenCore dashboard design, 2026-12-23 UTC.** The [Android icon](mobile-design.md#android-icon)
+  uses the dashboard's house and diamond. Home, chat, assistant replies,
+  voice and kiosk share the full-color artwork. Themed launchers and
+  notifications use a transparent diamond. The [design system](design-system.md)
+  maps the violet palette, DM Sans, Lucide icons, panels and controls
+  to native Android components. Updated the owner and phone guides
+  with the cabin on [Home](mobile-design.md#home-dashboard), shortcuts,
+  chat, voice and activity captures. System remains the default, with
+  light, dark and optional wallpaper colors.
+  - JDK 17 and SDK 35 debug assembly passed. Lint had ten existing
+    warnings and no errors. After an interrupted combined run, four
+    offline batches passed all 486 tests across 38 classes. Checked
+    launcher masks, small notification cutouts, text contrast, Home
+    tiles and search, and opening chat without sending. The inventory
+    still covers 20 dashboard pages and 186 route references.
+  - Compared synthetic Android 35 Robolectric renders before and after
+    across phone, voice, tablet and kiosk screens. Checked 320 dp at
+    130% text, 390 dp light and dark, 480 dp with wallpaper colors,
+    800 dp and landscape kiosk layouts. Stacked narrow tiles to keep
+    labels legible and corrected selected text under dynamic color.
+    No installation, live data or notification delivery. Real launcher
+    masks, splash timing, gesture and keyboard insets, one-handed use,
+    TalkBack and animation and audio timing remain hardware checks.
 - **CAM-21e, 2026-12-23 UTC.** [Camera visits](mobile-design.md#camera-visits)
   adds measured movement, an accessible text timeline, in-memory
   clip seeking and explanations for individual face decisions. The

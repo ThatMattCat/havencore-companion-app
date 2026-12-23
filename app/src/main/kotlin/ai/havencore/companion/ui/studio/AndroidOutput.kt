@@ -100,7 +100,7 @@ private fun AudioPicker(sender: AudioSender, source: OutputClip, id: String, ori
                 Modifier.semantics { contentDescription = title }, valueRange = 1f..limit.toFloat())
             Text(label(S.audio_ceiling, limit), color = MaterialTheme.colorScheme.secondary)
             Banner(BannerSeverity.Warning, label(S.audio_public, origin))
-            Button({ sender.play(source, id, selected, level) }, action) { Text(label(S.audio_send, selected.size)) }
+            HavenButton({ sender.play(source, id, selected, level) }, action) { Text(label(S.audio_send, selected.size)) }
             TextButton({ review = false }, action) { Text(label(S.audio_edit)) }
             return
         }
@@ -115,12 +115,12 @@ private fun AudioPicker(sender: AudioSender, source: OutputClip, id: String, ori
                 TargetRow(row, choose = { selected = if (chosen) selected - row else selected + row },
                     enabled = row.available && (chosen || selected.size < 8), selected = chosen)
             }
-            Button({ review = true }, action, enabled = selected.isNotEmpty()) {
+            HavenButton({ review = true }, action, enabled = selected.isNotEmpty()) {
                 Text(label(S.audio_review, selected.size))
             }
         }
     }
-    OutlinedButton({ refresh++ }, action) { Text(label(S.today_refresh)) }
+    HavenOutlinedButton({ refresh++ }, action) { Text(label(S.today_refresh)) }
 }
 
 @Composable
@@ -165,12 +165,12 @@ private fun AudioStatus(sender: AudioSender, route: AudioRoute) {
             BannerSeverity.Warning else BannerSeverity.Info, label(sender.phase),
             Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     }
-    if (!sender.done) Button({ sender.watch(stop = true) }, action, enabled = !sender.busy) {
+    if (!sender.done) HavenButton({ sender.watch(stop = true) }, action, enabled = !sender.busy) {
         Icon(Icons.Rounded.Stop, null)
         Spacer(Modifier.width(Space.sm))
         Text(label(S.audio_stop_all))
     }
-    if (sender.uncertain) OutlinedButton({ sender.watch() }, action) { Text(label(S.speaker_check)) }
+    if (sender.uncertain) HavenOutlinedButton({ sender.watch() }, action) { Text(label(S.speaker_check)) }
     route.targets.forEach { target ->
         TargetRow(target, if (sender.uncertain) null else sender.tracks.find { it.id == target.id })
     }
