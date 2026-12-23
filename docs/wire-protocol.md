@@ -500,11 +500,34 @@ All paths below are relative to `/api/companion/pairing/visits`. Require
 | `/{visit_id}/paths?camera={id}&version={path_version}` | Optional [measured paths](../../havencore/docs/api-reference.md#measured-path-playback) with the current phone history grant. Use only the opaque `path_version` from this detail and the page's `next` as optional `after`. |
 | `/{visit_id}/evidence/{evidence_id}?camera={id}` | `face` and `thumbnail` are PNG and need people access. `clip` is silent MP4 with separate playback access. Expect 200 or 206 for a single valid byte range. Check Content-Range. Treat 416 as unavailable for that range. |
 
+CAM-26a adds an optional [`report_stage`](../../havencore/docs/api-reference.md#two-pass-visit-reports)
+to list rows and detail. The current phone reader ignores it. Keep a
+missing, null or unfamiliar stage unspecified. The existing grants and
+schema version 1 still apply. No private revision counter reaches the phone.
+
+| Stage | Objects in this revision |
+|---|---|
+| `preliminary` | Open visit, Fluent only |
+| `improved` | Open visit, at least one finished Clear interval, possibly newer Fluent arrivals |
+| `complete` | Closed visit, all Clear |
+| `mixed` | Closed visit, both Clear and Fluent |
+| `first_pass_only` | Closed visit, Fluent only so far |
+
+A closed visit can still receive a completed interval. Refresh from the
+first list page and replace detail by camera and `visit_id`. Never use the
+stage as a version. Clear frames can precede or follow the original visible
+visit bounds. A new member has its own observations, paths, face decisions
+and evidence. Discard stale selections and review offers. Recheck both
+camera grants for a route and people access for identity links. Never
+infer an alert from an improvement. The guarded worker saves history only.
+
 CAM-21e adds optional `path_version` on detail with object sightings.
 It is a 64-character lowercase hex value for equality checks. A different
 reader, visit revision, scope or agent restart requires fresh detail.
-A 409 clears the view. Older agents omit the field and older camera
-workers can give an empty page. Keep the observation sequence available.
+Discard all path pages and refresh detail on 409 or a missing path cursor
+(404). A stale list cursor (400) restarts paging. Older agents omit the
+field and older camera workers can give an empty page. Keep the observation
+sequence available.
 
 [VisitPaths](../app/src/main/kotlin/ai/havencore/companion/pairing/VisitPaths.kt)
 checks `camera`, `visit_id`, `path_version`, nullable `next` and up to 16
