@@ -27,6 +27,17 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **Personal phone update, 2026-12-23 UTC.** Built companion `20c3ff6`
+  with JDK 17 and SDK 35. App sources match `4b80b31`. Debug assembly
+  and lint passed with ten warnings. Gradle reused the passing 480-test
+  result. A separate uncached run passed all 150 camera and visitor tests.
+  Verified the existing package and signing certificate before an in-place
+  phone update over Wireless ADB. The installed APK matched the new build
+  (SHA-256 `7d4983cf947fdd09a674cd19a10e5d8c17b44ff0bb1d5693b7d8c9c0668039f5`).
+  The launcher resolved. No app data reset, grant change, tablet install
+  or on-device screen, media or delivery test. The [temporary server
+  comparison](../../havencore/docs/services/camera/verification.md#temporary-camera-comparison)
+  provided no paired visit feed. See [Cameras and people](../README.md#cameras-and-people).
 - **Camera first run, 2026-12-23 UTC.** The [dashboard](../../havencore/docs/services/camera/runbook.md#first-run)
   can list HA cameras without a worker. The [coverage inventory](mobile-coverage.md)
   keeps still administration separate from phone and kiosk access.
