@@ -317,6 +317,27 @@ class DeviceGridTest {
         assertTrue(pendant.getUnclippedBoundsInRoot().bottom <= 1024.dp)
     }
 
+    @Test @Config(qualifiers = "en-rUS-w1120dp-h700dp-land-night-mdpi", fontScale = 1.3f)
+    fun plainAndIllustratedHeadersKeepClockAndActionsReachable() = open {
+        val first = ui.onNodeWithText("Devices").getUnclippedBoundsInRoot().top
+        for (hills in listOf(false, true)) {
+            ui.runOnIdle {
+                state.value = state.value.copy(preferences = DisplayPreferences(hills = hills, avatar = true))
+            }
+            shot(if (hills) "avatar" else "plain")
+            for (action in listOf("Start screensaver", "Owner settings")) {
+                ui.onNodeWithContentDescription(action).assertIsDisplayed()
+                    .assertWidthIsAtLeast(TouchTarget).assertHeightIsAtLeast(TouchTarget)
+            }
+            clock(true).assertIsDisplayed().performClick()
+            ui.waitForIdle()
+            clock(false).assertIsDisplayed().performClick()
+            ui.waitForIdle()
+            assertEquals(first, ui.onNodeWithText("Devices").getUnclippedBoundsInRoot().top)
+        }
+        assertTrue(sent.isEmpty())
+    }
+
     @Test @Config(qualifiers = "en-rUS-w1120dp-h1024dp-land-mdpi")
     fun rotationReflowsWithoutChangingDocumentOrSendingAnything() = open(resize = true) {
         val tile = ui.onNodeWithText("Front Door")
@@ -337,6 +358,10 @@ class DeviceGridTest {
         }), preferences = DisplayPreferences(avatar = true))
         open {
             shot("narrow")
+            clock(true).performClick()
+            shot("narrow-expanded")
+            clock(false).performClick()
+            ui.waitForIdle()
             ui.onNodeWithText(name).performScrollTo().assertIsDisplayed().assertIsOn()
             shot("long")
             ui.onNodeWithContentDescription("Raise Hall Heating by 0.5°C").performScrollTo()

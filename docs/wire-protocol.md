@@ -101,7 +101,9 @@ layout. A new grant always starts off.
 - After a foreground dashboard read with a grant, the display bearer
   sends `POST display/report` with `assignment`, `grant_id`, optional
   `battery` (0–100), `charging` (charging or plugged in at full charge)
-  and `reported`. Unknown power values are null. With the switch off,
+  and `reported`. A plugged-in tablet with charging paused reports
+  `charging: false` and keeps Kiosk awake locally. Unknown power values
+  are null. With the switch off,
   all three report values are null, clearing health and any pending
   change. Responses must match the display’s `pairing_id`, assignment
   and grant. Persist a non-null `pending` appearance only while opted

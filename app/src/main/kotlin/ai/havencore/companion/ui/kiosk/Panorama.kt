@@ -1,114 +1,94 @@
 package ai.havencore.companion.ui.kiosk
 
+import ai.havencore.companion.R
+import ai.havencore.companion.ui.theme.HavenDarkColors
+import ai.havencore.companion.ui.theme.HavenTokens.Layout
+import ai.havencore.companion.ui.theme.HavenTokens.Radius
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
-import kotlin.math.abs
-import kotlin.math.sin
-import kotlin.random.Random
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.roundToInt
 
-/** Static layers, generated only on size or palette changes. Coordinates follow the builder's 400-unit sky. */
+/** Frame the lake between the clock and controls, even in the 72 dp header. */
 @Composable
-internal fun Panorama(modifier: Modifier, background: Color, scenic: Boolean, stacked: Boolean) {
-    val colors = MaterialTheme.colorScheme
-    val night = background.luminance() < .5f
-    val blue = colors.primary
-    val light = if (night) colors.onPrimaryContainer else colors.surface
-    val shade = if (night) background else lerp(colors.surface, colors.primaryContainer, .52f)
-    val deep = if (night) colors.onPrimary else colors.onPrimaryContainer
-    val glow = if (night) light else colors.tertiaryContainer
-    val horizon = lerp(blue, glow, if (night) .23f else .92f)
+internal fun Panorama(modifier: Modifier, background: Color, centered: Boolean, stacked: Boolean) {
+    val art = ImageBitmap.imageResource(R.drawable.lake_night)
+    val night = HavenDarkColors
     Spacer(modifier.drawWithCache {
         val w = size.width
         val h = size.height
-        val u = h / 400f
-        val random = Random(47)
-        fun rand() = random.nextFloat()
-        val sun = Offset(w * when {
-            stacked -> .8f
-            scenic -> .55f
-            else -> .52f
-        }, h * .34f)
-        val r = minOf(u * (if (scenic) 54 else 63), w * .064f)
-
-        fun ridge(vararg points: Pair<Float, Int>, trees: Int = 0): Path {
-            val path = Path().apply { moveTo(0f, h) }
-            val forest = Path()
-            for (i in 1..points.lastIndex) {
-                val (a, start) = points[i - 1]
-                val (b, end) = points[i]
-                val steps = ((b - a) * w / maxOf(1f, 3 * u)).toInt().coerceAtLeast(1)
-                for (j in 0..steps) {
-                    val t = j.toFloat() / steps
-                    val x = w * (a + t * (b - a))
-                    val y = u * (start + t * (end - start) + 2 * sin(x / u * .14f) + rand() * 4)
-                    path.lineTo(x, y)
-                    if (trees == 0 || rand() < .3f) continue
-                    val seed = rand()
-                    val height = trees * u * (.12f + seed * seed) * minOf(1f, abs(x - sun.x) * 2.3f / w)
-                    val dx = height * .17f
-                    forest.apply {
-                        moveTo(x, y - height)
-                        lineTo(x + dx * .65f, y - height * .36f)
-                        lineTo(x + dx * .28f, y - height * .45f)
-                        lineTo(x + dx, y + 4 * u)
-                        lineTo(x - dx, y + 4 * u)
-                        lineTo(x - dx * .28f, y - height * .45f)
-                        lineTo(x - dx * .65f, y - height * .36f)
-                        close()
-                    }
-                }
-            }
-            path.lineTo(w, h)
-            path.close()
-            path.addPath(forest)
-            return path
-        }
-        val far = ridge(0f to 220, .18f to 164, .29f to 222, .34f to 195, .41f to 243,
-            .51f to 209, .64f to 260, .73f to 221, .84f to 164, .92f to 218, 1f to 178)
-        val hills = ridge(0f to 232, .15f to 208, .28f to 243, .35f to 221, .45f to 257,
-            .49f to 241, .59f to 272, .74f to 254, .86f to 196, 1f to 223)
-        val shore = ridge(0f to 188, .15f to 234, .36f to 230, .52f to 274, .68f to 287,
-            .8f to 260, 1f to 180, trees = 12)
-        val pines = ridge(0f to 172, .18f to 220, .36f to 261, .54f to 311, .59f to 316,
-            .63f to 419, .71f to 419, .76f to 322, .89f to 271, 1f to 210, trees = 32)
-        val near = ridge(0f to 226, .28f to 280, .49f to 336, .61f to 364, .63f to 410,
-            .76f to 410, .8f to 359, .91f to 310, 1f to 260, trees = 76)
-        val stars = List(if (night) (w / u / 7).toInt() else 0) { Offset(rand() * w, rand() * .59f * h) }
-        val reflection = List(90) { Offset(sun.x + (rand() - .5f) * r * 2, h * (.72f + rand() * .26f)) }
-        val sky = Brush.verticalGradient(listOf(if (night) background else lerp(blue, light, .55f),
-            lerp(colors.primaryContainer, blue, .18f), horizon), endY = h * .62f)
-        val lake = Brush.verticalGradient(listOf(lerp(blue, light, .42f), deep), startY = h * .72f)
-        val mist = Brush.radialGradient(listOf(light, glow.copy(.55f), glow.copy(0f)), sun, r * 5f)
-        val pearl = Brush.radialGradient(listOf(light, lerp(light, glow, .6f), if (night) blue else glow),
-            sun - Offset(r * .3f, r * .3f), r * 1.4f)
-        val wash = Brush.horizontalGradient(listOf(shade, shade.copy(.79f), shade.copy(0f)), endX = w * (if (stacked) .8f else .51f))
-        val fade = Brush.verticalGradient(listOf(background.copy(0f), background), startY = h * .76f)
+        val sky = night.onPrimary
+        // The horizon is 76% down the original. Keep the cabins and their reflections
+        // in frame, extending the aurora into the margins of panoramic layouts.
+        val aspect = art.width.toFloat() / art.height
+        val width = maxOf(w * .42f, h * 3.55f).coerceAtMost(w).coerceAtLeast(h * aspect)
+        val center = if (centered) .5f else .43f
+        val height = width / aspect
+        val left = if (width >= w) (w - width) / 2 else (center * w - width / 2).coerceIn(0f, w - width)
+        val top = (h - height) * .76f
+        val position = IntOffset(left.roundToInt(), top.roundToInt())
+        val frame = IntSize(width.roundToInt(), height.roundToInt())
+        val clear = sky.copy(alpha = 0f)
+        val mask = Brush.horizontalGradient(
+            0f to sky, .15f to sky.copy(alpha = .75f), .36f to clear,
+            .82f to clear, .92f to sky.copy(alpha = .36f), 1f to sky,
+            startX = left, endX = left + width,
+        )
+        val contrast = if (stacked) Brush.verticalGradient(
+            0f to night.scrim.copy(alpha = .26f), .55f to night.scrim.copy(alpha = .56f), .79f to clear,
+        ) else Brush.horizontalGradient(
+            0f to night.scrim.copy(alpha = .48f), (center - .13f) to night.scrim.copy(alpha = .50f),
+            center to clear, 1f to clear,
+        )
+        val moon = Offset(left + width * .5f, h * .29f)
+        val radius = h * .081f
+        val halo = Brush.radialGradient(listOf(night.onPrimaryContainer.copy(.65f), clear), moon, radius * 3.8f)
+        val disc = Brush.radialGradient(listOf(night.onSurface, night.onPrimaryContainer),
+            moon - Offset(radius * .3f, radius * .4f), radius * 1.6f)
+        val edge = Brush.verticalGradient(listOf(clear, background.copy(alpha = .24f)), startY = h * .86f)
+        // Only sample the star field above the first peaks. Never repeat a ridge at the edges.
+        val stars = IntSize(art.width, (art.height * .16f).roundToInt())
+        val skyScale = maxOf(w / stars.width, h / stars.height)
+        val skySize = IntSize((stars.width * skyScale).roundToInt(), (stars.height * skyScale).roundToInt())
         onDrawBehind {
-            drawRect(sky)
-            stars.forEachIndexed { i, point ->
-                drawCircle(light, u * (if (i % 15 == 0) 2f else 1f), point, alpha = .72f)
+            clipRect {
+                drawRect(sky)
+                drawImage(art, dstOffset = position, dstSize = frame)
+                drawRect(mask)
+                drawImage(art, srcSize = stars, dstSize = skySize, alpha = .42f, blendMode = BlendMode.Screen)
+                if (!stacked) {
+                    drawCircle(halo, radius * 3.8f, moon)
+                    drawCircle(disc, radius, moon)
+                }
+                drawRect(contrast)
+                drawRect(edge)
             }
-            drawRect(mist)
-            drawCircle(pearl, r, sun)
-            if (night) {
-                drawCircle(blue, r * .14f, sun - Offset(.58f, .34f) * r, alpha = .5f)
-                drawCircle(blue, r * .19f, sun + Offset(.51f, .49f) * r, alpha = .5f)
-            }
-            drawPath(far, lerp(blue, deep, .15f))
-            drawPath(hills, lerp(blue, deep, .35f))
-            drawPath(shore, lerp(blue, deep, .57f))
-            drawRect(lake, Offset(0f, .72f * h), Size(w, h * .28f))
-            reflection.forEach { drawLine(light, it, it + Offset(r * .44f, 0f), u, alpha = .22f) }
-            drawPath(pines, lerp(blue, deep, .83f))
-            drawPath(near, lerp(deep, background, .13f))
-            drawRect(wash)
-            drawRect(fade)
         }
     })
+}
+
+/** Keep the controls on a stable surface over the changing mountain crop. */
+@Composable
+internal fun HeaderControls(illustrated: Boolean, content: @Composable () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = Radius.pill,
+        color = colors.surface.copy(alpha = if (illustrated) .87f else .96f),
+        contentColor = colors.onSurface,
+        border = if (illustrated) BorderStroke(Layout.Border, HavenDarkColors.onSurface.copy(.3f)) else null,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) { content() }
+    }
 }

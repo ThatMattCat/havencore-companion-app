@@ -75,7 +75,7 @@
     <string name="display_listening">Say “Hey Selene” to return</string>
     <string name="display_voice_unavailable">Voice wake unavailable</string>
     <string name="display_options">Display and screensaver</string>
-    <string name="display_power_hint">Kiosk stays awake while charging. On battery, Android can turn off the screen. The screensaver can’t wake or unlock Android.</string>
+    <string name="display_power_hint">Kiosk stays awake while plugged in, even when charging pauses. On battery, Android can turn off the screen. The clock can’t wake or unlock Android.</string>
     <string name="display_timeout">Start after</string>
     <string name="display_never">Manual only</string>
     <string name="display_minutes">%1$d min</string>

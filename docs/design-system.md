@@ -93,6 +93,12 @@ and the lake for the quiet moments before a chat or a kiosk interaction.
 has no dependency on time, weather, location or the server. Hide the
 scene when the keyboard or an active conversation needs the space.
 
+The [Kiosk header](kiosk-design.md#native-device-grid) uses a panoramic
+crop of the night lake in both themes. Preserve the horizon, shade
+the area behind the clock and keep the controls readable on their own
+surface. The scene changes size with the header and stays still between
+interactions. Respect the tablet’s Plain setting.
+
 The Create covers use the wave, quill, flower and lens to distinguish
 the four studios. Keep their labels outside the bright part of the art.
 Use the dark palette for the covers and audio player in both themes.

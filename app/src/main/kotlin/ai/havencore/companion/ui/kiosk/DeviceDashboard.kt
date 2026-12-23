@@ -3,6 +3,7 @@ package ai.havencore.companion.ui.kiosk
 import ai.havencore.companion.R.string as S
 import ai.havencore.companion.pairing.*
 import ai.havencore.companion.ui.components.*
+import ai.havencore.companion.ui.theme.HavenDarkColors
 import ai.havencore.companion.ui.theme.HavenTokens.Hero
 import ai.havencore.companion.ui.theme.HavenTokens.Layout
 import ai.havencore.companion.ui.theme.HavenTokens.Motion
@@ -140,38 +141,38 @@ private fun PanoramaHeader(
     scenic: Boolean, thin: Boolean, toggle: () -> Unit, preview: Boolean, owner: () -> Unit,
     actions: @Composable (Boolean) -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
     val wide = width >= Grid.FourColumns + Hero.Disc
     val stacked = width < Layout.TouchTarget * 11
     Box(Modifier.fillMaxWidth().animateContentSize(tween(Motion.Slow)).heightIn(min = height),
         contentAlignment = Alignment.Center) {
-        if (preferences.hills) Panorama(Modifier.matchParentSize(), background, scenic, stacked)
+        if (preferences.hills) Panorama(Modifier.matchParentSize(), background, scenic || !wide || preview, stacked)
         val buttons: @Composable () -> Unit = {
-            Surface(shape = Radius.pill, color = colors.surface.copy(alpha = .96f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    actions(wide)
-                    val exit = if (preview) Icons.Rounded.Close else Icons.Rounded.Lock
-                    val title = label(if (preview) S.grid_back else S.display_owner)
-                    if (wide || preview && width > Grid.TwoColumns) {
-                        TextButton(owner, Modifier.heightIn(min = Layout.TouchTarget).semantics {
-                            if (!preview) contentDescription = title
-                        }) {
-                            Icon(exit, null)
-                            Spacer(Modifier.width(Space.sm))
-                            Text(label(if (preview) S.grid_back else S.grid_owner))
-                            Spacer(Modifier.width(Space.sm))
-                        }
-                    } else IconButton(owner, Modifier.size(Layout.TouchTarget)) { Icon(exit, title) }
-                }
+            HeaderControls(preferences.hills) {
+                actions(wide)
+                val exit = if (preview) Icons.Rounded.Close else Icons.Rounded.Lock
+                val title = label(if (preview) S.grid_back else S.display_owner)
+                if (wide || preview && width > Grid.TwoColumns) {
+                    TextButton(owner, Modifier.heightIn(min = Layout.TouchTarget).semantics {
+                        if (!preview) contentDescription = title
+                    }) {
+                        Icon(exit, null)
+                        Spacer(Modifier.width(Space.sm))
+                        Text(label(if (preview) S.grid_back else S.grid_owner))
+                        Spacer(Modifier.width(Space.sm))
+                    }
+                } else IconButton(owner, Modifier.size(Layout.TouchTarget)) { Icon(exit, title) }
             }
         }
         Column(Modifier.padding(horizontal = gutter, vertical = Space.sm),
             verticalArrangement = Arrangement.spacedBy(Space.sm)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
-                    Moment(now, scenic, thin, width, preferences.avatar, toggle)
+                    val ink = if (preferences.hills) HavenDarkColors.onSurface else LocalContentColor.current
+                    CompositionLocalProvider(LocalContentColor provides ink) {
+                        Moment(now, scenic, thin, width, preferences.avatar, toggle)
+                    }
                 }
-                if (!stacked) buttons()
+                if (!stacked) Box(Modifier.align(if (scenic) Alignment.Top else Alignment.CenterVertically)) { buttons() }
             }
             if (stacked) buttons()
         }
@@ -202,13 +203,18 @@ private fun Moment(now: ZonedDateTime, scenic: Boolean, thin: Boolean, width: Dp
         .clickable(onClickLabel = label(if (scenic) S.grid_collapse else S.grid_expand), role = Role.Button, onClick = toggle)
         .heightIn(min = Layout.TouchTarget), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.md)) {
-        if (avatar) KioskAvatar(MoonFace(), Modifier.size(if (scenic) Hero.Disc else Layout.TouchTarget), drift = false)
+        val moonSize = when {
+            !scenic -> Layout.TouchTarget
+            width < Grid.TwoColumns -> Hero.InnerDisc
+            else -> Hero.Disc
+        }
+        if (avatar) KioskAvatar(MoonFace(), Modifier.size(moonSize), drift = false)
         else if (!scenic && width >= Grid.ThreeColumns) HavenMark()
         Column(Modifier.weight(1f, fill = false)) {
             BoxWithConstraints {
                 val size = with(LocalDensity.current) {
                     val target = when {
-                        scenic -> width * .094f
+                        scenic -> (width * .094f).coerceAtLeast(Hero.Icon)
                         thin -> Space.xxl
                         else -> (width * .052f).coerceIn(Hero.Icon, Hero.InnerDisc)
                     }
@@ -223,6 +229,9 @@ private fun Moment(now: ZonedDateTime, scenic: Boolean, thin: Boolean, width: Dp
             }
             if (scenic) Text(date, style = type.titleMedium)
         }
-        if (!scenic && width >= Grid.ThreeColumns) Text(date, style = type.bodyLarge)
+        if (!scenic && width >= Grid.ThreeColumns) {
+            VerticalDivider(Modifier.height(Hero.Icon), color = LocalContentColor.current.copy(alpha = .32f))
+            Text(date, style = type.bodyLarge, fontWeight = FontWeight.Medium)
+        }
     }
 }

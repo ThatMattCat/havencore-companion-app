@@ -628,16 +628,20 @@ again, confirm its ID and enable it again on the tablet. See
 #### Display and screensaver
 
 Kiosk runs fullscreen. Swipe from an edge to reveal the system bars.
-It keeps the screen on while charging or plugged in at full charge.
-On battery, Android can put the tablet to sleep. The following actions
-only dismiss the in-app screensaver. Wake and unlock Android separately.
+Keep HavenCore open and the tablet plugged in. Kiosk keeps the screen
+on even when a battery limit pauses charging at 80%. You can leave the
+limit enabled. On battery, Android can put the tablet to sleep.
+Touch dismisses the in-app clock. If Android turns the screen off,
+wake and unlock the tablet separately.
 
 Tap the moon to try the dim clock. Touch anywhere to return. To change
 the defaults, tap the lock, enter your PIN, open **Display and screensaver**
 and choose **Save and lock** when finished.
 
 - Choose 1, 5, 15 or 30 minutes or **Manual only**. The default is five
-  minutes. **Rolling hills** shows a lake at dawn in the light theme
+  minutes. **Rolling hills** puts a moonlit lake across the dashboard.
+  Tap the device grid’s clock to expand the mountain view and tap again
+  to return. The screensaver shows the lake at dawn in the light theme
   and under the stars in the dark theme. Choose **Plain** to hide the
   artwork. The clock uses your first weather favorite while connected.
 - Day starts at 07:00 at 70% brightness and night at 22:00 at 20% by
@@ -667,6 +671,8 @@ and choose **Save and lock** when finished.
    wait for the next report. A pending request expires after two minutes.
    Voice, cameras, audio, schedules, room controls and the PIN stay local.
 
+**Not charging** can mean the battery reached its charge limit while
+the tablet is still plugged in. Kiosk stays awake in that case.
 Keep HavenCore open on the tablet. After one minute without a report,
 the phone shows **No recent contact** and disables edits. Check power,
 Wi-Fi and the server. After a reboot or Android lock, unlock the tablet

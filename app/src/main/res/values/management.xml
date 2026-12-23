@@ -22,7 +22,7 @@
     <string name="remote_battery">Not charging</string>
     <string name="remote_unknown">Charging status unknown</string>
     <string name="remote_level">Battery %1$d%% · %2$s</string>
-    <string name="remote_charge_hint">Android may put this display to sleep. Reconnect the charger to keep it awake.</string>
+    <string name="remote_charge_hint">Kiosk stays awake while plugged in, even when charging pauses. On battery, the screen may turn off.</string>
     <string name="remote_brightness">Screen brightness</string>
     <string name="remote_clock">Screensaver</string>
     <string name="remote_local">Time windows, permissions and audio stay on the tablet.</string>

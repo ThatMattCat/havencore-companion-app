@@ -9,6 +9,7 @@ import ai.havencore.companion.ui.theme.HavenCoreTheme
 import ai.havencore.companion.ui.theme.HavenTokens
 import ai.havencore.companion.wakeword.MicrophoneForegroundService
 import android.content.Intent
+import android.os.BatteryManager
 import android.os.Looper
 import org.robolectric.Shadows.shadowOf
 import android.view.WindowManager
@@ -1649,9 +1650,15 @@ class RoomDashboardTest {
             ui.mainClock.advanceTimeBy(41_000)
             ui.onNodeWithText("Touch to return").assertIsDisplayed()
             ui.onNodeWithText(light.name).assertDoesNotExist()
+            activity.sendBroadcast(Intent(Intent.ACTION_BATTERY_CHANGED)
+                .putExtra(BatteryManager.EXTRA_PLUGGED, BatteryManager.BATTERY_PLUGGED_AC)
+                .putExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_NOT_CHARGING))
+            ui.waitForIdle()
+            assertTrue(activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0)
             assertEquals(level / 2, activity.window.attributes.screenBrightness)
             ui.onNodeWithText("Touch to return").performTouchInput { click(percentOffset(.75f, .16f)) }
             ui.awaitContent("Kitchen")
+            assertTrue(activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0)
             ui.onNodeWithText(light.name).assertIsOn()
             assertNull(display.state.pending)
             assertEquals(level, activity.window.attributes.screenBrightness)

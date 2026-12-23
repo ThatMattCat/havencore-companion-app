@@ -64,7 +64,8 @@ internal class KioskWindow(private val window: Window) : BroadcastReceiver() {
             if (scale > 0 && level in 0..scale) (100L * level / scale).toInt() else null,
             charging.takeIf { status != null && status > BatteryManager.BATTERY_STATUS_UNKNOWN },
         )
-        keepAwake(charging)
+        // Battery protection can pause charging while the wall display is still plugged in.
+        keepAwake(powered)
     }
 
     private fun keepAwake(on: Boolean) {

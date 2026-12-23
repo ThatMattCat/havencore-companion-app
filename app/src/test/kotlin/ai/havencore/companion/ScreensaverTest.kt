@@ -84,7 +84,7 @@ class ScreensaverTest {
     @get:Rule val snapshots = ComposeSnapshotRule()
     @get:Rule val ui = createEmptyComposeRule()
 
-    @Test fun chargingFullUnplugAndPauseRestoreWindow() {
+    @Test fun externalPowerKeepsKioskAwakeEvenWhenChargingPauses() {
         Robolectric.buildActivity(ComponentActivity::class.java).use { host ->
             val activity = host.setup().get()
             val window = activity.window
@@ -92,28 +92,30 @@ class ScreensaverTest {
             val original = bars.systemBarsBehavior
             window.attributes = window.attributes.apply { screenBrightness = .38f }
             val display = KioskWindow(window)
-            fun power(plugged: Int, status: Int, awake: Boolean) {
+            fun power(plugged: Int, status: Int, awake: Boolean, charging: Boolean?) {
                 activity.sendBroadcast(Intent(Intent.ACTION_BATTERY_CHANGED)
                     .putExtra(BatteryManager.EXTRA_PLUGGED, plugged)
                     .putExtra(BatteryManager.EXTRA_STATUS, status))
                 ui.waitForIdle()
                 assertEquals(awake, window.attributes.flags and FLAG_KEEP_SCREEN_ON != 0)
+                assertEquals(charging, display.reading.charging)
             }
             display.resume()
             assertEquals(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE, bars.systemBarsBehavior)
-            power(1, BatteryManager.BATTERY_STATUS_CHARGING, true)
+            power(1, BatteryManager.BATTERY_STATUS_CHARGING, awake = true, charging = true)
             display.applyBrightness(.1f)
-            power(1, BatteryManager.BATTERY_STATUS_FULL, true)
-            power(0, BatteryManager.BATTERY_STATUS_FULL, false)
-            power(1, BatteryManager.BATTERY_STATUS_NOT_CHARGING, false)
-            power(2, BatteryManager.BATTERY_STATUS_CHARGING, true)
-            power(0, BatteryManager.BATTERY_STATUS_DISCHARGING, false)
-            power(4, BatteryManager.BATTERY_STATUS_CHARGING, true)
+            power(1, BatteryManager.BATTERY_STATUS_NOT_CHARGING, awake = true, charging = false)
+            power(1, BatteryManager.BATTERY_STATUS_FULL, awake = true, charging = true)
+            power(0, BatteryManager.BATTERY_STATUS_FULL, awake = false, charging = false)
+            power(2, BatteryManager.BATTERY_STATUS_UNKNOWN, awake = true, charging = null)
+            power(2, BatteryManager.BATTERY_STATUS_CHARGING, awake = true, charging = true)
+            power(0, BatteryManager.BATTERY_STATUS_DISCHARGING, awake = false, charging = false)
+            power(4, BatteryManager.BATTERY_STATUS_CHARGING, awake = true, charging = true)
             assertEquals(.1f, window.attributes.screenBrightness)
             display.pause()
             assertEquals(.38f, window.attributes.screenBrightness)
             assertEquals(original, bars.systemBarsBehavior)
-            power(1, BatteryManager.BATTERY_STATUS_CHARGING, false)
+            power(1, BatteryManager.BATTERY_STATUS_CHARGING, awake = false, charging = true)
         }
     }
 

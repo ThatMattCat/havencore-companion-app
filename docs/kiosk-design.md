@@ -267,9 +267,11 @@ HC-30 · Android · 2026-12-20
 A published dashboard uses a panoramic clock and one to four columns.
 Tap the clock to toggle the large view. At 1120 × 700 the default
 **Compact** header is 119 dp, **Thin** is 72 dp and **Scenic** is
-273 dp. The sky follows the app theme. The plain background and optional
-Selene moon still follow the tablet's local settings. On narrow screens
-the actions move below the clock.
+273 dp. **Rolling hills** frames the clock with the night lake, aurora
+and a moon over the mountains in both themes. The controls move up in
+[Scenic](mobile-design/hc30-scenic.png) to reveal the cabin and water.
+On narrow screens the actions move below the clock. **Plain** hides
+the artwork. The optional Selene avatar is independent of the scene.
 
 | Day | Night |
 |---|---|
@@ -388,6 +390,7 @@ keeps the latest report separate from any requested settings.
 
 | Interruption | Expected behavior |
 |---|---|
+| Battery limit pauses charging | Keep the dashboard or dim clock awake while Android reports external power. The phone may show **Not charging**. |
 | Power disconnected | Remove the stay-awake flag. Report battery and charging on the next sync. Reconnect power and wake Android if needed. |
 | Network, server or HA unavailable | Hide stale room controls and stop listening. Retry room reads while resumed. After 60 seconds without reports, the phone disables editing. Check the charger, Wi-Fi and server. |
 | Management sync fails after a valid room read | Keep the dashboard available on a transport failure. Show a warning in owner settings. Check the phone for the actual report. |
@@ -458,7 +461,9 @@ Android versions, interruptions and observed recovery without identifiers.
 
 1. Run a mounted tablet through day and night. Check glare, distance,
    touch reach, TalkBack, navigation insets, idle clock and brightness.
-   Compare actual battery and charging to the phone. Disconnect and
+   Compare actual battery and charging to the phone. Leave a charge limit
+   enabled past Android’s screen timeout. Check that the clock stays
+   visible and the first tap returns to the dashboard. Disconnect and
    restore power with the app visible and again while Android sleeps.
 2. Change one of two displays from the phone. Check both screens and
    wait for the reported values. Test opt-out, expired changes, loss
@@ -743,8 +748,11 @@ the optional moon has room beside it or below it in portrait.
 
 The theme follows the app. Window brightness follows the tablet’s local
 hour, including time zone changes. The screenshots show the pixels before
-the screen dims. Kiosk requests immersive bars and keeps the screen on
-while charging or full on external power. Unplugging releases that flag.
+the screen dims. Kiosk requests immersive bars and sets `FLAG_KEEP_SCREEN_ON`
+while `EXTRA_PLUGGED` indicates external power. Charging can stop and
+restart at a battery protection limit without interrupting the dim clock.
+Unplugging releases that flag. The [phone report](wire-protocol.md#remote-display-management)
+still reflects actual charging or a full battery on external power.
 Pause restores window settings and closes owner panels. Kiosk never asks
 to bypass the lock screen or turn the tablet on.
 
@@ -774,7 +782,8 @@ Run the Android 35 checks with JDK 17. Synthetic renders go to
   hidden, offline, permission denied and overlapping schedule times.
   The moon, voice switch and save action have 48 dp minimum targets.
   There is no repeating animation. The screensaver has one touch action.
-- Simulated charging, full, power loss, reconnection, pause, time zone
+- Simulated charging, paused charging on AC, unknown status on USB,
+  full, power loss, reconnection, pause, time zone
   changes, encrypted reload, cancellation, role changes and relocking.
   Mock HTTPS exercised authorized motion and doorbell readings,
   reconnect without replay, stale events and revocation. Injected a
@@ -799,6 +808,7 @@ installations before resuming their listener.
 |---|---|
 | ![Kitchen showing a clock, weather, lights, thermostat, humidity, current track and last automation run](mobile-design/hc19-day.png) | ![Bedroom showing temperature, a reading light, window state and stale and unavailable readings](mobile-design/hc19-night.png) |
 
+The room name and actions share the [mountain banner](#native-device-grid).
 The first weather favorite follows the clock. Other favorites keep the
 order chosen by the owner. Light rows act as switches. Thermostats show
 the setpoint and room temperature separately. An unavailable device

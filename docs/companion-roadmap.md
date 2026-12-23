@@ -27,6 +27,32 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **Kiosk power and mountain banner, 2026-12-23 UTC.** Kiosk now
+  keeps the screen awake on external power through charging pauses.
+  The [phone report](wire-protocol.md#remote-display-management) keeps
+  its existing charging semantics. Updated the hints and [owner guide](../README.md#display-and-screensaver).
+  The [device grid and room dashboard](kiosk-design.md#native-device-grid)
+  share the moonlit lake. Updated the [design guide](design-system.md#illustration-and-legibility)
+  and synthetic screenshots. Plain still hides the illustration.
+  - JDK 17 and SDK 35 debug assembly passed. All 489 tests in 38
+    classes passed. Lint reported ten existing warnings and no errors.
+    Reproduced the missing window flag with a simulated charge pause
+    before the fix. Verified separate charge reporting, power loss,
+    pause and touch return without a room command. Compared Android 35
+    Robolectric renders for day, night, dynamic color, both orientations,
+    320 dp at 150% text, the avatar, Plain, Thin, Compact and Scenic.
+    Checked all 18 images in the offline Chromium preview.
+  - On Android 16 the previous build held the screen while charging
+    and released it when charging paused at 80% on AC. Android recorded
+    a screen timeout. Updated only the tablet in place. Verified the
+    installed APK against the signed build by SHA-256, retained app UID
+    and original install date, launcher and share targets. Reopened the
+    app and confirmed it releases the screen hold on battery. Android
+    reported no external power during the post-install checks. Verify
+    the hold during a real charge pause after reconnecting.
+    No system settings, grants, phone install or server changes. Check
+    physical tap return, TalkBack, glare and long-term behavior during
+    the [mounted trial](kiosk-design.md#extended-device-trial).
 - **Lakeside installations, 2026-12-23 UTC.** Updated the Android 17
   phone and Android 16 tablet in place over Wireless ADB with the signed
   debug APK from `8ede938`. Both installed APKs matched the build by SHA-256
@@ -1179,7 +1205,7 @@ See the [role decisions, prototype and visual review](kiosk-design.md).
 
 See the [owner options, native renders and checks](kiosk-design.md#display-and-screensaver).
 
-- Keep the fullscreen dashboard awake while charging. Offer an idle
+- Keep the fullscreen dashboard awake on external power. Offer an idle
   timeout, day and night brightness schedules, a dim clock and weather,
   chosen photos or backgrounds, and space for an optional idle avatar.
 - Wake the dashboard on touch, “Hey Selene” or an authorized motion or

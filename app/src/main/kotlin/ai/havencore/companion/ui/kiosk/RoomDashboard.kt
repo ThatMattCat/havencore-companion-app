@@ -7,6 +7,7 @@ import ai.havencore.companion.pairing.DisplayCommand
 import ai.havencore.companion.pairing.Reading
 import ai.havencore.companion.pairing.Tile
 import ai.havencore.companion.ui.components.*
+import ai.havencore.companion.ui.theme.HavenDarkColors
 import ai.havencore.companion.ui.theme.HavenTokens.Hero
 import ai.havencore.companion.ui.theme.HavenTokens.Layout
 import ai.havencore.companion.ui.theme.HavenTokens.Radius
@@ -23,6 +24,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -89,19 +91,29 @@ internal fun RoomDashboard(
             val gutter = if (wide) Space.xxl else Space.lg
             Column(Modifier.fillMaxSize().padding(horizontal = gutter, vertical = Space.lg),
                 verticalArrangement = Arrangement.spacedBy(Space.lg)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    if (!compact) HavenMark()
-                    Text(room?.room ?: label(S.display_name), Modifier.weight(1f).padding(start = if (compact) Space.xs else Space.md)
-                        .semantics { heading() }, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        style = if (wide) type.headlineLarge else if (compact) type.titleMedium else type.headlineSmall)
-                    RequestButton(state, wide, editing, change)
-                    if (sleep != null) IconButton(sleep, Modifier.size(Layout.TouchTarget)) {
-                        Icon(Icons.Rounded.Bedtime, label(S.display_sleep))
+                val illustrated = room != null && state.preferences.hills
+                Box(Modifier.fillMaxWidth()) {
+                    if (illustrated) Panorama(Modifier.matchParentSize().clip(MaterialTheme.shapes.extraLarge),
+                        colors.background, centered = true, stacked = compact)
+                    val inset = if (!illustrated) Modifier else Modifier.padding(
+                        horizontal = if (compact) Space.sm else Space.lg, vertical = if (wide) Space.lg else Space.sm)
+                    Row(Modifier.fillMaxWidth().then(inset), verticalAlignment = Alignment.CenterVertically) {
+                        if (!compact) HavenMark()
+                        Text(room?.room ?: label(S.display_name), Modifier.weight(1f).padding(start = if (compact) Space.xs else Space.md)
+                            .semantics { heading() }, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            color = if (illustrated) HavenDarkColors.onSurface else colors.onBackground,
+                            style = if (wide) type.headlineLarge else if (compact) type.titleMedium else type.headlineSmall)
+                        HeaderControls(illustrated) {
+                            RequestButton(state, wide, editing, change)
+                            if (sleep != null) IconButton(sleep, Modifier.size(Layout.TouchTarget)) {
+                                Icon(Icons.Rounded.Bedtime, label(S.display_sleep))
+                            }
+                            if (room != null) IconButton(refresh, Modifier.size(Layout.TouchTarget), enabled = state.pending == null) {
+                                Icon(Icons.Rounded.Refresh, label(S.display_refresh))
+                            }
+                            IconButton(unlock, Modifier.size(Layout.TouchTarget)) { Icon(Icons.Rounded.Lock, label(S.display_owner)) }
+                        }
                     }
-                    if (room != null) IconButton(refresh, Modifier.size(Layout.TouchTarget), enabled = state.pending == null) {
-                        Icon(Icons.Rounded.Refresh, label(S.display_refresh))
-                    }
-                    IconButton(unlock, Modifier.size(Layout.TouchTarget)) { Icon(Icons.Rounded.Lock, label(S.display_owner)) }
                 }
                 if (alertsOffline) Banner(BannerSeverity.Warning, label(S.alert_offline))
                 if (receiver != null && !wide) ReceiverBar(receiver)
