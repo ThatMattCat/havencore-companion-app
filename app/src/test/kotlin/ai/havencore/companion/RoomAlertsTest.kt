@@ -6,7 +6,6 @@ import ai.havencore.companion.ui.kiosk.*
 import ai.havencore.companion.ui.theme.HavenCoreTheme
 import ai.havencore.companion.ui.theme.HavenTokens
 import android.Manifest
-import android.app.KeyguardManager
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -60,18 +59,6 @@ class AlertPolicyTest {
         assertFalse(ring.eligible(now, ZoneOffset.ofHours(-1), options))
     }
 
-    @Test fun cameraMessagesHaveTheirOwnOptInAndRespectNightHours() {
-        val public = event(AlertKind.Camera, "Camera activity", now).copy(delivery = id())
-        assertFalse(public.eligible(now, ZoneOffset.UTC, options.copy(alertCamera = true)))
-        val active = DisplayPreferences(cameraAlerts = true)
-        assertTrue(public.eligible(now, ZoneOffset.UTC, active))
-        assertFalse(ring.eligible(now, ZoneOffset.UTC, active))
-        assertFalse(public.eligible(now.plusSeconds(45), ZoneOffset.UTC, active))
-        assertFalse(public.eligible(now, ZoneOffset.ofHours(-1), active))
-        assertFalse(public.copy(triggered_at = now.minusSeconds(2).toString(),
-            expires_at = now.plusSeconds(1).toString()).eligible(now, ZoneOffset.UTC, active))
-    }
-
     @Test fun oldDoorbellPollCannotWakeTwiceOrBypassQuietHours() {
         val source = Reading("automation.entry", "Ring", "on", triggered = now.toString(), alert_source = true)
         val room = Dashboard("tablet", "assignment", "k", "Kitchen", listOf(source))
@@ -109,10 +96,6 @@ class RoomAlertsTest {
         listOf(Reading("sensor.table", "Dining table", "20", unit = "°C")), alerts = true, alert_camera = true)
     private val path = "/api/companion/pairing/display"
     private val feed = "$path/${room.assignment}/alerts"
-    private val public = "$path/${room.assignment}/camera-alerts"
-    private val optedIn = DisplayPreferences(quietAlerts = false, cameraAlerts = true, publicPreviews = true)
-    @Volatile private var publicItems = "[]"
-    @Volatile private var publicEnabled = false
     private val prefs = DisplayPreferences(alerts = true, quietAlerts = false, alertCamera = true)
     private val fake = FakeSpeech()
     private var playing = false
@@ -144,8 +127,7 @@ class RoomAlertsTest {
         val cert = HeldCertificate.Builder().addSubjectAlternativeName("localhost").build()
         val host = HandshakeCertificates.Builder().heldCertificate(cert).build()
         val trust = HandshakeCertificates.Builder().addTrustedCertificate(cert.certificate).build()
-        val assigned = room.copy(management = options.managementGrant,
-            camera_alerts = publicEnabled, camera_previews = publicEnabled)
+        val assigned = room.copy(management = options.managementGrant)
         val jpeg = syntheticDoorway()
         val play = id()
         server.useHttps(host.sslSocketFactory(), false)
@@ -159,10 +141,6 @@ class RoomAlertsTest {
                     url == path -> MockResponse().setBody(Json.encodeToString(assigned))
                     url == "$path/report" -> MockResponse().setBody(Json.encodeToString(
                         DisplayUpdate(room.pairing_id, room.assignment, checkNotNull(assigned.management), appearance)))
-                    url == public -> MockResponse().setBody("""{"schema_version":1,
-                        "pairing_id":"${if (foreign) id() else room.pairing_id}","assignment":"${room.assignment}",
-                        "items":$publicItems}""")
-                    url.startsWith(public) && request.method == "DELETE" -> MockResponse().setResponseCode(204)
                     url == feed -> MockResponse().setBody(Json.encodeToString(
                         AlertFeed(room.pairing_id, if (foreign) id() else room.assignment, events)))
                     url.endsWith("/frame") -> if (badFrame) MockResponse().setResponseCode(410) else
@@ -222,131 +200,31 @@ class RoomAlertsTest {
     }
     private fun frames() = requests.count { it.path!!.endsWith("/frame") }
 
-    private fun cameraEvent(delivery: String, stable: String = id(), preview: Boolean = true, ttl: Long = 45): String {
-        val start = Instant.now()
-        return """[{"id":"$stable","delivery_id":"$delivery","observed_at":"$start",
-            "expires_at":"${start.plusSeconds(ttl)}","message":"Camera activity","preview":$preview}]"""
-    }
+    @Test fun recordSavedWithRemovedCameraAlertOptionsStillLoads() {
+        val saved = Pairing("https://localhost", room.pairing_id, "Tablet", "synthetic")
+        val first = DisplayStore(folder.root, { key })
+        first.create("017391")
+        first.replace(null, saved)
+        first.layout(saved, room)
+        first.layout(saved, room, room.entities.map { it.entity_id }, prefs.copy(idleMinutes = 15))
+        // Rewrite the record as builds before 2026-12-24 saved it.
+        val file = ProtectedFile(java.io.File(java.io.File(folder.root, "display"), "settings")) { key }
+        val current = file.read()!!
+        val old = current.replace("\"preferences\":{", "\"preferences\":{\"cameraAlerts\":true,\"publicPreviews\":true,")
+        assertNotEquals(current, old)
+        file.write(old)
 
-    @Test fun cameraOptInsRequireOwnerAndNeverInheritDoorbellConsent() {
-        publicEnabled = true
-        open(prefs) {
-            ui.mainClock.advanceTimeBy(2_500)
-            assertTrue(requests.none { it.path == public })
-            icon("Owner settings")
-            ui.onNode(hasSetTextAction()).performTextReplacement("017391")
-            choose("Unlock settings")
-            ui.awaitContent("Arrange favorites")
-            choose("Display and screensaver")
-            val enable = "Show camera activity for this room"
-            val preview = "Allow public camera snapshots"
-            ui.onNodeWithText(enable).performScrollTo().assertIsOff()
-            choose(enable)
-            ui.onNodeWithText(preview).performScrollTo().assertIsOff()
-            choose(preview)
-            ui.onNodeWithText("Anyone here can tap to see", substring = true).performScrollTo()
-            shot("public-settings")
-            choose("Save and lock")
-            ui.awaitContent("Dining table")
-            val saved = store.snapshot()!!
-            assertTrue(saved.preferences.cameraAlerts && saved.preferences.publicPreviews)
-            store.layout(saved.pairing, room.copy(camera_alerts = true))
-            assertFalse(store.snapshot()!!.preferences.publicPreviews)
-            store.layout(saved.pairing, room.copy(assignment = id()))
-            assertFalse(store.snapshot()!!.preferences.cameraAlerts)
-        }
-    }
-
-    @Test @Config(qualifiers = "+night")
-    fun cameraPreviewIsSilentTapOnlyAndDoesNotFollowReplacementOrDismissal() {
-        publicEnabled = true
-        open(optedIn) {
-            val stable = id()
-            val delivery = id()
-            publicItems = cameraEvent(delivery, stable)
-            ui.mainClock.advanceTimeBy(2_300)
-            ui.awaitContent("Camera activity")
-            shot("public-message")
-            assertEquals(0, frames())
-            tap("View camera")
-            ui.awaitContent("Refreshing snapshots · Capture time unknown")
-            assertFalse(playing || fake.focus)
-            assertEquals("$public/$delivery/frame", requests.first { it.path!!.endsWith("/frame") }.path)
-            shot("public-preview")
-            val replacement = id()
-            publicItems = cameraEvent(replacement, stable, preview = false)
-            ui.mainClock.advanceTimeBy(2_300)
-            waitFor { ui.onAllNodesWithText("Hide camera").fetchSemanticsNodes().isEmpty() }
-            ui.onNodeWithContentDescription("Camera view for Camera activity").assertDoesNotExist()
-            ui.onNodeWithText("View camera").assertDoesNotExist()
-            tap("Dismiss")
-            waitFor { requests.any { it.path == "$public/$replacement" && it.method == "DELETE" } }
-            ui.mainClock.advanceTimeBy(2_300)
-            ui.onNodeWithText("Camera activity").assertDoesNotExist()
-            assertTrue(requests.all { it.path == path || it.path!!.startsWith(public) })
-        }
-    }
-
-    @Test fun unrelatedTabletPrivateFieldsAndExpiryAreRejected() {
-        publicEnabled = true
-        open(optedIn.copy(publicPreviews = false), dynamic = true) {
-            foreign = true
-            publicItems = cameraEvent(id())
-            ui.mainClock.advanceTimeBy(2_300)
-            ui.awaitContent("Household alerts unavailable. Checking again automatically.")
-            ui.onNodeWithText("Camera activity").assertDoesNotExist()
-            foreign = false
-            publicItems = cameraEvent(id()).replace("{", """{"visit_id":"private",""")
-            ui.mainClock.advanceTimeBy(5_300)
-            ui.onNodeWithText("Camera activity").assertDoesNotExist()
-            publicItems = cameraEvent(id(), ttl = 3)
-            ui.mainClock.advanceTimeBy(5_300)
-            ui.awaitContent("Camera activity")
-            ui.onNodeWithText("View camera").assertDoesNotExist()
-            publicItems = "[]"
-            ui.mainClock.advanceTimeBy(3_200)
-            ui.onNodeWithText("Camera activity").assertDoesNotExist()
-            assertEquals(0, frames())
-        }
-    }
-
-    @Test fun publicPreviewExpiresDuringAnOutstandingRefresh() {
-        publicEnabled = true
-        open(optedIn, dynamic = true) {
-            publicItems = cameraEvent(id(), ttl = 8)
-            ui.mainClock.advanceTimeBy(2_300)
-            ui.awaitContent("Camera activity")
-            tap("View camera")
-            ui.awaitContent("Refreshing snapshots · Capture time unknown")
-            shot("public-day")
-            holdFrames = true
-            ui.mainClock.advanceTimeBy(2_300)
-            waitFor { frames() >= 2 }
-            ui.mainClock.advanceTimeBy(6_500)
-            release.countDown()
-            ui.waitForIdle()
-            ui.onNodeWithContentDescription("Camera view for Camera activity").assertDoesNotExist()
-        }
-    }
-
-    @Test fun lockCancelsPendingPublicImage() {
-        publicEnabled = true
-        open(optedIn) {
-            holdFrames = true
-            publicItems = cameraEvent(id())
-            ui.mainClock.advanceTimeBy(2_300)
-            ui.awaitContent("Camera activity")
-            tap("View camera")
-            waitFor { frames() > 0 }
-            val lock = shadowOf(app.getSystemService(KeyguardManager::class.java))
-            lock.setKeyguardLocked(true)
-            ui.mainClock.advanceTimeBy(600)
-            release.countDown()
-            ui.waitForIdle()
-            ui.onNodeWithText("Camera activity").assertDoesNotExist()
-            ui.onNodeWithContentDescription("Camera view for Camera activity").assertDoesNotExist()
-            lock.setKeyguardLocked(false)
-        }
+        val store = DisplayStore(folder.root, { key })
+        assertTrue(store.active.value)
+        assertEquals(DisplayStore.Access.Granted, store.unlock("017391"))
+        val snapshot = store.snapshot()!!
+        assertEquals(saved.id, snapshot.pairing.id)
+        assertEquals(room.assignment, snapshot.assignment)
+        assertEquals(prefs.copy(idleMinutes = 15), snapshot.preferences)
+        // The next save drops the removed options and keeps the rest.
+        store.layout(saved, room, room.entities.map { it.entity_id }, snapshot.preferences.copy(idleMinutes = 30))
+        assertFalse(file.read()!!.contains("cameraAlerts") || file.read()!!.contains("publicPreviews"))
+        assertEquals(prefs.copy(idleMinutes = 30), DisplayStore(folder.root, { key }).snapshot()!!.preferences)
     }
 
     @Test fun clockWakePriorityDismissAndReturnWithoutReopening() = open {
