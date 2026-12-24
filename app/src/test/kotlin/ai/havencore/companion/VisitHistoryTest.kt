@@ -5,6 +5,19 @@ import ai.havencore.companion.pairing.*
 import ai.havencore.companion.ui.today.prepareVisit
 import ai.havencore.companion.ui.today.seekVisit
 import ai.havencore.companion.ui.today.VisitClip
+import ai.havencore.companion.ui.today.VisitSession
+import ai.havencore.companion.ui.today.RecordingPanel
+import ai.havencore.companion.ui.today.RecordingPlayback
+import ai.havencore.companion.ui.theme.HavenCoreTheme
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.SemanticsActions
 import ai.havencore.companion.ui.today.CameraAlertActivity
 import ai.havencore.companion.push.CameraNotifications
 import android.Manifest
@@ -160,6 +173,13 @@ class VisitHistoryTest {
     private val quiet = """{"schema_version":1,"camera":"entry","since":"2026-12-19T00:00:00Z","until":"$since",
         "partial":false,"visits":0,"by_label":{},"gaps":0,"encounters":[]}"""
     @Volatile private var gallery = recap
+    private val recording = "$root/$visit/recordings/${id(90)}"
+    private val query = "?camera=entry&version=$version"
+    private val part = "$recording/parts/0$query"
+    private val scene by lazy { javaClass.getResourceAsStream("/recording.mp4")!!.use { it.readBytes() } }
+    @Volatile private var coverage = RecordedEvent.clean
+    @Volatile private var annotations = RecordedEvent.annotated
+    @Volatile private var indexStatus = 200
     private val mp4 by lazy { javaClass.getResourceAsStream("/visit.mp4")!!.use { it.readBytes() } }
     @Volatile private var permissions = access
     @Volatile private var timeline = entry
@@ -237,11 +257,16 @@ class VisitHistoryTest {
                     if (hold) gate.await(15, TimeUnit.SECONDS)
                     return MockResponse().setResponseCode(revoke)
                 }
-                if (path == imagePath || path == clipPath) {
+                if (path == recording + query || path == "$recording$query&annotations=true") {
+                    return MockResponse().setResponseCode(indexStatus)
+                        .setBody(if (path.endsWith("true")) annotations else coverage)
+                }
+                val recordingPart = path in (0..2).map { "$recording/parts/$it$query" }
+                if (path == imagePath || path == clipPath || recordingPart) {
                     if (hold) gate.await(15, TimeUnit.SECONDS)
                     return MockResponse().setResponseCode(mediaStatus).addHeader("Location", "$url/leak")
                         .setHeader("Content-Type", if (path == imagePath) "image/png" else "video/mp4")
-                        .setBody(if (path == imagePath) png.clone() else Buffer().write(mp4))
+                        .setBody(if (path == imagePath) png.clone() else Buffer().write(if (path == part) scene else mp4))
                 }
                 val json = when (path) {
                     "$root/access" -> permissions
@@ -313,7 +338,8 @@ class VisitHistoryTest {
         assertTrue(requests.filter { it.path!!.startsWith(root) }.all {
             (if (it.path == reviewPath) it.method == "POST" else it.method == "GET") &&
                 it.requestUrl!!.isHttps && it.getHeader("Authorization") == "Bearer synthetic" &&
-                it.getHeader("Cache-Control") == "no-store" && it.getHeader("Range") == null
+                it.getHeader("Cache-Control") == "no-store" && it.getHeader("Range") == null &&
+                it.getHeader("X-HavenCore-Dashboard") == null
         })
     }
 
@@ -1499,6 +1525,321 @@ class VisitHistoryTest {
         sheet("unsupported")
         await("Sequence")
         assertEquals(1, paths.count { it == clipPath })
+    }
+
+    @Test fun recordingAppearsLateAndDecoderFailureLeavesSequenceOnOlderServer() {
+        response = imageFree
+        open {
+            tap(title)
+            await("Show object paths")
+            ui.onNodeWithText("Open recording").assertDoesNotExist()
+            assertTrue(paths.none { it.startsWith(recording) })
+            response = RecordedEvent.detail
+            tick()
+            await("Open recording")
+            sheet("recording-link")
+            tap("Open recording")
+            await(app.getString(R.string.visit_unsupported))
+            await("Sequence")
+            assertEquals(1, paths.count { it == part })
+            assertFalse(paths.any { it.contains("annotations") })
+            response = details
+            refreshVisit()
+            await("Play silent clip")
+            ui.onNodeWithText("Open recording").assertDoesNotExist()
+        }
+    }
+
+    @Test fun recordingAllGapMissingIndexAndOfflineRecovery() {
+        response = RecordedEvent.detail
+        coverage = coverage.replace(RecordedEvent.intervals, """"parts":[],"gaps":[[0,6300]]""")
+        open {
+            tap(title)
+            indexStatus = 404
+            tap("Open recording")
+            await(app.getString(R.string.recording_missing))
+            indexStatus = 409
+            tap("Open recording")
+            await(app.getString(R.string.recording_changed))
+            indexStatus = 200
+            tap("Open recording")
+            await(app.getString(R.string.recording_empty))
+            sheet("recording-empty")
+            assertFalse(paths.any { "/parts/" in it })
+            detailStatus = 503
+            tick()
+            await(app.getString(R.string.vis_offline))
+            cleared()
+            detailStatus = 200
+            tap("Refresh")
+            await(title)
+            ui.onNodeWithText("Event recording").assertDoesNotExist()
+        }
+    }
+
+    @Test fun recordingDiscardsLatePartAfterGrantRemoval() {
+        response = RecordedEvent.detail
+        hold = true
+        open {
+            tap(title)
+            tap("Open recording")
+            ui.waitUntil(5000) { shadowOf(Looper.getMainLooper()).idle(); part in paths }
+            sheet("recording-check")
+            permissions = access.replace(""""clip_cameras":["entry"]""", """"clip_cameras":[]""")
+            gate.countDown()
+            await(app.getString(R.string.visit_changed))
+            cleared()
+            ui.onNodeWithText("Event recording").assertDoesNotExist()
+        }
+    }
+
+    @Test fun recordingInterruptedDownloadNeverRestartsOnResume() {
+        response = RecordedEvent.detail
+        hold = true
+        open {
+            tap(title)
+            tap("Open recording")
+            ui.waitUntil(5000) { shadowOf(Looper.getMainLooper()).idle(); part in paths }
+            moveToState(Lifecycle.State.CREATED)
+            gate.countDown()
+            moveToState(Lifecycle.State.RESUMED)
+            await(title)
+            ui.onNodeWithText("Event recording").assertDoesNotExist()
+            assertEquals(1, paths.count { it == part })
+        }
+    }
+
+    @Test @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    fun recordingPartUsesPairedFullReadsAndSilentMedia3Seek() {
+        response = RecordedEvent.detail
+        val clip = runBlocking {
+            val access = api.access()
+            val visit = api.detail(access, "entry", visit)
+            val restricted = access.copy(clip_cameras = emptyList())
+            assertTrue(runCatching { api.recordingIndex(restricted, visit, false, false) }.isFailure)
+            assertTrue(runCatching { api.recordingPart(restricted, visit, 0) }.isFailure)
+            val expired = visit.copy(recording = visit.recording!!.copy(expires_at = start))
+            assertTrue(runCatching { api.recordingPart(access, expired, 0) }.isFailure)
+            assertFalse(paths.any { it.startsWith(recording) })
+            val anon = api.recordingIndex(access.copy(people = false), visit, true, true)
+            assertNull(anon.labelsAt(400).first().name)
+            for (status in listOf(206, 302, 403)) {
+                mediaStatus = status
+                assertTrue(runCatching { api.recordingPart(access, visit, 0) }.isFailure)
+            }
+            mediaStatus = 200
+            api.recordingPart(access, visit, 0)
+        }
+        assertArrayEquals(scene, clip.bytes)
+        val player = ExoPlayer.Builder(app).setUsePlatformDiagnostics(false).build()
+        try {
+            player.prepareVisit(clip, 400)
+            ui.waitUntil(8000) {
+                shadowOf(Looper.getMainLooper()).idle()
+                player.currentTracks.groups.isNotEmpty()
+            }
+            val format = player.currentTracks.groups.single().getTrackFormat(0)
+            assertEquals("video/avc", format.sampleMimeType)
+            assertEquals(640, format.width)
+            assertEquals(360, format.height)
+            assertEquals(2000L, player.duration)
+            assertEquals(400L, player.currentPosition)
+            assertTrue(player.seekVisit(1400))
+            assertTrue(player.seekVisit(200))
+            assertEquals(0f, player.volume)
+            assertTrue(C.TRACK_TYPE_AUDIO in player.trackSelectionParameters.disabledTrackTypes)
+        } finally {
+            player.release()
+        }
+    }
+
+    private lateinit var current: RecordingPlayback
+    private lateinit var ended: () -> Unit
+    private lateinit var session: VisitSession
+
+    // Replace only the decoder surface. Real session, HTTPS reads, controls,
+    // overlay and lifecycle. Render the matching generated frame at 400 ms.
+    private fun player(dynamic: Boolean = false, initial: String = "Play", walk: (ComponentActivity) -> Unit) {
+        response = RecordedEvent.detail
+        strokes = RecordedEvent.paths
+        val bitmap = javaClass.getResourceAsStream("/recording.png")!!.use { BitmapFactory.decodeStream(it)!! }
+        Robolectric.buildActivity(ComponentActivity::class.java).use { window ->
+            val activity = window.setup().get()
+            activity.setContent {
+                HavenCoreTheme(dynamicColor = dynamic) {
+                    session = ai.havencore.companion.ui.today.rememberVisits(app.container, url, id(99))
+                    val row = session.page?.items?.firstOrNull()
+                    LaunchedEffect(row?.visit_id) { if (row != null) session.open(row) }
+                    Surface(Modifier.fillMaxSize()) {
+                        Column(Modifier.verticalScroll(rememberScrollState()).padding(HavenTokens.Spacing.lg)) {
+                            session.detail?.let { detail ->
+                                RecordingPanel(session, detail, mapOf(member to 1, id(15) to 1)) { view, end, _, overlay ->
+                                    current = view
+                                    ended = end
+                                    LaunchedEffect(view) { view.picture(view.offset!! * 1000L) }
+                                    Box(Modifier.aspectRatio(16f / 9)) {
+                                        Image(bitmap.asImageBitmap(), null, Modifier.matchParentSize())
+                                        overlay()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            tap("Open recording")
+            await(initial)
+            walk(activity)
+        }
+    }
+
+    private fun seek(ms: Int) {
+        ui.onNodeWithContentDescription("Recording position").performSemanticsAction(SemanticsActions.SetProgress) {
+            assertTrue(it(ms.toFloat()))
+        }
+        ui.waitUntil(5000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            !session.checkingRecording && session.recording?.target == ms
+        }
+    }
+
+    @Test fun recordingLeadingGapAndPhoneLockClearThePlayer() {
+        coverage = coverage.replace(RecordedEvent.intervals,
+            """"parts":[[300,2300],[2300,4300],[4300,6300]],"gaps":[[0,300]]""")
+        player(initial = "Play next part") {
+            assertFalse(paths.any { "/parts/" in it })
+            tap("Play next part")
+            await("Pause")
+            assertEquals(0, current.offset)
+            assertEquals(300, current.target)
+            assertEquals(1, paths.count { it == part })
+            lock.setKeyguardLocked(true)
+            ui.mainClock.advanceTimeBy(600)
+            ui.waitForIdle()
+            assertEquals(R.string.visit_locked, session.failure)
+            assertNull(session.detail)
+            assertNull(session.recording)
+        }
+    }
+
+    @Test fun recordingControlsJoinPauseGapSeekBackwardAndDropCorrectedName() = player { activity ->
+        assertEquals(0, current.offset)
+        assertFalse(paths.any { it.endsWith("annotations=true") || it == pathRead })
+        val beforeSeek = paths.size
+        seek(400)
+        assertEquals(listOf(item, recording + query), paths.drop(beforeSeek).filterNot { it.endsWith("/access") })
+        tap("Boxes")
+        await("0.400 / 6.300 s")
+        ui.waitUntil(5000) { shadowOf(Looper.getMainLooper()).idle(); !session.checkingRecording }
+        ui.onNodeWithText("Labels").cameraEnter()
+        await("1 · Person 1 · Robin")
+        await("2 · Animal 1 · Possible cat")
+        await("94% class confidence · 0.400 s measured in this segment")
+        renderScreen("recording-boxes", activity, "visits")
+        val beforePlay = paths.size
+        tap("Play")
+        await("Pause")
+        assertEquals(listOf(item, "$recording$query&annotations=true"),
+            paths.drop(beforePlay).filterNot { it.endsWith("/access") })
+        assertTrue(current.playing)
+        tap("Pause")
+        tap("Play")
+        await("Pause")
+        ui.runOnIdle { ended() }
+        await("Play next part")
+        await("Video gap · 2.000 to 2.300 s")
+        assertNull(session.recording?.clip)
+        renderScreen("recording-gap", activity, "visits")
+        tap("Play next part")
+        await("Pause")
+        assertEquals(1, current.part)
+        assertEquals(0, current.offset)
+        ui.runOnIdle { ended() }
+        await("4.300 / 6.300 s")
+        assertEquals(2, current.part)
+        ui.runOnIdle { ended() }
+        await("Replay")
+        seek(400)
+        await("1 · Person 1 · Robin")
+        assertEquals(2, paths.count { it == part })
+        val stale = ended
+        annotations = annotations.replace("Robin", "Taylor")
+        tick()
+        await("Open recording")
+        assertNull(session.recording)
+        assertEquals(R.string.recording_changed, session.mediaError)
+        ui.onNodeWithText("Robin", substring = true).assertDoesNotExist()
+        ui.runOnIdle { stale() }
+        assertNull(session.recording)
+        tap("Open recording")
+        await("Play")
+        assertFalse(current.mode.annotated)
+        seek(400)
+        ui.onNodeWithText("Labels").cameraEnter()
+        await("1 · Person 1 · Taylor")
+        assertFalse(current.mode.boxes)
+        indexStatus = 403
+        tick()
+        ui.waitUntil(5000) { shadowOf(Looper.getMainLooper()).idle(); session.failure != null }
+        assertNull(session.recording)
+        assertNull(session.detail)
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w320dp-h680dp-night-mdpi", fontScale = 2f)
+    @OptIn(ExperimentalTestApi::class)
+    fun recordingOverviewKeyboardAndLargeText() = player { activity ->
+        val slider = ui.onNodeWithContentDescription("Recording position")
+        slider.cameraFocus()
+        slider.performKeyInput { pressKey(Key.DirectionRight) }
+        await("0.100 / 6.300 s")
+        seek(400)
+        ui.onNodeWithText("Labels").cameraEnter()
+        await("1 · Person 1 · Robin")
+        ui.onNodeWithText("Labels").cameraFocus()
+        renderScreen("recording-narrow", activity, "visits")
+        ui.onNodeWithText("Path overview").cameraEnter()
+        await("Recorded path timeline")
+        assertEquals(600, current.target)
+        ui.onNodeWithText("Recorded path timeline").cameraEnter()
+        await("Hide text timeline")
+        ui.onNodeWithText("2 of 5", substring = true).cameraEnter()
+        await("0.400 / 6.300 s")
+        ui.onNodeWithText("Event recording").performScrollTo()
+        renderScreen("recording-still", activity, "visits")
+        ui.onNodeWithText("Recorded path timeline").cameraEnter()
+        await("Hide text timeline")
+        ui.onNodeWithText("Gap · new start", substring = true).performScrollTo()
+        renderScreen("recording-text", activity, "visits")
+        ui.onNodeWithText("Animal 1").cameraEnter()
+        ui.waitUntil(5000) { shadowOf(Looper.getMainLooper()).idle(); current.path?.member_id == id(15) }
+        ui.onNodeWithText("Event recording").performScrollTo()
+        renderScreen("recording-single", activity, "visits")
+        strokes = strokes.substringBefore("\"items\"") + """"items":[],"next":null}"""
+        tick()
+        await("Open recording")
+        assertNull(session.recording)
+        assertEquals(R.string.recording_changed, session.mediaError)
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w800dp-h1024dp-mdpi")
+    fun recordingNoMeasurementsCleanRetryAndRevisedVisit() = player(dynamic = true) { activity ->
+        seek(400)
+        annotations = coverage.dropLast(1) + ""","strokes":[]}"""
+        ui.onNodeWithText("Labels").cameraEnter()
+        await(app.getString(R.string.recording_no_paths))
+        renderScreen("recording-unmeasured", activity, "visits")
+        annotations = RecordedEvent.annotated.replace("0.94", "1.2")
+        tap("Boxes")
+        await("Open recording")
+        assertEquals(R.string.recording_overlay_error, session.mediaError)
+        assertNull(session.recording)
+        tap("Open recording")
+        await("Play")
+        response = imageFree
+        ui.runOnIdle { session.refreshVisit() }
+        ui.waitUntil(5000) { shadowOf(Looper.getMainLooper()).idle(); session.detail?.recording == null }
+        assertNull(session.recording)
+        assertEquals(R.string.recording_changed, session.mediaError)
     }
 
     @Test fun playbackRequiresOneExactOwnerAndAnInRangeSighting() = runBlocking {

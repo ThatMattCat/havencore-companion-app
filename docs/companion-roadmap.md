@@ -5,7 +5,7 @@ includes [Ask Selene conversations](kiosk-guide.md#ask-selene-in-kiosk)
 on Kiosk and the same APK on the personal phone. Manage paired devices
 and roles on the server’s Permissions page.
 The [current inventory](mobile-coverage.md) covers 20 dashboard pages.
-Of 125 phone action groups, 89 are native, 15 partial and 21 open. Eleven
+Of 125 phone action groups, 90 are native, 15 partial and 20 open. Eleven
 additional groups cover administration, dashboard still access, discovery, camera recipients,
 visit grouping and the dashboard calibration simulator. Dated milestone
 counts below reflect the original audits. See [phone coverage](mobile-coverage.md),
@@ -27,6 +27,30 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **CAM-29c, 2026-12-24 UTC.** Added [event recording review](mobile-design.md#camera-visits)
+  to the existing personal visit view. The [phone guide](phone-guide.md#snapshots-and-visits),
+  README, [paired reads](wire-protocol.md#recorded-visit-playback)
+  and [inventory](mobile-coverage.md#cameras-and-people) now cover
+  clean playback, the measured path still and independent boxes and labels.
+  No new permissions. Shared displays have no visit history.
+  - An isolated JDK 17 and SDK 35 offline build passed debug assembly,
+    lint (10 warnings outside changed files, no errors) and all 520 tests
+    in 39 classes with none skipped. Four [recording checks](../app/src/test/kotlin/ai/havencore/companion/RecordingTest.kt)
+    and nine new [visit cases](../app/src/test/kotlin/ai/havencore/companion/VisitHistoryTest.kt)
+    cover anchored picture times, grant changes, corrections, withdrawal,
+    delayed video, older agents, lock, cancellation, offline recovery,
+    unsupported playback and Media3 seeks. Inventory checked 190 routes.
+  - [Generated checks](../../havencore/docs/services/camera/verification.md#phone-recording-review)
+    used the dashboard clip, a decoded 400 ms still and simulated frame
+    callbacks. Compared light, dark and dynamic color renders at 390,
+    320 and 800 dp, including keyboard actions and 200% text. Three
+    earlier narrow report captures matched byte for byte. A separate
+    temporary test read all 59 samples from the camera export and
+    checked Media3 seek positions across the first five-second part.
+  - No installation or live access. Check hardware decoding, surface
+    timing, changing aspect ratios, part loading delays, TalkBack,
+    one-handed touch, insets, rotation and background interruption
+    separately. Combined load and recovery follow in CAM-29d.
 - **CAM-29b, 2026-12-23 UTC.** Added the [dashboard event player](../../havencore/docs/services/camera/verification.md#dashboard-recording-review)
   to [mobile coverage](mobile-coverage.md#cameras-and-people). The new
   group stays open for CAM-29c. Use the [paired recording contract](wire-protocol.md#recorded-visit-playback)

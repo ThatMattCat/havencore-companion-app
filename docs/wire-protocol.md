@@ -604,8 +604,10 @@ Resume fetches the first page again without restoring the selected file.
 ### Recorded visit playback
 
 CAM-29a defines the [server contract](../../havencore/docs/api-reference.md#recorded-visit-playback).
-The existing phone ignores the new optional `recording` in closed detail.
-CAM-29c will add controls. Use only the personal HTTPS visit prefix above.
+CAM-29c adds [phone controls](mobile-design.md#camera-visits) for the
+optional `recording` in closed detail. Use only the personal HTTPS visit
+prefix above. The agent withholds private state and revision on this
+prefix. The reference and version suffice.
 Every request requires the exact camera in both `visit_cameras` and
 `clip_cameras`. Kiosks have no access. Keep the unchanged member-owned
 `evidence` list and text sequence available on older servers.
@@ -643,6 +645,24 @@ version. Neither a face nor finished analysis is needed to play video.
   A changed version or 409 requires fresh detail. Discard stale parts,
   paths, boxes and names on failed rechecks, expiry, denial, lock or pause.
   Honor no-store. Never fall back to dashboard access.
+
+[VisitApi](../app/src/main/kotlin/ai/havencore/companion/pairing/VisitApi.kt)
+omits annotations on clean opens. [RecordingIndex](../app/src/main/kotlin/ai/havencore/companion/pairing/VisitRecording.kt)
+checks the partition, bounds and picture times. The overview reads
+current path pages. Retain only points with a matching sample timestamp
+on the same anchored member. Split at either source’s breaks. Drop
+names unless labels and people access are enabled and the identified
+observation belongs to a measured picture on this stroke.
+
+The [personal session](../app/src/main/kotlin/ai/havencore/companion/ui/today/VisitSession.kt)
+checks the detail and index again when switching layers, changing parts,
+resuming or seeking. It also polls while paused. After a new part arrives,
+check the detail and any requested measurements again before display.
+A changed projection closes playback. A late callback from an earlier
+seek cannot start another read. [Media3](../app/src/main/kotlin/ai/havencore/companion/ui/today/RecordingVideo.kt)
+uses one memory source and a fresh surface per seek. Only show drawings
+after the first rendered picture. Add the part offset to the presentation
+timestamp supplied at frame release. A gap clears the picture.
 
 ### Visit face review
 

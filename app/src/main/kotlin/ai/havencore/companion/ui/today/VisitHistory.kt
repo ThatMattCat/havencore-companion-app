@@ -214,7 +214,9 @@ internal fun Sequence(session: VisitSession, visit: VisitDetail) {
     }
     val scroll = remember { LazyListState() }
     val selected = session.selection
-    LaunchedEffect(selected, session.mediaError) {
+    val recordingOpen = session.recordingOpen
+    LaunchedEffect(selected, session.mediaError, recordingOpen) {
+        if (recordingOpen) scroll.scrollToItem(1)
         if (selected != null || session.mediaError != null) scroll.scrollToItem(0)
     }
     val unavailable = session.unavailable
@@ -229,7 +231,7 @@ internal fun Sequence(session: VisitSession, visit: VisitDetail) {
     LazyColumn(state = scroll, verticalArrangement = Arrangement.spacedBy(Space.md)) {
         item {
             VisitHeader(session, visit)
-            if (selected == null) {
+            if (selected == null && !recordingOpen) {
                 val gap = visit.observations.lastOrNull { it.kind == "gap" }
                 if (gap != null) {
                     Text(label(S.visit_gap_summary, timestamp(gap.observed_at)), color = MaterialTheme.colorScheme.error)
@@ -249,6 +251,9 @@ internal fun Sequence(session: VisitSession, visit: VisitDetail) {
                 }
             }
         }
+        if (visit.recording != null && selected == null) item(key = "recording") {
+            RecordingPanel(session, visit, numbers)
+        }
         if (selected != null) item {
             EvidenceViewer(session, selected, caption(selected), visit, numbers)
         }
@@ -262,12 +267,12 @@ internal fun Sequence(session: VisitSession, visit: VisitDetail) {
                     Icons.Rounded.HideImage)
             }
         }
-        if (selected == null && visit.path_version != null) item(key = "paths") {
+        if (selected == null && !recordingOpen && visit.path_version != null) item(key = "paths") {
             ObjectPaths(session, visit, numbers)
         }
         item {
             SectionTitle(S.visit_evidence)
-            if (evidence.isEmpty()) Caption(label(S.visit_no_media))
+            if (evidence.isEmpty() && visit.recording == null) Caption(label(S.visit_no_media))
             if ("person" in visit.labels) {
                 val reason = when {
                     session.access?.review != true -> S.visit_review_read_only

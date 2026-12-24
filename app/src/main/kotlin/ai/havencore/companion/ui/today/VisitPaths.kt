@@ -154,7 +154,7 @@ internal fun ObjectPaths(
                 Caption(if (path.simplified) "$span · ${label(S.path_simple)}" else span)
                 Diagram(points, index)
                 Caption(label(S.path_key))
-                val status = describe(points, index)
+                val status = describePosition(points, index)
                 Text(status, Modifier.semantics { if (!playing) liveRegion = LiveRegionMode.Polite },
                     style = MaterialTheme.typography.bodyMedium)
                 if (clip != null) {
@@ -193,7 +193,7 @@ internal fun ObjectPaths(
                     TextButton({ text = !text }, width) { Text(label(if (text) S.path_less else S.path_text)) }
                     if (text) points.indices.forEach { i ->
                         TextButton({ scrub(i) }, width.semantics { this.selected = i == index }) {
-                            Text(describe(points, i))
+                            Text(describePosition(points, i))
                         }
                     }
                 }
@@ -205,7 +205,7 @@ internal fun ObjectPaths(
 }
 
 @Composable
-private fun describe(points: List<VisitPosition>, index: Int): String {
+internal fun describePosition(points: List<VisitPosition>, index: Int): String {
     val point = points[index]
     val direction = if (point.start) label(if (index == 0) S.path_start else S.path_break) else {
         val previous = points[index - 1]

@@ -24,14 +24,14 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import kotlinx.coroutines.delay
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-internal fun ExoPlayer.prepareVisit(clip: VisitMedia.Clip) {
+internal fun ExoPlayer.prepareVisit(clip: VisitMedia.Clip, offset: Long = 0) {
     volume = 0f
     trackSelectionParameters = trackSelectionParameters.buildUpon()
         .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
         .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
     val source = ProgressiveMediaSource.Factory { ByteArrayDataSource(clip.bytes) }
         .createMediaSource(MediaItem.fromUri("memory:///silent.mp4"))
-    setMediaSource(source)
+    setMediaSource(source, offset)
     prepare()
 }
 

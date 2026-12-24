@@ -47,7 +47,7 @@ internal class VisitRecap(
     }
 }
 
-private val animalTypes = setOf("bird", "cat", "dog", "horse", "sheep", "cow", "elephant", "bear", "zebra", "giraffe")
+internal val animalTypes = setOf("bird", "cat", "dog", "horse", "sheep", "cow", "elephant", "bear", "zebra", "giraffe")
 
 @Serializable
 internal class Encounter(

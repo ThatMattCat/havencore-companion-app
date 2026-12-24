@@ -62,7 +62,7 @@ are off by default on the server.
 | [Routines](docs/phone-guide.md#routines) | Manage schedules, inspect past runs and create private reminders with **Done** and **Snooze**. |
 | [Memory](docs/phone-guide.md#memory) | Search episodes, trace a summary to its sources and choose which facts Selene should remember. |
 | [Cameras](docs/phone-guide.md#cameras-and-people) | Request a snapshot, check camera health, tune detection zones and preview alert rules. |
-| [Camera visits](docs/phone-guide.md#snapshots-and-visits) | Review private alerts and digests. Follow measured paths, jump to a point in a silent clip or browse wildlife recaps. |
+| [Camera visits](docs/phone-guide.md#snapshots-and-visits) | Review private alerts and digests. Review silent recordings, follow measured paths, switch on boxes and labels or browse wildlife recaps. |
 | [People and profiles](docs/phone-guide.md#people-and-profiles) | Review faces, correct labels and add reference photos with consent. |
 | [System health](docs/phone-guide.md#system-health-tools-and-metrics) | Check services and browse tools. See model and tool timings for individual replies in **Metrics**. |
 

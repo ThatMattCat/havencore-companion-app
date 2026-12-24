@@ -49,6 +49,7 @@ internal data class VisitDetail(
     val last_at: String, val labels: List<String>, val observations: List<VisitObservation>,
     val evidence: List<VisitEvidence>, val links: List<VisitLink>,
     val path_version: String? = null, val report_stage: String? = null,
+    val recording: VisitRecording? = null,
 ) {
     fun summary() = VisitRow(camera, visit_id, started_at, last_at, labels, report_stage)
 }
@@ -119,6 +120,7 @@ internal class VisitApi(client: OkHttpClient, private val saved: Pairing) {
 
     private fun request(
         path: String, camera: String? = null, after: String? = null, until: String? = null, version: String? = null,
+        annotations: Boolean = false,
     ): Request {
         require(httpsOrigin(saved.origin) == saved.origin)
         val url = "${saved.origin}/api/companion/pairing/visits$path".toHttpUrl().newBuilder()
@@ -126,6 +128,7 @@ internal class VisitApi(client: OkHttpClient, private val saved: Pairing) {
         if (path.isEmpty()) url.addQueryParameter("limit", "50")
         until?.let { url.addQueryParameter("until", it) }
         version?.let { url.addQueryParameter("version", it) }
+        if (annotations) url.addQueryParameter("annotations", "true")
         after?.let { url.addQueryParameter("after", uuid(it)) }
         return Request.Builder().url(url.build())
             .header("Authorization", "Bearer ${saved.credential}").header("Cache-Control", "no-store").build()
@@ -187,6 +190,13 @@ internal class VisitApi(client: OkHttpClient, private val saved: Pairing) {
             require(visit.schema_version == 1 && visit.visit_id == id && visit.camera == camera)
             require(Instant.parse(visit.started_at) <= Instant.parse(visit.last_at))
             access.checkLabels(camera, visit.labels)
+            visit.recording?.let {
+                require(camera in access.clip_cameras && it.duration_ms > 0)
+                uuid(it.recording_id)
+                Instant.parse(it.review_at)
+                Instant.parse(it.expires_at)
+                require(visit.path_version?.matches(Regex("[a-f0-9]{64}")) == true)
+            }
             val rows = visit.observations.associateBy { it.id }
             require(rows.size == visit.observations.size)
             for (row in rows.values) {
@@ -235,7 +245,7 @@ internal class VisitApi(client: OkHttpClient, private val saved: Pairing) {
                     else -> error("Unknown media")
                 }
             }
-        }
+        }.let { if (it.recording?.expired == true) it.copy(recording = null) else it }
     }
 
     suspend fun paths(access: VisitAccess, visit: VisitDetail, after: String?): VisitPaths {
@@ -246,6 +256,31 @@ internal class VisitApi(client: OkHttpClient, private val saved: Pairing) {
         return read<VisitPaths>(request(path, visit.camera, after, version = version)).also {
             it.check(visit, after)
         }
+    }
+
+    private fun recordingRequest(
+        access: VisitAccess, visit: VisitDetail, annotations: Boolean = false, part: Int? = null,
+    ): Request {
+        access.checkCamera(visit.camera)
+        val recording = requireNotNull(visit.recording)
+        require(visit.camera in access.clip_cameras && !recording.expired)
+        val version = requireNotNull(visit.path_version)
+        require(version.matches(Regex("[a-f0-9]{64}")))
+        val path = "/${uuid(visit.visit_id)}/recordings/${uuid(recording.recording_id)}"
+        val suffix = if (part == null) "" else "/parts/$part"
+        return request(path + suffix, visit.camera, version = version, annotations = annotations)
+    }
+
+    suspend fun recordingIndex(
+        access: VisitAccess, visit: VisitDetail, annotations: Boolean, labels: Boolean,
+    ): RecordingIndex {
+        val index = read<RecordingIndex>(recordingRequest(access, visit, annotations))
+        return withContext(Dispatchers.Default) { index.check(visit, annotations, labels && access.people) }
+    }
+
+    suspend fun recordingPart(access: VisitAccess, visit: VisitDetail, part: Int): VisitMedia.Clip {
+        require(part in 0 until 262144)
+        return media(recordingRequest(access, visit, part = part), clip = true) as VisitMedia.Clip
     }
 
     suspend fun reviewPeople() = VisitorApi(http, saved).people()
@@ -275,15 +310,19 @@ internal class VisitApi(client: OkHttpClient, private val saved: Pairing) {
         require(item in visit.evidence && !item.expired)
         require(if (item.clip) visit.camera in access.clip_cameras else access.people)
         val path = "/${uuid(visit.visit_id)}/evidence/${uuid(item.evidence_id)}"
-        return http.studioRequest(request(path, visit.camera), 35) { body ->
-            val mime = if (item.clip) "video/mp4" else "image/png"
+        return media(request(path, visit.camera), item.clip)
+    }
+
+    private suspend fun media(request: Request, clip: Boolean): VisitMedia {
+        return http.studioRequest(request, 35) { body ->
+            val mime = if (clip) "video/mp4" else "image/png"
             require(body.contentType()?.let { "${it.type}/${it.subtype}" } == mime)
             val size = body.contentLength()
             require(size in 1..(64L shl 20))
             val bytes = ByteArray(size.toInt())
             body.source().readFully(bytes)
             require(body.source().exhausted())
-            if (item.clip) {
+            if (clip) {
                 require(bytes.size >= 12 && String(bytes, 4, 4, Charsets.US_ASCII) == "ftyp")
                 VisitMedia.Clip(bytes)
             } else {

@@ -746,6 +746,29 @@ a stage. Losing access or the connection during a report check closes
 the private view. **Refresh** checks permissions and reloads the newest
 page. A shared display has no visit history.
 
+CAM-29c · **Open recording** appears when the visit has [event
+video](wire-protocol.md#recorded-visit-playback) and this personal phone
+has both history and clip access. The first picture stays paused.
+The clock includes missing video. **Play next part** crosses a gap.
+Adjacent parts load automatically during playback and can have different
+sizes. Drag **Recording position** or use arrow keys for 100 ms steps
+and Page Up or Page Down for one second. Seeking pauses the video.
+
+- **Path overview** pauses on a measured picture. Choose a subject to
+  see separate starts as squares and directions as arrows. A lone square
+  has no measured direction. **Recorded path timeline** describes the
+  offsets from the recording start and the positions in text. Activate
+  a row to seek. **Play** returns to video.
+- **Boxes** and **Labels** switch independently. The numbered key below
+  the frame gives the subject, possible animal or vehicle type, class
+  confidence and measured time within this segment. Names need people
+  access and a current identification on this pass.
+- No measurements yet or a failed analysis can still leave playable
+  video. A changed recording, correction, withdrawn measurement or
+  failed check closes the player. Reopen for clean video. An unsupported
+  decoder leaves **Sequence** available. Leaving the view releases the
+  private media. Older servers can still offer individual clips and paths.
+
 CAM-21e · Choose **Show object paths**. Select the subject if several
 paths are available. **More paths** loads the next group. A square
 starts each stroke and a ring marks the current position. **Play path**

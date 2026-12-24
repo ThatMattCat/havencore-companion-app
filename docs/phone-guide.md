@@ -387,6 +387,15 @@ without a visit history.
   sooner. Even after activity ends, the first pass can gain detail.
   If the connection fails, reconnect and tap **Refresh** to reopen
   history with current permissions.
+- If **Open recording** appears, tap it to load a silent event. **Play**
+  starts without drawings. Use the slider to seek. At a video gap,
+  **Play next part** skips to the next available picture.
+- Choose **Path overview** for a still with direction arrows. Pick a
+  subject and use **Recorded path timeline** to jump to a measurement.
+  Return to video for **Boxes** and **Labels**. Match the numbers to
+  the details below. The percentage describes the object class. A name
+  requires a separate identification and permission to see people.
+  If the report changes, reopen the recording.
 - Choose **Show object paths** to follow one subject or read the text
   timeline. Breaks mark missing movement. Open a permitted silent clip
   first to seek it by point. No recording is needed for the diagram.

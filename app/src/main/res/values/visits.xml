@@ -1,6 +1,6 @@
 <resources>
     <string name="visit_title">Camera visits</string>
-    <string name="visit_search">History, evidence, routes, video clips, sounds, wildlife, recap, camera health, performance</string>
+    <string name="visit_search">History, evidence, routes, recordings, video clips, sounds, wildlife, recap, camera health, performance</string>
     <string name="visit_tab">Visits</string>
     <string name="visit_locked">Unlock your phone and refresh to see visits.</string>
     <string name="visit_denied">Ask the owner to grant visit history for individual cameras to this phone.</string>

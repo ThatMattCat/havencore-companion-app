@@ -30,7 +30,12 @@ internal class VisitSession(
         private set
     var pathCheck by mutableIntStateOf(0)
         private set
-    val canRefreshVisit get() = !saving &&
+    var recording by mutableStateOf<RecordingPlayback?>(null)
+        private set
+    var checkingRecording by mutableStateOf(false)
+        private set
+    val recordingOpen get() = checkingRecording || recording != null
+    val canRefreshVisit get() = !saving && !checkingRecording &&
         (selection == null || media != null && (selection?.review == null || review != null))
     var failure by mutableStateOf<Int?>(null)
         private set
@@ -85,10 +90,12 @@ internal class VisitSession(
     }
 
     fun closeMedia(error: Int? = null) {
-        if (selection != null) {
+        if (selection != null || recordingOpen) {
             request?.cancel()
             refreshing = false
         }
+        recording = null
+        checkingRecording = false
         review = null
         saving = false
         reviewSaved = false
@@ -186,11 +193,16 @@ internal class VisitSession(
                     detail?.evidence?.forEach {
                         if (it.evidence_id !in unavailable && it.expired) unavailable += it.evidence_id
                     }
+                    val visit = detail
+                    if (selection == null && visit?.recording?.expired == true) {
+                        if (recordingOpen) closeMedia(S.recording_expired)
+                        detail = visit.copy(recording = null)
+                    }
                     if (selection?.expired == true) closeMedia(S.visit_media_missing)
                 }
             }
             while (isActive) {
-                delay(10_000)
+                delay(if (recordingOpen) 9_000 else 10_000)
                 val expected = access ?: continue
                 // A user action supersedes a poll. Never cancel a transfer
                 // or a review write to check for a newer report.
@@ -231,7 +243,14 @@ internal class VisitSession(
             try {
                 guard()
                 val api = client()
-                block(api, grants(api, expected))
+                if (recordingOpen && !checkingRecording) {
+                    // Bound access checks too. Never leave a paused picture
+                    // visible indefinitely behind a stalled network request.
+                    withTimeoutOrNull(9_000) {
+                        block(api, grants(api, expected))
+                        true
+                    } ?: clear(S.vis_offline)
+                } else block(api, grants(api, expected))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -398,6 +417,9 @@ internal class VisitSession(
     fun refreshVisit(automatic: Boolean = false) {
         val visit = detail ?: return
         if (!canRefreshVisit || refreshing || automatic && request?.isActive == true) return
+        recording?.let {
+            return loadRecording(it.target, it.mode, recheck = true, manual = !automatic)
+        }
         read(access, manualRefresh = !automatic) { api, current ->
             val fresh = api.detail(current, visit.camera, visit.visit_id)
             grants(api, current)
@@ -479,6 +501,103 @@ internal class VisitSession(
             currentCoroutineContext().ensureActive()
             failed(e)
             return null
+        }
+    }
+
+    fun openRecording() {
+        if (saving || recordingOpen) return
+        closeMedia()
+        loadRecording(0, RecordingMode())
+    }
+
+    // All transitions, including adjacent parts and paused seeks, pass through
+    // the personal session. A late decoder callback cannot reopen a closed view.
+    fun seekRecording(
+        source: RecordingPlayback, target: Int?, mode: RecordingMode = source.mode,
+        play: Boolean = false, member: String? = source.path?.member_id,
+    ) {
+        if (source !== recording || checkingRecording) return
+        loadRecording(target, mode, play, member)
+    }
+
+    private fun loadRecording(
+        target: Int?, mode: RecordingMode, play: Boolean = false, member: String? = null,
+        recheck: Boolean = false, manual: Boolean = false,
+    ) {
+        val visit = detail ?: return
+        val ref = visit.recording ?: return
+        if (ref.expired) return closeMedia(S.recording_expired)
+        val previous = recording
+        checkingRecording = !recheck
+        read(access, manualRefresh = manual) { api, current ->
+            suspend fun sameVisit(): Boolean {
+                val fresh = api.detail(current, visit.camera, visit.visit_id)
+                grants(api, current)
+                if (fresh != visit || ref.expired) {
+                    publish(fresh)
+                    closeMedia(if (ref.expired) S.recording_expired else S.recording_changed)
+                    return false
+                }
+                return true
+            }
+            if (!sameVisit()) return@read
+            try {
+                val index = api.recordingIndex(current, visit, mode.annotated, mode.labels)
+                grants(api, current)
+                val paths = if (mode.overview) {
+                    val remaining = index.strokes.orEmpty().map { it.member_id }.toMutableSet()
+                    val items = mutableListOf<MemberPath>()
+                    var after: String? = null
+                    while (remaining.isNotEmpty()) {
+                        val page = api.paths(current, visit, after)
+                        grants(api, current)
+                        for (path in page.items) if (remaining.remove(path.member_id)) items.add(path)
+                        after = page.next ?: break
+                    }
+                    index.paths(items)
+                } else emptyList()
+                if (ref.expired) return@read closeMedia(S.recording_expired)
+                if (previous?.changed(index, mode, paths) == true) return@read closeMedia(S.recording_changed)
+                if (recheck) return@read
+
+                val path = paths.find { it.member_id == member } ?: paths.firstOrNull()
+                val position = target ?: path?.points?.let { it[it.size / 2].ms } ?: previous?.frame ?: previous?.target ?: 0
+                require(position in 0..ref.duration_ms)
+                val part = index.partAt(position)
+                val clip = when {
+                    part == null -> null
+                    previous?.part == part -> previous.clip
+                    else -> {
+                        val bytes = api.recordingPart(current, visit, part)
+                        grants(api, current)
+                        if (!sameVisit()) return@read
+                        // A profile or mask can change during a slow encode
+                        // without advancing the visible report.
+                        if (mode.annotated) {
+                            val latest = api.recordingIndex(current, visit, true, mode.labels)
+                            grants(api, current)
+                            if (index != latest) return@read closeMedia(S.recording_changed)
+                        }
+                        bytes
+                    }
+                }
+                if (ref.expired) return@read closeMedia(S.recording_expired)
+                recording = RecordingPlayback(index, mode, paths, path, position, clip, play)
+                checkingRecording = false
+            } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()
+                val code = (e as? StudioHttpError)?.code ?: (e as? RoomError)?.status
+                if (code == 401 || code == 403) throw e
+                // Drop the picture and measurements before checking whether the
+                // sequence still exists, including on an older or offline server.
+                recording = null
+                checkingRecording = true
+                if (sameVisit()) closeMedia(when {
+                    code == 409 -> S.recording_changed
+                    mode.annotated -> S.recording_overlay_error
+                    else -> S.recording_missing
+                })
+            }
         }
     }
 
