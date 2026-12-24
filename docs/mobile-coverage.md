@@ -1,8 +1,8 @@
 # Dashboard coverage on Android
 
 Updated 2026-12-24 for event recording review on the personal phone.
-The 20 dashboard pages cover 136 action groups. The phone comparison
-covers 125 groups with 90 native, 15 partial and 20 open. There are 11 dashboard-only groups.
+The 20 dashboard pages cover 137 action groups. The phone comparison
+covers 125 groups with 90 native, 15 partial and 20 open. There are 12 dashboard-only groups.
 Count the 8 Android extras and 9 companion settings separately. Each row describes an action group, which
 can include several controls.
 
@@ -325,6 +325,7 @@ Shared displays have no visit history.
 | Web | Rehearse camera sensitivity and delay changes on a simulated device | `POST /camera-calibration` | Dashboard | Synthetic examples only. Check bounds and affected automations, review change and restore separately, verify readback and stop on conflicts |
 | Web | Browse all HA camera entities and enable, request or disable dashboard stills individually | `GET /cameras/overview`, `PUT /cameras/{entity}/preview`, `GET /cameras/{entity}/snapshot` | Dashboard | No media on discovery or enable. Phone snapshots and display streams keep their own grants |
 | Web | Discover HA devices and inspect operator bindings across cameras | `GET /camera-setup` | Dashboard | No registry IDs, secrets, raw states or device writes |
+| Web | Review the always-on front camera worker on the Events tab: live frame, recorded events with Clear playback, hide events with nothing moving, re-analyse, delete, and name a saved face to add it to an enrolled or new person's gallery | Dashboard relay to the camera worker under `camera-events`, plus the people routes below | Dashboard | Real camera data only. Naming needs an explicit choice, shows the face service's refusal reason and stores nothing on a check. Not available on phones |
 | Yes | Test approved files or private RTSP streams, tune a camera, preview and save a profile, compare, restore or pause → [Camera setup](mobile-design.md#camera-setup) | `GET /companion/pairing/camera-setup/access`, `GET /companion/pairing/camera-setup`, `POST /companion/pairing/camera-setup`. Dashboard uses `POST /camera-setup` | Change | Show source and shadow pause scope. Require exact configuration grants, fresh preview and expected revision. Read back after a save. No kiosk or automatic retry |
 | Yes | Draw and edit zones, privacy exclusions and directional lines → Camera setup | Same paired setup routes | Change | Check named vertices, 0.01 arrow steps, 0.001 with Shift and undo. Keep host masks fixed. Compare synthetic walks and flag exposed areas before confirmation |
 | Yes | Edit activity rules, schedules and quiet hours and compare a dry run → [Camera rules](mobile-design.md#camera-rules) | `GET /companion/pairing/camera-rules/access`, `GET /companion/pairing/camera-rules`, `POST /companion/pairing/camera-rules` | Change | Require setup and explicit editor selection for this camera. Check mode, supported camera inputs, quiet hours and the effective example outcome before confirming. Verify the saved policy revision |
