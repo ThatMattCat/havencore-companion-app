@@ -27,13 +27,26 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
-- **CAM-29d, 2026-12-24 UTC.** The [combined rehearsal](../../havencore/docs/services/camera/verification.md#recording-and-review-rehearsal)
-  used the same two generated recordings on both clients. The [paired test](../app/src/test/kotlin/ai/havencore/companion/VisitHistoryTest.kt)
+- **Camera clean-up, 2026-12-24 UTC.** Removed the Camera visits, Camera
+  setup and Camera rules screens, the private camera alert inbox and
+  its notifications, the `camera_hint` push branch and the Kiosk's public
+  camera activity feed, with their strings, tests and fixtures. The
+  server removed the matching paired routes the same day. The alert
+  code was specific to visits and rules. Future event notices can reuse
+  the reminder path (content-free ntfy hint, then paired HTTPS pickup).
+  Saved Kiosk settings that carry the removed `cameraAlerts` and
+  `publicPreviews` options still load
+  (`RoomAlertsTest.recordSavedWithRemovedCameraAlertOptionsStillLoads`).
+  Cameras, Faces, Profiles, Review, room alerts and live tiles are
+  unchanged. The CAM entries below describe removed code and keep no
+  links to it. No device was changed.
+- **CAM-29d, 2026-12-24 UTC.** The combined rehearsal
+  used the same two generated recordings on both clients. The paired test
   read the agent responses over mock HTTPS. Media3 parsed five-second AVC
   parts and accepted seeks to 2.5, 2.6, 4.9 and 2.6 s. Failed analysis
   left a clean clip. After restart the long visit showed no label at
   +92.5 s and a tentative dog without a name at +92.6 s.
-  - Set `HAVEN_CAMERA_TEST_CLIENTS` to the [fresh agent export directory](../../havencore/services/camera/README.md#rehearse-recording-and-review)
+  - Set `HAVEN_CAMERA_TEST_CLIENTS` to the fresh agent export directory
     and pass `--rerun-tasks` when changing the files. The generated
     case skips without that directory.
   - JDK 17 and SDK 35 offline debug assembly passed. Lint reported
@@ -43,20 +56,20 @@ proposal below.
     still covers 190 route references. No app or grant changes,
     installation or household access. Physical decoding, frame release,
     resizing, interruption, touch and TalkBack remain unverified.
-- **CAM-29c, 2026-12-24 UTC.** Added [event recording review](mobile-design.md#camera-visits)
-  to the existing personal visit view. The [phone guide](phone-guide.md#snapshots-and-visits),
-  README, [paired reads](wire-protocol.md#recorded-visit-playback)
+- **CAM-29c, 2026-12-24 UTC.** Added event recording review
+  to the existing personal visit view. The phone guide,
+  README, paired reads
   and [inventory](mobile-coverage.md#cameras-and-people) now cover
   clean playback, the measured path still and independent boxes and labels.
   No new permissions. Shared displays have no visit history.
   - An isolated JDK 17 and SDK 35 offline build passed debug assembly,
     lint (10 warnings outside changed files, no errors) and all 520 tests
-    in 39 classes with none skipped. Four [recording checks](../app/src/test/kotlin/ai/havencore/companion/RecordingTest.kt)
-    and nine new [visit cases](../app/src/test/kotlin/ai/havencore/companion/VisitHistoryTest.kt)
+    in 39 classes with none skipped. Four recording checks
+    and nine new visit cases
     cover anchored picture times, grant changes, corrections, withdrawal,
     delayed video, older agents, lock, cancellation, offline recovery,
     unsupported playback and Media3 seeks. Inventory checked 190 routes.
-  - [Generated checks](../../havencore/docs/services/camera/verification.md#phone-recording-review)
+  - Generated checks
     used the dashboard clip, a decoded 400 ms still and simulated frame
     callbacks. Compared light, dark and dynamic color renders at 390,
     320 and 800 dp, including keyboard actions and 200% text. Three
@@ -67,21 +80,21 @@ proposal below.
     timing, changing aspect ratios, part loading delays, TalkBack,
     one-handed touch, insets, rotation and background interruption
     separately. Combined load and recovery follow in CAM-29d.
-- **CAM-29b, 2026-12-23 UTC.** Added the [dashboard event player](../../havencore/docs/services/camera/verification.md#dashboard-recording-review)
+- **CAM-29b, 2026-12-23 UTC.** Added the dashboard event player
   to [mobile coverage](mobile-coverage.md#cameras-and-people). The new
-  group stays open for CAM-29c. Use the [paired recording contract](wire-protocol.md#recorded-visit-playback)
+  group stays open for CAM-29c. Use the paired recording contract
   and keep the existing member clips and history-only paths available.
   Inventory update only. No Android code, build or device checks.
-- **CAM-29a, 2026-12-23 UTC.** Documented [recorded visit playback](wire-protocol.md#recorded-visit-playback)
+- **CAM-29a, 2026-12-23 UTC.** Documented recorded visit playback
   and both grant boundaries in the [inventory](mobile-coverage.md).
   An offline copy of `a7e8923` passed two Android 35 Robolectric checks.
   The existing reader ignored the new reference and preserved evidence.
   Media3 parsed the generated five-second silent AVC part and sought to
   800 ms. Path and clip interval checks passed. No production Android
   changes, installation or physical decoding check. CAM-29c owns the UI.
-- **CAM-26c, 2026-12-23 UTC.** [Camera visits](mobile-design.md#camera-visits)
+- **CAM-26c, 2026-12-23 UTC.** Camera visits
   updates the open report and its history row on a personal phone.
-  The [paired reader](wire-protocol.md#paired-visit-history-cam-08a)
+  The paired reader
   handles all five stages and another revision at the same stage.
   Counts use distinct visible object tracks. An open report checks every
   ten seconds and on **Refresh visit**. Updated the phone guide, wire
@@ -89,7 +102,7 @@ proposal below.
   - JDK 17 and SDK 35 debug assembly passed. Lint reported 46 existing
     warnings and no errors. The first run passed all 507 tests. After
     adding a manual check for path withdrawal at an unchanged version,
-    505 passed, including all 71 [visit cases](../app/src/test/kotlin/ai/havencore/companion/VisitHistoryTest.kt).
+    505 passed, including all 71 visit cases.
     Media Studio rotation and speaker standby timed out waiting for
     Compose. Both classes passed separately without the build cache
     (14 media and 15 speaker tests). No tests skipped.
@@ -98,7 +111,7 @@ proposal below.
     ownership and exclusion of shared displays. A temporary test of
     `a56f5b3` read the new responses with its original visit client.
     Coverage checked 20 pages and 186 route references. See the
-    [server record](../../havencore/docs/services/camera/verification.md#two-pass-phone).
+    server record.
   - Compared Android 35 Robolectric renders with the earlier list, detail
     and nearby evidence controls in `app/build/reports/visits/`. Reviewed
     320 dp dark at 150% and 200% text, 390 dp light and 480 and 800 dp
@@ -248,15 +261,15 @@ proposal below.
     No installation, live data or notification delivery. Real launcher
     masks, splash timing, gesture and keyboard insets, one-handed use,
     TalkBack and animation and audio timing remain hardware checks.
-- **CAM-21e, 2026-12-23 UTC.** [Camera visits](mobile-design.md#camera-visits)
+- **CAM-21e, 2026-12-23 UTC.** Camera visits
   adds measured movement, an accessible text timeline, in-memory
   clip seeking and explanations for individual face decisions. The
-  [paired reader](wire-protocol.md#paired-visit-history-cam-08a)
+  paired reader
   rechecks the selected path, grants and recording. Kiosk remains
   excluded. Updated the owner guide, protocol and coverage inventory.
   - JDK 17 and SDK 35 debug assembly passed. Lint had ten existing
     warnings and no errors. All 485 offline tests passed, including
-    60 [visit tests](../app/src/test/kotlin/ai/havencore/companion/VisitHistoryTest.kt).
+    60 visit tests.
     MockWebServer, Robolectric and Media3 covered old detail, multiple
     objects, missing evidence, paused withdrawal, 409, changed grants,
     invalid points, seeking within a generated clip and refusing its end.
@@ -266,7 +279,7 @@ proposal below.
     390 and 480 dp light and an 800 dp personal layout with dynamic color.
     Checked keyboard activation and slider accessibility actions. Corrected
     a wide diagram overlapping text and preserved the access-change message
-    on cancellation. See [server checks](../../havencore/docs/services/camera/verification.md#connected-visit-playback).
+    on cancellation. See server checks.
     No deployment, install, live access or notification. Real TalkBack,
     touch, hardware keyboard, decoder and clip timing remain unverified.
 - **Personal phone update, 2026-12-23 UTC.** Built companion `20c3ff6`
@@ -277,15 +290,15 @@ proposal below.
   phone update over Wireless ADB. The installed APK matched the new build
   (SHA-256 `7d4983cf947fdd09a674cd19a10e5d8c17b44ff0bb1d5693b7d8c9c0668039f5`).
   The launcher resolved. No app data reset, grant change, tablet install
-  or on-device screen, media or delivery test. The [temporary server
-  comparison](../../havencore/docs/services/camera/verification.md#temporary-camera-comparison)
+  or on-device screen, media or delivery test. The temporary server
+  comparison
   provided no paired visit feed. See [Cameras and people](phone-guide.md#cameras-and-people).
-- **Camera first run, 2026-12-23 UTC.** The [dashboard](../../havencore/docs/services/camera/runbook.md#first-run)
+- **Camera first run, 2026-12-23 UTC.** The dashboard
   can list HA cameras without a worker. The [coverage inventory](mobile-coverage.md)
   keeps still administration separate from phone and kiosk access.
   Documentation only. No paired API, app, installation or device changes.
 - **CAM-15b, 2026-12-22 UTC.** The [phone and kiosk release checks](mobile-design.md#camera-release-checks)
-  accompany the [server runbook](../../havencore/docs/services/camera/runbook.md).
+  accompany the server runbook.
   Hold at the owner's decision on private inventory. Keep server support
   ahead of client changes. Verified the retained `4b80b31` debug APK
   against the CAM-15a SHA-256 below.
@@ -299,7 +312,7 @@ proposal below.
     Mobile coverage checked 20 pages and 181 route references.
     Documentation only. No install, physical device, household access,
     live playback or real alerts.
-- **CAM-15a, 2026-12-22 UTC.** For the [pinned release rehearsal](../../havencore/docs/services/camera/verification.md#pinned-release-rehearsal),
+- **CAM-15a, 2026-12-22 UTC.** For the pinned release rehearsal,
   built debug APKs offline from `fd2d338` and the revision here with
   JDK 17, SDK 35 and the four local wake-word models. The revised APK
   SHA-256 was `c8d7cd45b12f933da19fe19f66e19695e4c858875610f1fc1dafde7d40a7e421`.
@@ -322,10 +335,10 @@ proposal below.
     20 pages and 181 route references. Robolectric, MockWebServer and
     offline client replay only. Service intents were observed in tests.
     No installation, physical microphone, kiosk, playback or alert trial.
-- **CAM-14i2, 2026-12-22 UTC.** [Camera setup](mobile-design.md#camera-setup)
+- **CAM-14i2, 2026-12-22 UTC.** Camera setup
   supports Shift+Arrow for 0.001 steps. Arrow keys alone still move by
   0.01. The point list, field and preview agree on 0.21, 0.199.
-  [Camera visits](mobile-design.md#camera-visits) names the media type
+  Camera visits names the media type
   beside the subject number and time. Visit and face event times keep
   the day period with the clock. No route, grant or default changed.
   - [Render checks](mobile-design.md#reproduce-the-camera-and-people-review)
@@ -335,7 +348,7 @@ proposal below.
     palette and checked all five destination labels at 320 dp and 200%.
     Tab moved through them in order. Enter opened Review from Faces.
     Tests measure text lines inside the controls and check focus and
-    tab bounds. See the [dashboard comparison](../../havencore/docs/services/camera/owner-review.md#large-text-and-keyboard-focus).
+    tab bounds. See the dashboard comparison.
   - Debug assembly, lint with 11 existing warnings and coverage of
     20 pages and 181 route references passed. All 131 camera tests
     passed separately (19 setup, 55 visit, 45 people and 12 rule).
@@ -344,14 +357,14 @@ proposal below.
     wall mode and visit revocation. Keep the CAM-15a recheck.
     No installation, rollout, hardware, TalkBack, real keyboard or
     notification trial.
-- **CAM-14i, 2026-12-22 UTC.** [Camera controls](mobile-design.md#camera-setup)
+- **CAM-14i, 2026-12-22 UTC.** Camera controls
   identify the input and scope a pause to shadow processing. Check
-  [Camera visits](mobile-design.md#camera-visits) for gaps, the last
+  Camera visits for gaps, the last
   observation and review availability. Face events have a separate
-  queue. Only a current [inbox item](wire-protocol.md#camera-alerts)
+  queue. Only a current inbox item
   for that camera and visit supplies an outcome. Posting is a phone
   receipt. A policy comparison sends no alert. Grants are unchanged.
-  - [Owner review](../../havencore/docs/services/camera/owner-review.md#camera-controls-and-visit-decisions)
+  - Owner review
     passed with 19 setup, 52 visit, 45 people and 12 rule tests using
     synthetic HTTPS responses. Covered empty, offline and denied states,
     expired media, later identification, revocation, missing inputs and
@@ -366,12 +379,12 @@ proposal below.
     passed all 476 tests without code or fixture changes.
     Keep the CAM-15a recheck. No installation, hardware, TalkBack,
     rollout or real notifications.
-- **CAM-14h, 2026-12-22 UTC.** [Camera rules](mobile-design.md#camera-rules)
+- **CAM-14h, 2026-12-22 UTC.** Camera rules
   shows unavailable camera inputs, the affected rule and the effective
   example outcome. Retain the warning before confirmation. Saving a
-  [dry run](wire-protocol.md#camera-rules-and-consent) cannot opt in or
+  dry run cannot opt in or
   activate a camera. No inbox format or device grant changed.
-  - [Generated pilot verification](../../havencore/docs/services/camera/verification.md#policy-activation)
+  - Generated pilot verification
     passed with the compiled rule, phone inbox and display clients using
     intercepted agent responses. Debug assembly, lint with 11 existing
     warnings and coverage for 20 pages and 181 route references passed.
@@ -380,13 +393,13 @@ proposal below.
     stop intent at `CompanionNavigationTest.kt:201`. It passed alone and
     on the full rerun without edits. Keep the CAM-15a recheck. No device,
     installation, TalkBack, deployment or real alert trial.
-- **CAM-14g2, 2026-12-22 UTC.** The [visit analysis contract](wire-protocol.md#paired-visit-history-cam-08a)
+- **CAM-14g2, 2026-12-22 UTC.** The visit analysis contract
   is available to an authorized personal phone on explicit request.
-  [Synthetic verification](../../havencore/docs/services/camera/verification.md#selected-visit-analysis)
+  Synthetic verification
   covered the server only. No Android control, build, installation or
   device trial. Keep ordinary visit reads independent of this work.
-- **CAM-14e2, 2026-12-22 UTC.** [Camera visits](mobile-design.md#camera-visits)
-  uses the [paired review contract](wire-protocol.md#visit-face-review)
+- **CAM-14e2, 2026-12-22 UTC.** Camera visits
+  uses the paired review contract
   on eligible full crops. Reuse the people picker and receipt checks for
   labels, corrections and dismissal. Refresh the visit after saving.
   A lost receipt requires a fresh check. No automatic retry or learning.
@@ -397,14 +410,14 @@ proposal below.
   - Reviewed API 35 renders at normal size and at 320 dp with 150% text
     in dark mode. Scrolled to confirm the corrected name. Updated the
     [coverage inventory](mobile-coverage.md). Server trials used
-    [generated visits](../../havencore/docs/services/camera/verification.md#visit-owner-review).
+    generated visits.
     No installation, hardware, TalkBack or live service trial.
-- **CAM-14e, 2026-12-22 UTC.** [Paired visits](wire-protocol.md#paired-visit-history-cam-08a)
+- **CAM-14e, 2026-12-22 UTC.** Paired visits
   check the exact decision or member and clip interval. The phone
   rechecks open evidence after transfer and during grant polling.
   Withdrawal closes the media and refreshes the timeline. No new route,
-  grant or automatic recording. The compiled client read the [generated
-  replay](../../havencore/docs/services/camera/verification.md#private-evidence-and-playback)
+  grant or automatic recording. The compiled client read the generated
+  replay
   through captured agent responses and verified the clip bytes.
   - Offline debug assembly, lint (11 existing warnings) and coverage
     (20 pages, 179 references) passed. The final full run passed all
@@ -415,18 +428,18 @@ proposal below.
     and decoder failure. Media3 read the RGB AVC format. The simulator
     lacked a decoder, so first-frame and playback controls used simulated
     events. Device decoding and installation remain untested.
-- **CAM-14a, 2026-12-22 UTC.** [Camera setup](mobile-design.md#camera-setup)
+- **CAM-14a, 2026-12-22 UTC.** Camera setup
   now tests approved private RTSP roles and explains the effect of
   swapping, publishing and pausing. HA availability remains independent.
-  The [paired contract](wire-protocol.md#paired-camera-setup) returns
-  dimensions only. No new grant or route. See the [isolated server check](../../havencore/docs/services/camera/verification.md#private-rtsp-shadow-inputs).
+  The paired contract returns
+  dimensions only. No new grant or route. See the isolated server check.
   - Offline debug assembly, lint with 11 existing warnings and 460 Android
-    tests passed. All 17 [setup tests](../app/src/test/kotlin/ai/havencore/companion/CameraSetupTest.kt)
+    tests passed. All 17 setup tests
     passed again with the new Android 35 renders. Mock HTTPS checked
     role selection, clearing old dimensions and the publish warning.
     Coverage remains 20 pages and 179 route references. No device access,
     installation, household video, deployment or real delivery.
-- **CAM-13b, 2026-12-22 UTC.** The [owner review](../../havencore/docs/services/camera/owner-review.md)
+- **CAM-13b, 2026-12-22 UTC.** The owner review
   compares setup, zones, visits, face review, health and policy examples
   on the dashboard and personal phone. The [phone guide](mobile-design.md#reproduce-the-camera-and-people-review)
   now identifies file tests, shadow pause scope, legacy reviews and the
@@ -451,16 +464,16 @@ proposal below.
     wall switch test in `CompanionNavigationTest` missed the start
     assertion, then the stop assertion on the two-class rerun. It passed
     alone. Recheck both failures during CAM-15a. Neither full run was clean.
-- **CAM-13a, 2026-12-22 UTC.** The [production path audit](../../havencore/docs/services/camera/readiness.md#clients-and-controls)
+- **CAM-13a, 2026-12-22 UTC.** The production path audit
   traced the paired clients against the server. Camera visits can read
   authorized evidence. Needs review still uses legacy detections. Setup
   tests local files and pause affects the shadow worker. Shared displays
   use their own public inbox, optional HA preview and separate HLS grants.
   No app or wire changes.
-  - The [alert check](../../havencore/docs/services/camera/readiness.md#delivery-boundary)
+  - The alert check
     found that an armed agent accepted shadow facts in isolation. Keep
     the agent's camera alert map empty outside isolated tests. The queue
-    covers delivery isolation and [rule preview limits](../../havencore/docs/services/camera/readiness.md#what-a-preview-proves).
+    covers delivery isolation and rule preview limits.
   - Offline debug assembly and lint passed with 11 existing warnings.
     All 144 selected tests passed across VisitHistoryTest, VisitorsTest,
     CameraSetupTest, CameraRulesTest, CameraStreamTest, CameraTileTest,
@@ -468,11 +481,11 @@ proposal below.
     action groups and 179 route references. These simulated checks leave
     the full-suite timeout and physical trials open. No device access,
     installation or real notification.
-- **CAM-12d, 2026-12-22 UTC.** The [isolated release rehearsal](../../havencore/docs/services/camera/verification.md#isolated-release-rehearsal)
+- **CAM-12d, 2026-12-22 UTC.** The isolated release rehearsal
   exercised the current client across camera worker rollback and an older
   agent without paired visits or an alert inbox. No new wire fields,
   grants or UI changes.
-  - Two new [visit tests](../app/src/test/kotlin/ai/havencore/companion/VisitHistoryTest.kt)
+  - Two new visit tests
     verified that a 404 clears visible evidence and the next refresh
     uses only the remaining camera grant. Losing a receipt, then the
     inbox, withdrew the simulated notice. On recovery the phone retried
@@ -490,12 +503,12 @@ proposal below.
     speaker selection timeout passed on its own. Earlier runs saw an
     intermittent visit timeout, a wall-mode assertion and a disconnected
     Gradle client. Both affected tests also passed on rerun.
-- **CAM-12a, 2026-12-22 UTC.** Open Camera health in [Camera visits](mobile-design.md#camera-visits)
-  for the selected camera. The [report](wire-protocol.md#camera-health)
+- **CAM-12a, 2026-12-22 UTC.** Open Camera health in Camera visits
+  for the selected camera. The report
   distinguishes missing readings, past observations and a current zero.
   People and sound grants control their own readings.
   - Debug assembly, lint (zero errors and 11 existing warnings) and all
-    449 Android tests passed. [Visit tests](../app/src/test/kotlin/ai/havencore/companion/VisitHistoryTest.kt)
+    449 Android tests passed. Visit tests
     exercised HTTPS, grant changes, backgrounding, expiry and recovery.
     The compiled client decoded full, limited and expired synthetic agent
     reports. Coverage passed for 20 pages, 131 groups and 178 route references.
@@ -503,12 +516,12 @@ proposal below.
     at 390 dp light, 320 dp dark with 150% text and 800 dp dynamic color.
     Physical navigation, TalkBack, lock behavior and timing await a device
     trial. No installation, deployment, household capture or real delivery.
-- **CAM-11d, 2026-12-22 UTC.** [Camera visits](mobile-design.md#camera-visits)
+- **CAM-11d, 2026-12-22 UTC.** Camera visits
   adds a private activity recap and a wildlife gallery. Browse earlier
   periods, check uncertain sightings and open source visits. Clip frames
   load only on request with separate permission.
   - Debug assembly, lint (zero errors and 11 existing warnings) and all
-    445 Android tests passed. Five new [visit tests](../app/src/test/kotlin/ai/havencore/companion/VisitHistoryTest.kt)
+    445 Android tests passed. Five new visit tests
     exercised MockWebServer HTTPS, a missing frame, grant changes during
     a read, interruption and invalid responses. Compiled Android models
     also decoded synthetic agent recap and frame JSON. Coverage passed
@@ -519,16 +532,16 @@ proposal below.
     and 800 dp dynamic color. Physical navigation, TalkBack, lock
     behavior and performance await a device trial. No installation,
     deployment, household capture or real delivery.
-- **CAM-10d, 2026-12-22 UTC.** [Phone alerts](mobile-design.md#camera-alerts)
+- **CAM-10d, 2026-12-22 UTC.** Phone alerts
   open an unlocked visit with separately checked media. [Public camera
   activity](kiosk-design.md#public-camera-activity) uses the assigned
   display, generic text and independent owner and local snapshot consent.
   - Debug assembly, lint (zero errors, 11 existing warnings) and all 440
-    Android tests passed. [VisitHistoryTest](../app/src/test/kotlin/ai/havencore/companion/VisitHistoryTest.kt)
+    Android tests passed. VisitHistoryTest
     and [RoomAlertsTest](../app/src/test/kotlin/ai/havencore/companion/RoomAlertsTest.kt)
     covered notification replacement and receipt loss, keyguard, background,
     muted playback, expiry, grant removal and unrelated displays. The
-    [wire contract](wire-protocol.md#camera-alerts) and coverage inventory
+    wire contract and coverage inventory
     include 171 route references.
   - Compared Android 35 Robolectric renders under
     `app/build/reports/{visits,camera-rules,hc24}/`. Checked the list
@@ -538,13 +551,13 @@ proposal below.
     light, dark and dynamic color. Hardware reach, TalkBack, system bars,
     lock screen behavior and real delivery remain separate. No installation
     or device changes.
-- **CAM-10b, 2026-12-22 UTC.** [Camera rules](mobile-design.md#camera-rules)
-  separates personal opt-in from editing. The [paired API](wire-protocol.md#camera-rules-and-consent)
+- **CAM-10b, 2026-12-22 UTC.** Camera rules
+  separates personal opt-in from editing. The paired API
   returns only this phone’s grants. Editors compare synthetic cases,
   see quiet-hour suppression and verify the saved revision.
   - All 426 simulated tests passed. After shortening a duration unit,
     debug assembly, lint (11 existing warnings, zero errors) and all seven
-    [rule tests](../app/src/test/kotlin/ai/havencore/companion/CameraRulesTest.kt)
+    rule tests
     passed again. Synthetic HTTPS covered independent acceptance and
     withdrawal, cancellation, stale revision, lost reply, revoked access,
     mismatched camera, lock, background and rotation. Coverage checked
@@ -566,11 +579,11 @@ proposal below.
     sheets at 390 dp light, 320 dp dark with 130% text and 768 dp dynamic
     color. TalkBack, camera alignment, physical reach and motion remain
     device checks. No installation, deployment or real notifications.
-- **CAM-08g, 2026-12-22 UTC.** [Personal phone setup](mobile-design.md#camera-setup)
-  uses [separate per-camera grants](wire-protocol.md#paired-camera-setup).
+- **CAM-08g, 2026-12-22 UTC.** Personal phone setup
+  uses separate per-camera grants.
   Test approved files, edit profiles and shapes, compare a synthetic walk,
   publish with a fresh review, restore or pause. Shared displays stay excluded.
-  - All 413 simulated Android tests passed. The 14 [setup tests](../app/src/test/kotlin/ai/havencore/companion/CameraSetupTest.kt)
+  - All 413 simulated Android tests passed. The 14 setup tests
     use synthetic HTTPS, including a lost reply after commit, changed grants,
     stale revision, mismatched geometry, rotation, lock and wall mode.
     After adjusting two unit labels, debug assembly, lint (11 existing
@@ -585,10 +598,10 @@ proposal below.
     tests passed. The 37 visitor tests include mock HTTPS exclusions,
     verified undo, stale batches, revocation after pause and scoped
     counts without deletion. No installation or device trial.
-- **CAM-08c, 2026-12-22 UTC.** [Camera visits](mobile-design.md#camera-visits)
+- **CAM-08c, 2026-12-22 UTC.** Camera visits
   adds camera selection, paged history, linked observations, face evidence
   and silent clips on unlocked personal phones. Other dashboard filters
-  remain outside the [paired API](wire-protocol.md#paired-visit-history-cam-08a).
+  remain outside the paired API.
   - Debug build, lint (11 warnings, zero errors), 144 route references
     and all 395 simulated tests passed. The 20 new tests cover mock HTTPS,
     permissions, stale routes, lock, rotation, interrupted playback and

@@ -36,19 +36,6 @@ def check_contracts():
         src = module.read_text()
         prefix = re.search(r'router = APIRouter\(\s*prefix="([^"]+)"', src)
         prefixes = [prefix[1] if prefix else ""]
-        if module.name == "phone_setup.py":
-            pairing = (module.parent / "pairing.py").read_text()
-            base = re.search(r'router = APIRouter\(\s*prefix="([^"]+)"', pairing)[1]
-            prefixes = [base + prefix[1]] if 'router.include_router(phone_setup.routes(' in pairing else []
-        if module.name == "camera_visits.py":
-            # A shared route factory binds the same GETs to two authorization dependencies.
-            pairing = (module.parent / "pairing.py").read_text()
-            base = re.search(r'router = APIRouter\(\s*prefix="([^"]+)"', pairing)[1]
-            prefixes = re.findall(r'dashboard = routes\("([^"]+)"', src)
-            for method, path in re.findall(r'@dashboard\.(get|post|delete|patch|put)\(\s*"([^"]*)"', src):
-                for mount in prefixes:
-                    registered.add((method.upper(), normalize(mount + path)))
-            prefixes += [base + suffix for suffix in re.findall(r'camera_visits\.routes\("([^"]+)"', pairing)]
         for method, path in re.findall(r'@(?:ws_)?router\.(get|post|delete|patch|put|websocket)\(\s*"([^"]*)"', src):
             if method == "websocket":
                 registered.add(("WS", normalize("/ws" + path)))

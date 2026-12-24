@@ -240,11 +240,6 @@ wake Android or guarantee that every alert arrives.
 
 ### Public camera activity
 
-The server’s [camera alert feed](https://github.com/ThatMattCat/havencore/blob/main/docs/companion-pairing.md#camera-alerts)
-starts off. When available, **Show camera activity for this room** enables
-silent, generic messages on this tablet. To let anyone in the room
-tap for a current view, the owner must approve the camera on the server
-and enable **Allow public camera snapshots** on the tablet. Both switches
-start off. Night hours apply to both feeds. The image can differ from
-the original event and closes when the alert expires. See
-[public camera activity](kiosk-design.md#public-camera-activity).
+The separate room feed for camera activity and its public snapshots was
+removed on 2026-12-24 with the server's camera alerts. Doorbell and
+security alerts above can still show their assigned camera.

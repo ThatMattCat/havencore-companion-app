@@ -606,9 +606,8 @@ events and uncertain identities, including older responses without review
 flags. A photo can remain viewable after review closes.
 
 **Face events** and **Needs review** use the existing face service.
-**Camera visits** keeps its own history and reviews. An unmatched visit
-stays out of **Needs review**. The phone measures the labels before
-laying out **Cameras**, **Visits**, **Faces**, **Profiles** and **Review**.
+The phone measures the labels before
+laying out **Cameras**, **Faces**, **Profiles** and **Review**.
 They keep this order across rows. Use Tab to move and Enter to open a
 destination. **More** also lists these destinations by name.
 
@@ -642,201 +641,12 @@ For the current sheets see the synthetic renders `confirm.png`,
 |---|---|
 | ![Profiles with last detection or missing history](mobile-design/hc16-people.png) | ![Review of the selected identity, photo and recognition warning](mobile-design/hc16-confirm.png) |
 
-### Camera rules
+### Removed camera screens
 
-CAM-10b · Open **More → Camera rules** on an unlocked personal phone.
-The [dashboard owner](../../havencore/docs/companion-pairing.md#camera-rules)
-selects each phone and camera separately. Only your own invitations and
-editing choices appear. Select **Private alerts on this phone** to accept
-or withdraw a future alert preference. Confirming discards unsaved policy
-edits. No alert is sent.
-
-For a camera you can edit, use **Household timing** to choose a time
-zone and starting weekdays for sleep and quiet hours. Add a rule or
-open one to edit it. Use published zone and line IDs. Return to the draft
-and choose the example rule and UTC time. **Compare dry run** uses
-synthetic observations. Expand an example to see both local times,
-presence, winning rule, alternatives and quiet-hour suppression.
-The expanded result shows the effective outcome. The save section
-repeats the expanded case or the first case when all are collapsed. Priority
-held by quiet hours stays in History. If the camera lacks a requested
-input, check the rule ID and condition. A dwell time needs an exact
-timer for that zone and class. A failed check or unavailable camera
-report still allows a dry-run save. Compare and save again with verified
-inputs before server activation. The example cannot prove that a person
-was detected or that any device received an alert.
-Confirm the change or return to edit. Changing cameras, leaving, rotating
-or locking clears private drafts. If the result is uncertain, refresh
-and check the policy number before another edit.
-
-### Camera alerts
-
-An unlocked phone shows **Active alerts** above the camera filter in
-**More → Camera visits**. All authorized cameras appear here. Select a
-notice or a row to open a freshly checked visit. A digest shows the count
-and latest visit. Open stills or silent clips individually. Back returns
-to the previous screen. A priority update replaces the earlier notice.
-Expired or withdrawn deliveries have no fallback into private history.
-
-The general **Enable notifications** setting controls system notices.
-The in-app list works independently. The [paired reader](wire-protocol.md#camera-alerts)
-stores pending receipt identifiers and deadlines in encrypted local storage.
-Lock, pause, grant changes and server changes clear detail. Rotation
-rechecks access and does not resume a clip.
-
-### Camera setup
-
-CAM-08g · Open **More → Camera setup** on an unlocked personal phone.
-The [owner](../../havencore/docs/companion-pairing.md#phone-camera-setup)
-grants setup by camera service ID. Choose one, then adjust the profile,
-approved inputs or retention. Blank capture fields inherit. A new profile
-becomes reusable on the dashboard. A new draft can resume a paused camera.
-
-The revision shows whether shadow processing is enabled. The source
-identifies a local file, private RTSP stream, mirrored face service
-bursts or sensor input. Only files and RTSP offer sample tests. These
-can read a sample even while paused. Read the requested role, actual
-input after any swap and dimensions together. Home Assistant main
-and sub labels report availability independently. Swapping the video
-roles moves their timing with them. Publishing a new RTSP session opens
-the preview. Positive pre-roll also buffers main video in memory.
-**Pause shadow processing** stops only this worker. Face capture,
-routines and kiosk streams can continue. Existing routines can still
-send alerts. Keep [agent camera alerts](../../havencore/docs/companion-pairing.md#camera-alerts)
-off for shadow sources.
-
-Select a zone, exclusion or line. Add a shape and name it. Tap the grid
-to place the selected vertex or select a numbered point and apply X and Y
-coordinates from 0 to 1. Nudge by 0.01 with buttons or arrow keys.
-With the selected point focused, hold Shift and press an arrow to
-move by 0.001. Check both values in the point list or the fields below.
-Move inserted midpoints off the original edge. Undo restores the prior shape.
-Host exclusions are fixed. When calibrated, zones and lines occupy a
-separate plane from source exclusions. Choose the walk direction and offset.
-
-Return to the draft, name the revision and preview. Review the synthetic
-walk, possible exposure, new settings, analysis and restart impact before
-publishing. Compare and restore keeps current geometry. Pausing requires
-separate confirmation. Refresh after uncertain outcomes and compare the
-active revision before making a new change. Drafts and proofs stay in
-memory only for this resumed view. [Wire details](wire-protocol.md#paired-camera-setup).
-
-### Camera visits
-
-CAM-08c · Open **More → Camera visits** or choose **Visits** beside
-**Cameras**. The camera selector lists only the history grants on the
-current phone. Read newest first and choose **Older visits** for the next
-page. Open a row to see the sequence in local time. Numbers distinguish
-subjects within this visit. A possible route opens a freshly checked
-visit without transferring a name between cameras.
-
-CAM-26c · On a server with [two-pass reports](wire-protocol.md#paired-visit-history-cam-08a),
-**Preliminary** shows the first pass. **Improved** includes a second
-pass during activity. When activity ends, **Complete** means all current
-tracks have second-pass results. **Mixed** keeps some first-pass tracks.
-**First pass only** can still gain detail. Check gaps separately. Several
-observations may belong to one track. Older servers keep the ordinary
-sequence without a stage.
-
-An open visit checks for updates every ten seconds. **Refresh visit**
-checks now. Read the status and track count together above the sequence.
-The phone updates the matching history row, even when the stage stays
-the same. The newest page also checks for changes when a row shows
-a stage. Losing access or the connection during a report check closes
-the private view. **Refresh** checks permissions and reloads the newest
-page. A shared display has no visit history.
-
-CAM-29c · **Open recording** appears when the visit has [event
-video](wire-protocol.md#recorded-visit-playback) and this personal phone
-has both history and clip access. The first picture stays paused.
-The clock includes missing video. **Play next part** crosses a gap.
-Adjacent parts load automatically during playback and can have different
-sizes. Drag **Recording position** or use arrow keys for 100 ms steps
-and Page Up or Page Down for one second. Seeking pauses the video.
-
-- **Path overview** pauses on a measured picture. Choose a subject to
-  see separate starts as squares and directions as arrows. A lone square
-  has no measured direction. **Recorded path timeline** describes the
-  offsets from the recording start and the positions in text. Activate
-  a row to seek. **Play** returns to video.
-- **Boxes** and **Labels** switch independently. The numbered key below
-  the frame gives the subject, possible animal or vehicle type, class
-  confidence and measured time within this segment. Names need people
-  access and a current identification on this pass.
-- No measurements yet or a failed analysis can still leave playable
-  video. A changed recording, correction, withdrawn measurement or
-  failed check closes the player. Reopen for clean video. An unsupported
-  decoder leaves **Sequence** available. Leaving the view releases the
-  private media. Older servers can still offer individual clips and paths.
-
-CAM-21e · Choose **Show object paths**. Select the subject if several
-paths are available. **More paths** loads the next group. A square
-starts each stroke and a ring marks the current position. **Play path**
-steps through measured samples at a steady pace. The offsets show
-elapsed time from the listed observation. A gap leaves the motion
-between strokes unknown. Use the labeled **Path position** slider,
-previous and next buttons or **Text path timeline** to inspect a point
-without animation. The sequence lists crossings, zone duration and,
-with people access, face results and quality reasons.
-
-For approximate clip seeking, play an authorized silent clip and
-open paths below the player. Choosing a point pauses and seeks only
-within that subject's recording. Without a clip, the same diagram
-works on its own. Path checks run on opening, before playback and
-every ten seconds while visible. A withdrawn path leaves the sequence
-available. On a new report the open panel checks the first page again.
-Playback pauses. A matching point on the same subject and observation
-keeps its position. A new path starts at its first point.
-
-Check the most recent coverage gap and last visible observation above
-the evidence. **Phone inbox** shows a recorded outcome only for a current
-entry matching the camera and visit. The app distinguishes a reported
-notification post from unconfirmed delivery. A digest points to its
-latest visit.
-An empty or unavailable inbox leaves the decision unknown. A rule example
-cannot establish delivery.
-
-Choose a thumbnail, face or silent clip to load just that file. Check the
-caption for the media type, subject number and local time. Playback
-starts on a tap. Pause, resume, replay or close the clip. The phone
-checks the selected file after loading and every ten seconds while open.
-If a mask change or deletion withdraws the file, the phone closes it and
-shows the updated sequence. If playback is unavailable the text sequence
-still describes signals, sounds and gaps.
-Closing the sheet returns to the same page. Locking the phone or leaving
-the app closes the private view. See [paired history](wire-protocol.md#paired-visit-history-cam-08a)
-for scope changes and expiry.
-
-CAM-14e2 · In a closed visit, **Review face** opens an eligible crop
-when the server offers [review](wire-protocol.md#visit-face-review).
-Check the sequence for reasons a review may be missing. A poor view,
-expired crop or later match on the same track may leave no unmatched
-review. A match never assigns a name to the earlier view.
-Check the picture, then choose **Identify person** or **Correct name**.
-Select an existing profile and confirm with **Save label**. This changes
-visit history only. **Ignore event** asks for confirmation before hiding
-the crop and removing any name. Dismissal is final. If the app cannot
-confirm the save, refresh the visit to check the result.
-
-CAM-11d · Tap **Wildlife and activity recap** for the selected camera.
-Each label counts visits that included it. A single visit may include
-several labels. **Earlier activity** steps back from the displayed start.
-**Latest 24 hours** returns to the current window. Check the partial
-window and coverage messages before interpreting counts. The wildlife
-gallery explains uncertain sightings and links to each source visit.
-**Show clip frame** loads one authorized view on demand. Returning from
-the background starts at the visit list. The recap works independently
-of private notifications.
-
-CAM-12a · Choose **Camera health** after selecting a camera. The report
-shows when the camera last sent a sample, when detection ran, load and
-any fallback. Receiving frames can coexist with scan gaps or offline
-sensors. Between bursts is expected on an idle mirror. A stalled
-stream may have missed activity. **Refresh** checks again. The report
-expires after five seconds and stays readable as a past observation. A report
-that already expired before display has no readings. People access adds
-recognition counts and rejection reasons when available. Sound access
-adds microphone status. **Back to visits** reloads this camera.
+Camera rules, camera alerts, camera setup and camera visits (CAM-08
+to CAM-14) were removed on 2026-12-24 with the server's shadow camera
+service. They will be rebuilt on the server's camera events API. Their
+designs and review evidence remain in Git history before that date.
 
 ### Reference coverage
 
@@ -855,70 +665,31 @@ include `coverage.png`, `guide.png`, `capture.png`, `suggestion.png` and
 
 ### Camera release checks
 
-Follow the [operator runbook](../../havencore/docs/services/camera/runbook.md)
-and [owner approvals](../../havencore/docs/next-steps.md#owner-approved-rollout).
-The [dashboard camera list](../../havencore/docs/services/camera/runbook.md#first-run)
-needs no manual inventory or mobile changes. A processing trial still
-requires a separate review. Deploy and verify
-compatible server and dashboard support with new processing off before
-changing either device. Check the approved build, package and signing
-identity against each installation. The [rehearsal APK](companion-roadmap.md#implementation-handoff)
-was a debug build. Record each installation and physical result separately.
-Use synthetic responses until each check and any capture are authorized.
+Follow the [owner approvals](../../havencore/docs/next-steps.md#owner-approved-rollout).
+Record each installation and physical result separately.
 
 1. **Personal phone.** Check the paired HTTPS origin and exact grants.
-   Keep HA stills, Face events and Needs review separate from [Camera visits](#camera-visits).
-   Check setup, visit, People, clip and sound access independently. Lock,
-   rotate, background and reconnect. After withdrawal, an open crop or
-   playing clip must close and stale links must fail. A missing route on
-   an older server grants no fallback access. Check the saved revision before
-   retrying. [Shadow pause](#camera-setup) leaves legacy routines and the
-   pilot independent. Even a paused source can open a sample on request.
+   Keep HA stills, Face events and Needs review separate. Lock, rotate,
+   background and reconnect. After withdrawal, an open crop must close
+   and stale links must fail. A missing route on an older server grants
+   no fallback access.
 2. **Shared display.** Check its own pairing, assignment and local
-   switches. No private history, setup, review or phone notices. Test
+   switches. No private history, review or phone notices. Test
    [live tiles](kiosk-design.md#live-camera-tiles) separately from
-   [room messages and public previews](kiosk-design.md#public-camera-activity).
+   [room alerts](kiosk-design.md#household-alerts).
    Verify muted startup, one audible view, opt-out, interruption and
    revocation. After removal and reselection require fresh consent.
 3. **Stop or switch back.** If access survives revocation or a private
-   view appears on a display, close the view, stop playback, withdraw
-   affected access and follow the [server stop controls](../../havencore/docs/services/camera/runbook.md#stop-controls).
-   Muting system notices leaves the in-app list available. Recheck old
-   links, current permissions and assignment after recovery. Never
-   restore stale app state to recover a grant or resend a missed notice.
+   view appears on a display, close the view, stop playback and withdraw
+   affected access on the server. Recheck old links, current permissions
+   and assignment after recovery. Never restore stale app state to
+   recover a grant or resend a missed notice.
 
 ### Reproduce the camera and people review
 
 ```bash
-./gradlew :app:testDebugUnitTest --tests '*VisitorsTest' --tests '*VisitHistoryTest' \
-  --tests '*CameraSetupTest' --tests '*CameraRulesTest' --rerun-tasks
+./gradlew :app:testDebugUnitTest --tests '*VisitorsTest' --rerun-tasks
 ```
-
-For CAM-14a, `app/build/reports/camera-setup/rtsp-probe.png` and
-`rtsp-preview.png` show the synthetic probe and publication review.
-
-To [repeat the owner review](../../havencore/docs/services/camera/owner-review.md#repeat-the-review),
-compare `narrow-*.png` and `wide-*.png` in `app/build/reports/` under
-`camera-setup`, `visits`, `hc16` and `camera-rules`. The new keyboard
-tests use 320 × 680 dp night mode with 150% text and 800 × 1024 dp
-day mode. They scroll and focus selected controls before injecting
-keys. Compare `*-coordinate` with `*-nudge` for a Y value of 0.199.
-Check the visit crop and profile in `*-selected` and `*-confirm`.
-At 320 dp and 200% text, `visits/extra-large-tabs.png` shows all five
-names on three rows. Inspect the first screen and the scrolled result.
-Check that the gap summary precedes the media, the face review
-explains which service supplied the crop and the effective rule
-outcome appears with the expanded example and again before saving.
-
-[VisitHistoryTest](../app/src/test/kotlin/ai/havencore/companion/VisitHistoryTest.kt)
-writes synthetic Android 35 activity and sheet renders to
-`app/build/reports/visits/`. Compare `report-preliminary`, `report-improved`
-and `report-complete` for one visit, `report-narrow*` for 200% text
-and `report-legacy` for a response without a stage.
-The test clip `app/src/test/resources/visit.mp4`
-is a copy of [the dashboard fixture](../../havencore/services/agent/frontend/tests/synthetic.mp4).
-Check real decoder support, color, interruption and secure windows on
-a personal phone before relying on playback.
 
 [VisitorsTest](../app/src/test/kotlin/ai/havencore/companion/VisitorsTest.kt)
 draws Android 35 Robolectric activities and sheet windows into

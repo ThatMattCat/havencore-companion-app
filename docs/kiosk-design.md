@@ -501,15 +501,11 @@ has no personal inbox, profile, recognition or conversation access.
 
 ### Public camera activity
 
-CAM-10d adds a separate [camera feed](wire-protocol.md#camera-alerts).
-In **Owner settings → Display and screensaver**, enable room camera
-activity and, separately, public snapshots. Both start off. Night hours
-apply to both feeds. Only “Camera activity” appears, with **View camera**
-when a [public snapshot](../../havencore/docs/companion-pairing.md#public-camera-snapshots)
-has been approved on both sides. The current view can differ from the event.
-There is no audio. The alert expires 45 seconds after observation. Leaving
-the foreground, locking or losing access clears the image. A replacement
-needs a fresh tap.
+The CAM-10d room feed for camera activity and its public snapshots was
+removed on 2026-12-24 with the server's camera alerts. Saved display
+settings from earlier builds still load, and the two removed options are
+dropped on the next save. Doorbell and security alerts keep their
+assigned camera preview.
 
 ### What takes priority
 
@@ -517,7 +513,6 @@ needs a fresh tap.
 |---|---|
 | Security | Stop any turn and room clip. Replace the current preview immediately. |
 | Doorbell | Stop room audio, recording and follow-up. Let a simple spoken answer finish with its caption and **Stop reply**. Close pending light choices without sending them. |
-| Camera activity | Stop room audio and voice. Wait behind security alerts and doorbells. |
 | Reminder | Wait for voice, playback and pending controls to finish. Skip the reminder if it expires first. |
 
 A new event never opens the camera. Tap **View camera** to start an

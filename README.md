@@ -50,8 +50,8 @@ that one run or decline it.
 
 The [phone guide](docs/phone-guide.md) explains which features need
 owner permission. Available studios depend on which services you run.
-Camera visit processing and [camera alert delivery](https://github.com/ThatMattCat/havencore/blob/main/docs/companion-pairing.md#camera-alerts)
-are off by default on the server.
+Visit history, camera rules, camera setup and camera alerts were removed
+on 2026-12-24 and will be rebuilt on the server's camera events API.
 
 | Screen | What you can do |
 | --- | --- |
@@ -61,8 +61,7 @@ are off by default on the server.
 | [Devices](docs/phone-guide.md#rooms-and-favorites) | Star favorite Home Assistant devices. Adjust lights and fans, toggle switches or type a room request, then check the reported state. |
 | [Routines](docs/phone-guide.md#routines) | Manage schedules, inspect past runs and create private reminders with **Done** and **Snooze**. |
 | [Memory](docs/phone-guide.md#memory) | Search episodes, trace a summary to its sources and choose which facts Selene should remember. |
-| [Cameras](docs/phone-guide.md#cameras-and-people) | Request a snapshot, check camera health, tune detection zones and preview alert rules. |
-| [Camera visits](docs/phone-guide.md#snapshots-and-visits) | Review private alerts and digests. Review silent recordings, follow measured paths, switch on boxes and labels or browse wildlife recaps. |
+| [Cameras](docs/phone-guide.md#cameras-and-people) | Request a current snapshot from a permitted camera. |
 | [People and profiles](docs/phone-guide.md#people-and-profiles) | Review faces, correct labels and add reference photos with consent. |
 | [System health](docs/phone-guide.md#system-health-tools-and-metrics) | Check services and browse tools. See model and tool timings for individual replies in **Metrics**. |
 
@@ -137,7 +136,7 @@ link both devices on the server and allow remote management on the tablet.
 [Select and enable each stream](docs/kiosk-guide.md#live-camera-tiles) on the
 tablet. Sessions start muted. Anyone there can unmute one view at a time.
 Selene has no access to camera tiles. [Household alerts](docs/kiosk-guide.md#household-alerts-in-kiosk)
-can show reminders, doorbells, security events and public camera activity.
+can show reminders, doorbells and security events.
 Previews require separate permission.
 
 ## Build from source

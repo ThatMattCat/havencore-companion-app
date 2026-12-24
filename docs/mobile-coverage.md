@@ -3,7 +3,7 @@
 Updated 2026-12-24 after the server removed the shadow camera service and its dashboard pages.
 The 19 dashboard pages cover 123 action groups. The phone comparison
 covers 115 groups with 81 native, 14 partial and 20 open. There are 8 dashboard-only groups.
-Count the 8 Android extras and 9 companion settings separately. Each row describes an action group, which
+Count the 6 Android extras and 9 companion settings separately. Each row describes an action group, which
 can include several controls.
 
 See the [screen review](mobile-design.md) and [remaining work](#remaining-work).
@@ -21,16 +21,8 @@ live cameras and device trials. Phone management of a tablet's appearance
 and [Android audio receivers](wire-protocol.md#android-receivers) have
 separate grants.
 
-CAM-10d uses [paired alert routes](wire-protocol.md#camera-alerts)
-with separate personal and Kiosk clients.
-Personal phones have `GET /companion/pairing/camera-alerts`,
-`POST /companion/pairing/camera-alerts` and
-`DELETE /companion/pairing/camera-alerts/{delivery_id}`.
-The separate public room routes are
-`GET /companion/pairing/display/{assignment}/camera-alerts`,
-`DELETE /companion/pairing/display/{assignment}/camera-alerts/{delivery_id}` and
-`GET /companion/pairing/display/{assignment}/camera-alerts/{delivery_id}/frame`.
-The [public view](kiosk-design.md#public-camera-activity) needs independent local and server approval.
+The CAM-10d paired camera alert routes for phones and rooms were removed
+on 2026-12-24.
 
 ## How to read the map
 
@@ -272,13 +264,10 @@ a further grant. Open rows refer to private dashboard routes under `/api`.
 
 The server removed the shadow camera service on 2026-12-24, with the
 dashboard Camera visits page and the Setup, Health and Calibration tabs.
-The paired visit, camera setup, camera rule and camera alert routes are
-still registered but have no source and answer 503. The Android
-[Camera visits](mobile-design.md#camera-visits), [Camera setup](mobile-design.md#camera-setup)
-and [Camera rules](mobile-design.md#camera-rules) screens stay until
-both repositories remove them together. They no longer count as
-dashboard coverage. The always-on camera worker's events are
-dashboard-only.
+The paired visit, camera setup, camera rule and camera alert routes and
+the matching Android screens were removed the same day. They will be
+rebuilt on the server's camera events API. The always-on camera worker's
+events are dashboard-only.
 
 ### `/cameras` · Devices → Cameras · HC-16, CAM-08e–g and CAM-12a–b
 
@@ -289,8 +278,6 @@ dashboard-only.
 | Open | Clear assignment by saving a blank zone → remove mapping | `DELETE /cameras/{entity:path}/zone` | Change | Confirm cleared mapping, camera survives |
 | Web | Browse all HA camera entities and enable, request or disable dashboard stills individually | `GET /cameras/overview`, `PUT /cameras/{entity}/preview`, `GET /cameras/{entity}/snapshot` | Dashboard | No media on discovery or enable. Phone snapshots and display streams keep their own grants |
 | Web | Review the always-on front camera worker on the Events tab: live frame, recorded events with Clear playback, hide events with nothing moving, re-analyse, delete, and name a saved face to add it to an enrolled or new person's gallery | Dashboard relay to the camera worker under `camera-events`, plus the people routes below | Dashboard | Real camera data only. Naming needs an explicit choice, shows the face service's refusal reason and stores nothing on a check. Not available on phones |
-| Extra | Accept or withdraw private alerts for this phone → Camera rules | Same paired rules routes | Change | Require a current invitation and visit history. Confirm separately |
-| Extra | Open private alerts and digests → Camera visits or notification | [Camera pickup](wire-protocol.md#camera-alerts) and paired visits | Recipient + Read, optional Notify | Match a current inbox outcome by camera and visit. Missing decisions leave delivery unknown. Lock, expiry or grant loss closes the view |
 | Extra | Open current camera view (implemented) | `GET /companion/pairing/cameras/{entity}/snapshot` | Read | Show receipt age and unknown capture time. Clear on pause and never substitute an event photo |
 
 ### `/people` · More → People · HC-16

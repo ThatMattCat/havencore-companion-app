@@ -369,43 +369,16 @@ dashboard.
 Use an unlocked personal phone paired to the same HTTPS server. Ask the
 owner for [camera or people access](https://github.com/ThatMattCat/havencore/blob/main/docs/companion-pairing.md#camera-and-people-access-hc-16).
 The phone camera permission and chat camera settings are separate.
-Camera visit processing and [alert delivery](https://github.com/ThatMattCat/havencore/blob/main/docs/companion-pairing.md#camera-alerts)
-start off on the server. You can request an approved Home Assistant still
-without a visit history.
+Visit history, camera rules, camera setup and camera alerts were removed
+on 2026-12-24 with the server's shadow camera service. They will be
+rebuilt on the server's camera events API. Until then, recorded events
+are reviewed on the server dashboard.
 
-### Snapshots and visits
+### Snapshots
 
 - Open **Devices → Cameras** or search **More** for **Cameras**. Tap a
   camera to request one still. The timer shows when it arrived. The
   camera may supply an older frame. Request a new snapshot to check again.
-- In **Camera visits**, check the sequence, coverage gaps and
-  [visit reviews](mobile-design.md#camera-visits). Only a current
-  phone inbox entry for that camera and visit can show a recorded
-  alert outcome. An empty inbox leaves delivery unknown.
-- When a camera reports in two passes, keep the same visit open.
-  The phone checks every ten seconds. Tap **Refresh visit** to check
-  sooner. Even after activity ends, the first pass can gain detail.
-  If the connection fails, reconnect and tap **Refresh** to reopen
-  history with current permissions.
-- If **Open recording** appears, tap it to load a silent event. **Play**
-  starts without drawings. Use the slider to seek. At a video gap,
-  **Play next part** skips to the next available picture.
-- Choose **Path overview** for a still with direction arrows. Pick a
-  subject and use **Recorded path timeline** to jump to a measurement.
-  Return to video for **Boxes** and **Labels**. Match the numbers to
-  the details below. The percentage describes the object class. A name
-  requires a separate identification and permission to see people.
-  If the report changes, reopen the recording.
-- Choose **Show object paths** to follow one subject or read the text
-  timeline. Breaks mark missing movement. Open a permitted silent clip
-  first to seek it by point. No recording is needed for the diagram.
-- Tap **Wildlife and activity recap** to browse sightings and return
-  to the source visit. **Camera health** shows detection delays, gaps
-  and fallback sources. Available evidence depends on the camera service
-  and the [permissions for this phone](https://github.com/ThatMattCat/havencore/blob/main/docs/companion-pairing.md#visit-history-and-evidence-cam-08a).
-- An eligible face in a closed visit can be identified, corrected or
-  dismissed. Check the crop carefully. Dismissal is final, and visit
-  labels change only the visit history.
 
 ### People and profiles
 
@@ -431,24 +404,6 @@ without a visit history.
   angles and suggested photos. For [guided enrollment](mobile-design.md#reference-coverage),
   ask the person first. Choose a permitted home camera, check the still
   and approve saving it separately.
-
-### Setup, rules and private alerts
-
-- In [Camera setup](mobile-design.md#camera-setup), test an approved
-  file or private RTSP stream. Edit the detection profile, zones,
-  privacy exclusions and directional lines. Preview a simulated walk
-  and review the impact before saving. Compare or restore an earlier
-  profile while keeping current geometry. **Pause shadow processing**
-  stops that worker. Face capture, live tiles and existing routines
-  can continue, including alerts.
-- In [Camera rules](mobile-design.md#camera-rules), compare examples
-  before changing activity rules, schedules or quiet hours. The
-  dashboard owner chooses editors and recipients. Accept or withdraw
-  **Private alerts on this phone** separately. Saving a rule or accepting
-  an invitation alone never activates delivery.
-- Open **More → Camera visits → Active alerts** for current notices and
-  [digests](mobile-design.md#camera-alerts). The in-app list works even
-  with Android notifications off. Open a digest to review its latest visit.
 
 Leaving the app closes private media. Refresh history after an uncertain
 result before acting again. The dashboard handles camera-to-room mapping,
