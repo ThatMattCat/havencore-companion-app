@@ -1,8 +1,8 @@
 # Dashboard coverage on Android
 
-Updated 2026-12-24 for event recording review on the personal phone.
-The 20 dashboard pages cover 137 action groups. The phone comparison
-covers 125 groups with 90 native, 15 partial and 20 open. There are 12 dashboard-only groups.
+Updated 2026-12-24 after the server removed the shadow camera service and its dashboard pages.
+The 19 dashboard pages cover 123 action groups. The phone comparison
+covers 115 groups with 81 native, 14 partial and 20 open. There are 8 dashboard-only groups.
 Count the 8 Android extras and 9 companion settings separately. Each row describes an action group, which
 can include several controls.
 
@@ -270,66 +270,25 @@ under `/api/companion/pairing`. Current snapshots require exact camera grants.
 Directory, gallery and event access covers household history. Review needs
 a further grant. Open rows refer to private dashboard routes under `/api`.
 
-CAM-08a adds [visit reads](wire-protocol.md#paired-visit-history-cam-08a)
-to the server. Dashboard reads use `GET /camera-visits/access`,
-`GET /camera-visits`, `GET /camera-visits/{visit_id}` and
-`GET /camera-visits/{visit_id}/evidence/{evidence_id}`. The separate phone
-routes are `GET /companion/pairing/visits/access`, `GET /companion/pairing/visits`,
-`GET /companion/pairing/visits/{visit_id}` and
-`GET /companion/pairing/visits/{visit_id}/evidence/{evidence_id}`.
-Grant editing remains part of Permissions. [Camera visits](mobile-design.md#camera-visits) opens the paired reads.
-
-CAM-29a adds [recording reads](wire-protocol.md#recorded-visit-playback)
-on both prefixes. The dashboard has `GET /camera-visits/{visit_id}/recordings/{recording_id}`
-and `GET /camera-visits/{visit_id}/recordings/{recording_id}/parts/{part}`.
-The paired routes are `GET /companion/pairing/visits/{visit_id}/recordings/{recording_id}`
-and `GET /companion/pairing/visits/{visit_id}/recordings/{recording_id}/parts/{part}`.
-The [dashboard player](../../havencore/docs/services/camera/verification.md#dashboard-recording-review)
-and [phone player](mobile-design.md#camera-visits) use their respective
-prefixes. Neither client needs a grant change.
-The [CAM-29d rehearsal](../../havencore/docs/services/camera/verification.md#recording-and-review-rehearsal)
-checked both players with the same generated clips. The dashboard
-also keeps the split confirmation visible when reopened immediately.
-These checks and the dialog fix add no action group or paired route.
-
-CAM-11e adds `POST /companion/pairing/visits/ask` for
-[private history questions](wire-protocol.md#private-history-questions).
-This server feature has no Android or dashboard control. It adds no
-action group to the comparison and gives ordinary chat no visit access.
-
-### `/activity` · Camera visits · CAM-08b, CAM-08c, CAM-11d, CAM-14e2, CAM-21e, CAM-26b, CAM-26c, CAM-29b and CAM-29c
-
-The [dashboard](../../havencore/docs/services/camera/verification.md#two-pass-dashboard)
-and [personal phone](mobile-design.md#camera-visits) update a single
-open visit across [report stages](wire-protocol.md#paired-visit-history-cam-08a).
-Shared displays have no visit history.
-
-| Native | Web action → phone | Contract | Access | Acceptance check |
-|---|---|---|---|---|
-| Part | Filter visits, page through history and inspect or refresh a sequence or linked visit → Camera visits | Paired access, list and detail above | Read | Camera filter only. Date, label, zone, direction, person and outcome filters remain dashboard-only. Update one visit in place. Recheck links and grants. Show gaps and the last observation before media |
-| Yes | Browse the activity recap, wildlife encounters, clip frames and source visits → Camera visits | `GET /camera-visits/recap`, `GET /camera-visits/{visit_id}/wildlife/{observation_id}`, `GET /companion/pairing/visits/recap`, `GET /companion/pairing/visits/{visit_id}/wildlife/{observation_id}` | Read | Show uncertainty and partial windows. Respect sound and clip grants, discard stale frames and return to the timeline on resume |
-| Yes | Inspect stills and play a silent clip → Camera visits | Paired evidence above | Read | Keep the selected media type, subject and time readable. Require people or clip access as appropriate. Start muted, release private media on interruption and recheck access |
-| Yes | Review an event recording, inspect paths on a still and toggle boxes and labels → Camera visits | Paired recording reads and measured paths | Read | Require history and clips. Start clean. Recheck before play and seek and while open. Keep gaps, exact picture times and a text timeline. Only current measured subjects qualify. Names require people access. Release media and overlays on interruption or access loss |
-| Yes | Play or read a measured object path → Camera visits | `GET /camera-visits/{visit_id}/paths`, `GET /companion/pairing/visits/{visit_id}/paths` | Read | Require history, recheck the version and visible anchor, preserve breaks and explain face quality with people access. Seek only a permitted clip for the same member. Clear withdrawn points |
-| Yes | Identify, correct or dismiss a face → Camera visits | `POST /camera-visits/{visit_id}/reviews/{evidence_id}`, `POST /companion/pairing/visits/{visit_id}/reviews/{evidence_id}` | Change | Require camera history and review access. Explain missing offers. Inspect the authorized full crop, confirm once, check the receipt and refresh. No gallery update |
-| Web | Split a track or signal into a new visit or merge closed visits | `POST /camera-visits/{visit_id}/move` | Dashboard | Confirm scope and revisions. Clear stale history and never retry a lost write |
+The server removed the shadow camera service on 2026-12-24, with the
+dashboard Camera visits page and the Setup, Health and Calibration tabs.
+The paired visit, camera setup, camera rule and camera alert routes are
+still registered but have no source and answer 503. The Android
+[Camera visits](mobile-design.md#camera-visits), [Camera setup](mobile-design.md#camera-setup)
+and [Camera rules](mobile-design.md#camera-rules) screens stay until
+both repositories remove them together. They no longer count as
+dashboard coverage. The always-on camera worker's events are
+dashboard-only.
 
 ### `/cameras` · Devices → Cameras · HC-16, CAM-08e–g and CAM-12a–b
 
 | Native | Web action → phone | Contract | Access | Acceptance check |
 |---|---|---|---|---|
-| Yes | Check per-camera coverage, lag, recognition, rejection reasons and load → [Camera visits](mobile-design.md#camera-visits) | `GET /camera-visits/health`, `GET /companion/pairing/visits/health` | Read | Exact visit grant. Gate face and sound metrics separately. Lead with fallback and gaps. Mark expired readings and missing metrics. Keep shared storage and broker status on the dashboard |
 | Part | Inspect camera, linked sensor, availability and zone → list | `GET /companion/pairing/cameras` | Read | Unavailable and unmapped cameras are distinct. Zone suggestions stay in the dashboard |
 | Open | Assign or edit zone and optional display label → camera editor | `PUT /cameras/{entity:path}/zone` | Change | Encode entity, enable Save only for changes, refresh that mapping |
 | Open | Clear assignment by saving a blank zone → remove mapping | `DELETE /cameras/{entity:path}/zone` | Change | Confirm cleared mapping, camera survives |
-| Web | Rehearse camera sensitivity and delay changes on a simulated device | `POST /camera-calibration` | Dashboard | Synthetic examples only. Check bounds and affected automations, review change and restore separately, verify readback and stop on conflicts |
 | Web | Browse all HA camera entities and enable, request or disable dashboard stills individually | `GET /cameras/overview`, `PUT /cameras/{entity}/preview`, `GET /cameras/{entity}/snapshot` | Dashboard | No media on discovery or enable. Phone snapshots and display streams keep their own grants |
-| Web | Discover HA devices and inspect operator bindings across cameras | `GET /camera-setup` | Dashboard | No registry IDs, secrets, raw states or device writes |
 | Web | Review the always-on front camera worker on the Events tab: live frame, recorded events with Clear playback, hide events with nothing moving, re-analyse, delete, and name a saved face to add it to an enrolled or new person's gallery | Dashboard relay to the camera worker under `camera-events`, plus the people routes below | Dashboard | Real camera data only. Naming needs an explicit choice, shows the face service's refusal reason and stores nothing on a check. Not available on phones |
-| Yes | Test approved files or private RTSP streams, tune a camera, preview and save a profile, compare, restore or pause → [Camera setup](mobile-design.md#camera-setup) | `GET /companion/pairing/camera-setup/access`, `GET /companion/pairing/camera-setup`, `POST /companion/pairing/camera-setup`. Dashboard uses `POST /camera-setup` | Change | Show source and shadow pause scope. Require exact configuration grants, fresh preview and expected revision. Read back after a save. No kiosk or automatic retry |
-| Yes | Draw and edit zones, privacy exclusions and directional lines → Camera setup | Same paired setup routes | Change | Check named vertices, 0.01 arrow steps, 0.001 with Shift and undo. Keep host masks fixed. Compare synthetic walks and flag exposed areas before confirmation |
-| Yes | Edit activity rules, schedules and quiet hours and compare a dry run → [Camera rules](mobile-design.md#camera-rules) | `GET /companion/pairing/camera-rules/access`, `GET /companion/pairing/camera-rules`, `POST /companion/pairing/camera-rules` | Change | Require setup and explicit editor selection for this camera. Check mode, supported camera inputs, quiet hours and the effective example outcome before confirming. Verify the saved policy revision |
-| Web | Choose private recipients, public room assignments and phone editors | `GET /camera-rules`, `POST /camera-rules` | Dashboard | Recheck pairing, exact grants and assignment. No phone roster access or implied acceptance |
 | Extra | Accept or withdraw private alerts for this phone → Camera rules | Same paired rules routes | Change | Require a current invitation and visit history. Confirm separately |
 | Extra | Open private alerts and digests → Camera visits or notification | [Camera pickup](wire-protocol.md#camera-alerts) and paired visits | Recipient + Read, optional Notify | Match a current inbox outcome by camera and visit. Missing decisions leave delivery unknown. Lock, expiry or grant loss closes the view |
 | Extra | Open current camera view (implemented) | `GET /companion/pairing/cameras/{entity}/snapshot` | Read | Show receipt age and unknown capture time. Clear on pause and never substitute an event photo |
@@ -453,7 +412,7 @@ These Android controls and entry paths also need regression checks.
 ## Remaining work
 
 The rows marked **Part** and **Open** form the follow-up queue. These
-groups cover all 35 rows. Each row above keeps its acceptance check.
+groups cover all 34 rows. Each row above keeps its acceptance check.
 
 | Area | Partial | Open | Next work |
 |---|---:|---:|---|
@@ -461,7 +420,7 @@ groups cover all 35 rows. Each row above keeps its acceptance check.
 | Speech and announcements | 3 | 3 | Add voice administration with consent and scoped defaults, uploads and deletion. Resolve Music Assistant targets, interruption and resume before enabling additional routes. |
 | Memory | 1 | 1 | Add separate authority for phase changes and manual consolidation. Keep the phone read and manage grants separate. |
 | Routines, excluding announcements | 5 | 0 | Complete the editor settings above, authorize binding reads and live events, and verify each additional actuator before supporting more approvals. |
-| Cameras and people | 4 | 10 | Extend paired visit filters. Cover zone suggestions and changes, directory thumbnails, standalone creation, profile and reference photo administration, rescans and bulk cleanup. |
+| Cameras and people | 3 | 10 | Cover zone suggestions and changes, directory thumbnails, standalone creation, profile and reference photo administration, rescans and bulk cleanup. |
 | System | 0 | 2 | Gate provider switching on separate admin authority and explicit off-host consent. Build a bounded, authorized, redacted log stream before exposing logs. |
 
 ## Audit evidence
