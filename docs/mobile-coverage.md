@@ -287,6 +287,10 @@ and `GET /companion/pairing/visits/{visit_id}/recordings/{recording_id}/parts/{p
 The [dashboard player](../../havencore/docs/services/camera/verification.md#dashboard-recording-review)
 and [phone player](mobile-design.md#camera-visits) use their respective
 prefixes. Neither client needs a grant change.
+The [CAM-29d rehearsal](../../havencore/docs/services/camera/verification.md#recording-and-review-rehearsal)
+checked both players with the same generated clips. The dashboard
+also keeps the split confirmation visible when reopened immediately.
+These checks and the dialog fix add no action group or paired route.
 
 CAM-11e adds `POST /companion/pairing/visits/ask` for
 [private history questions](wire-protocol.md#private-history-questions).

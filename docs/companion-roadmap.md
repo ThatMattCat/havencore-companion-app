@@ -27,6 +27,22 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **CAM-29d, 2026-12-24 UTC.** The [combined rehearsal](../../havencore/docs/services/camera/verification.md#recording-and-review-rehearsal)
+  used the same two generated recordings on both clients. The [paired test](../app/src/test/kotlin/ai/havencore/companion/VisitHistoryTest.kt)
+  read the agent responses over mock HTTPS. Media3 parsed five-second AVC
+  parts and accepted seeks to 2.5, 2.6, 4.9 and 2.6 s. Failed analysis
+  left a clean clip. After restart the long visit showed no label at
+  +92.5 s and a tentative dog without a name at +92.6 s.
+  - Set `HAVEN_CAMERA_TEST_CLIENTS` to the [fresh agent export directory](../../havencore/services/camera/README.md#rehearse-recording-and-review)
+    and pass `--rerun-tasks` when changing the files. The generated
+    case skips without that directory.
+  - JDK 17 and SDK 35 offline debug assembly passed. Lint reported
+    10 warnings and no errors. Of 521 tests, 520 passed on the first
+    run. A speaker redirect check timed out. All 15 speaker and 14
+    recording checks passed together on rerun. The [inventory](mobile-coverage.md#cameras-and-people)
+    still covers 190 route references. No app or grant changes,
+    installation or household access. Physical decoding, frame release,
+    resizing, interruption, touch and TalkBack remain unverified.
 - **CAM-29c, 2026-12-24 UTC.** Added [event recording review](mobile-design.md#camera-visits)
   to the existing personal visit view. The [phone guide](phone-guide.md#snapshots-and-visits),
   README, [paired reads](wire-protocol.md#recorded-visit-playback)

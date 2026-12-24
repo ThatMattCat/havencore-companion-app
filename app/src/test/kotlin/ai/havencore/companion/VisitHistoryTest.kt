@@ -1653,6 +1653,68 @@ class VisitHistoryTest {
         }
     }
 
+    // Optional fresh outputs from the server's recording review rehearsal.
+    // Keep the paired response, expiry and part offset intact through Media3.
+    @Test @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    fun recordingGeneratedRecoveryAndLateArrival() {
+        val directory = System.getenv("HAVEN_CAMERA_TEST_CLIENTS")
+        Assume.assumeNotNull(directory)
+        val files = java.io.File(directory!!)
+        val grants = runBlocking { api.access() }.copy(people = false)
+        for (name in listOf("failed", "late")) {
+            val bundle = org.json.JSONArray(files.resolve("phone-$name.json").readText())
+            val detail = bundle.getJSONObject(0)
+            val index = bundle.getJSONObject(1)
+            val id = detail.getString("visit_id")
+            val recording = "$root/$id/recordings/" + index.getString("recording_id")
+            val version = "?camera=entry&version=" + index.getString("path_version")
+            val part = if (name == "failed") 0 else 18
+            val bytes = files.resolve("phone-$name-$part.mp4").readBytes()
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    requests.add(request)
+                    return when (request.path) {
+                        "$root/$id?camera=entry" -> MockResponse().setBody(detail.toString())
+                        "$recording$version&annotations=true" -> MockResponse().setBody(index.toString())
+                        "$recording/parts/$part$version" -> MockResponse()
+                            .setHeader("Content-Type", "video/mp4").setBody(Buffer().write(bytes))
+                        else -> MockResponse().setResponseCode(404)
+                    }
+                }
+            }
+            val (coverage, clip) = runBlocking {
+                val visit = api.detail(grants, "entry", id)
+                api.recordingIndex(grants, visit, true, false) to api.recordingPart(grants, visit, part)
+            }
+            assertArrayEquals(bytes, clip.bytes)
+            val player = ExoPlayer.Builder(app).setUsePlatformDiagnostics(false).build()
+            try {
+                player.prepareVisit(clip, 400)
+                ui.waitUntil(8000) {
+                    shadowOf(Looper.getMainLooper()).idle()
+                    player.currentTracks.groups.isNotEmpty()
+                }
+                assertEquals("video/avc", player.currentTracks.groups.single().getTrackFormat(0).sampleMimeType)
+                assertEquals(5000L, player.duration)
+                for (offset in listOf(2500L, 2600L, 4900L, 2600L)) {
+                    assertTrue(player.seekVisit(offset))
+                    assertEquals(offset, player.currentPosition)
+                    val ms = coverage.parts[part][0] + player.currentPosition.toInt()
+                    assertEquals(part, coverage.partAt(ms))
+                    val labels = coverage.labelsAt(ms)
+                    if (name == "failed" || ms == 92500) {
+                        assertTrue(labels.isEmpty())
+                    } else {
+                        assertEquals("dog", labels.single().sample.detail)
+                        assertNull(labels.single().name)
+                    }
+                }
+            } finally {
+                player.release()
+            }
+        }
+    }
+
     private lateinit var current: RecordingPlayback
     private lateinit var ended: () -> Unit
     private lateinit var session: VisitSession
