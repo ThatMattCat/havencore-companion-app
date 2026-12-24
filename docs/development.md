@@ -4,6 +4,9 @@
 
 ## Build and check
 
+For camera work, use only the owner's live cameras or recordings from them.
+Check the feature on the actual phone or tablet and report any gap.
+
 Open the project root in Android Studio with Gradle set to JDK 17,
 or set `JAVA_HOME` and `ANDROID_HOME` in a shell. Install Android SDK
 Platform 35 and Build Tools 35.0.0. Use the checked-in wrapper.
@@ -132,12 +135,8 @@ keeps decisions, history and device checks. The repositories retain separate Git
 The chat messages are project conventions. On a new Linux host with
 Codex installed, run `./scripts/haven-next` or link that script into a
 directory on your `PATH`. The launcher and `fresh next` use the server's
-`python3 scripts/next-step.py` to pass the first unchecked coding item,
-its description and section guidance to the new chat. Live rollout
-is separate. The launcher keeps normal Codex approval settings and
-opens a single session when work is queued. An empty queue ends the
-launcher without starting a chat. Let the current step finish before
-starting another.
+`python3 scripts/next-step.py` to pass just the first open task and its
+indented details. An empty queue ends the launcher without starting a chat.
 
 When dashboard routes or coverage change, update the
 [mobile inventory](mobile-coverage.md) and run

@@ -5,19 +5,16 @@ Edit this file for project-wide guidance. `CLAUDE.md` imports it.
 
 ## Shared HavenCore project
 
-The server's [active queue](../havencore/docs/next-steps.md) covers
-both checkouts. For `next` or a request for the next step, run
-`python3 ../havencore/scripts/next-step.py`. Read its output and the
-[workflow](../havencore/docs/next-steps.md#workflow). Skip completed
-items and deployment history. Report an empty queue. Verify one item
-in the current chat. For `fresh next`, follow the workflow to pass the
-entire freshly generated request to one new chat.
+The server's [goals and queue](../havencore/docs/next-steps.md) cover both
+checkouts. For `next`, run `python3 ../havencore/scripts/next-step.py` and
+complete one item. Report an empty queue. Only `fresh next` requests a new
+chat. Follow the [workflow](../havencore/docs/next-steps.md#workflow) for
+handoffs and local commits.
 
-For HavenCore work, the owner approves committing verified changes
-directly to local `main` in both repositories. Keep using the same branch
-across chats. If direct commits are unavailable, use the shared
-`work/havencore` fallback in the [workflow](../havencore/docs/next-steps.md#workflow).
-Do not create per-task branches or push unless specifically requested.
+**Camera work uses real data only.** Use the owner's live cameras or their
+actual recordings and check Android behavior on the real device. If a feed,
+event or client is unavailable, report the gap. Never substitute generated
+media, mock servers or simulated devices.
 
 Update affected docs in the same change. Record checks, limitations
 and doc updates under the active item and Android implementation
@@ -29,9 +26,9 @@ and record assumptions. Read the server's AGENTS.md before editing it.
 
 Keep the [extended tablet trial](docs/kiosk-design.md#extended-device-trial)
 and [dashboard gaps](docs/mobile-coverage.md#remaining-work) separate.
-Coding alone does not request installation, deployment, device access,
-household capture or real notifications. Record simulated and hardware
-results separately. Keep personal data, secrets and transcripts out of notes.
+Read-only camera checks are part of development. Installations, deployments,
+device changes and sending alerts need an owner request. Keep credentials,
+private data and media out of Git, logs and handoffs.
 
 Run `python3 scripts/check-mobile-coverage.py` with the sibling checkout
 when dashboard routes or coverage change. Update the inventory, its totals
@@ -108,8 +105,9 @@ Versions are pinned in `gradle/libs.versions.toml`. Upgrade deliberately.
 
 ## Local verification
 
-For Android changes, use JDK 17 and Android SDK 35. These commands
-build and check the app without connecting to a device.
+Use JDK 17 and Android SDK 35. Build and lint locally. For camera checks,
+use the actual phone or tablet with real camera data. The local unit
+suite below is for other work.
 
 ```bash
 ./gradlew :app:assembleDebug :app:lintDebug
@@ -409,7 +407,7 @@ outside the redesign roadmap.
   alongside its neighbors. Fix regressions before handoff.
 - Before reporting completion, walk the [pre-merge checklist](docs/design-system.md#pre-merge-checklist)
   for affected flows, including when no commit is requested. Inspect
-  rendered results with synthetic data. Report what you visually checked,
+  the rendered result on the target device. Report what you checked,
   how you checked it and any gaps, including hardware-only checks.
   A successful build or functional test alone cannot verify appearance.
 
