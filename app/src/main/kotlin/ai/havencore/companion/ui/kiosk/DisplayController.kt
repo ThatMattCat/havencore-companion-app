@@ -198,18 +198,18 @@ internal class DisplayController(
 
     fun isDismissed(event: RoomAlert): Boolean {
         dismissed.values.removeAll { it <= Instant.now() }
-        return event.receipt in dismissed
+        return event.id in dismissed
     }
 
     fun dismiss(api: DisplayAlertApi, event: RoomAlert) {
-        dismissed[event.receipt] = event.end
+        dismissed[event.id] = event.end
         scope.launch { runCatching { api.dismiss(event) } }
     }
 
     fun alerts(room: Dashboard): DisplayAlertApi {
         val snapshot = checkNotNull(store.snapshot())
         check(snapshot.pairing.id == room.pairing_id && snapshot.assignment == room.assignment)
-        check(room.alerts && snapshot.preferences.alerts || room.camera_alerts && snapshot.preferences.cameraAlerts)
+        check(room.alerts && snapshot.preferences.alerts)
         return api.alerts(snapshot.pairing, room.assignment)
     }
 

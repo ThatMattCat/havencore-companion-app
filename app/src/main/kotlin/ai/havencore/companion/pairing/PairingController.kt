@@ -68,10 +68,6 @@ internal class PairingController(
     fun operations(origin: String, id: String) = api.operations(activePairing(origin, id))
 
     fun visitors(origin: String, id: String) = api.visitors(activePairing(origin, id))
-    fun visits(origin: String, id: String) = api.visits(activePairing(origin, id))
-    fun cameraAlerts(origin: String, id: String) = api.cameraAlerts(activePairing(origin, id))
-    fun setup(origin: String, id: String) = api.setup(activePairing(origin, id))
-    fun rules(origin: String, id: String) = api.rules(activePairing(origin, id))
 
     fun automations(origin: String, id: String) = api.automations(activePairing(origin, id))
 

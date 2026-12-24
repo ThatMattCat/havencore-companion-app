@@ -15,9 +15,6 @@ import ai.havencore.companion.net.TodayApi
 import ai.havencore.companion.net.TtsApi
 import ai.havencore.companion.net.TtsStreamApi
 import ai.havencore.companion.net.VisionApi
-import ai.havencore.companion.pairing.CameraInbox
-import ai.havencore.companion.pairing.ProtectedFile
-import ai.havencore.companion.push.CameraNotifications
 import ai.havencore.companion.pairing.DisplayStore
 import ai.havencore.companion.pairing.PairingController
 import ai.havencore.companion.pairing.PairingStore
@@ -56,7 +53,8 @@ class HavenCoreApp : Application() {
         WakeWordChannel.register(this)
         if (container.display.active.value) getSystemService(NotificationManager::class.java).cancelAll()
         container.reminders.observe(appScope)
-        container.cameraInbox.observe(appScope)
+        // Receipt IDs left by the removed camera alert inbox.
+        noBackupFilesDir.resolve("camera-receipts.v1").delete()
         appScope.launch(Dispatchers.Main.immediate) {
             container.display.active.drop(1).collect {
                 stopService(Intent(this@HavenCoreApp, MicrophoneForegroundService::class.java))
@@ -81,12 +79,6 @@ class AppContainer(ctx: Context) {
     internal val dashboard by lazy { DisplayController(display) }
     private val pairingStore = PairingStore(appContext.noBackupFilesDir)
     internal val pairing = PairingController(pairingStore)
-    internal val cameraInbox by lazy {
-        CameraInbox(pairing, settings, display.active, CameraNotifications(appContext) { !display.active.value },
-            ProtectedFile(appContext.noBackupFilesDir.resolve("camera-receipts.v1")) {
-                ai.havencore.companion.pairing.deviceKey("havencore.camera-receipts.v1")
-            })
-    }
     internal val reminders by lazy {
         ReminderInbox(pairingStore, pairing, settings, pushNotifier, personal = { !display.active.value })
     }

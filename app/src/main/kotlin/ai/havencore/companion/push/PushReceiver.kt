@@ -20,12 +20,13 @@ class PushReceiver : MessagingReceiver() {
             Log.w("Push:Recv", "malformed push payload: ${e.message}")
             return
         }
-        if (parsed.type == "reminder_hint" || parsed.type == "camera_hint") {
+        // Older servers may still send camera hints. They carry no content to show.
+        if (parsed.type == "camera_hint") return
+        if (parsed.type == "reminder_hint") {
             val pending = goAsync()
             CoroutineScope(Dispatchers.IO).launch {
                 try {
-                    if (parsed.type == "camera_hint") kotlinx.coroutines.withTimeoutOrNull(8_000) { app.cameraInbox.sync(updateEndpoint = false) }
-                    else app.reminders.sync()
+                    app.reminders.sync()
                 } finally {
                     pending.finish()
                 }

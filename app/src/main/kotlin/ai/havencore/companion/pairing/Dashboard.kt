@@ -30,8 +30,6 @@ internal data class Dashboard(
     val revision: Long = 0,
     val dashboard: LayoutDocument? = null,
     val management: String? = null,
-    val camera_alerts: Boolean = false,
-    val camera_previews: Boolean = false,
     val voice_chat: Boolean = false,
 ) {
     fun grants(row: Reading): List<String> = if (dashboard == null) legacyActions(row.domain)

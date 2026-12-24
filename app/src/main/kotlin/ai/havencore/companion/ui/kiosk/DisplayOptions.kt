@@ -91,29 +91,17 @@ internal fun DisplayOptions(room: Dashboard, options: DisplayPreferences, change
     }
     if (motion.isEmpty() && doorbells.isEmpty()) Text(label(S.display_no_sources), style = type.titleMedium)
     HorizontalDivider()
-    if (room.alerts || room.camera_alerts) {
+    if (room.alerts) {
         Text(label(S.alert_title), style = type.titleLarge, modifier = Modifier.semantics { heading() })
-        if (room.alerts) {
-            OptionSwitch(S.alert_enable, options.alerts) {
-                change(options.copy(alerts = it, alertCamera = false))
-            }
-            Text(label(S.alert_hint), color = colors.secondary)
-            if (options.alerts && room.alert_camera) {
-                OptionSwitch(S.alert_allow_camera, options.alertCamera) { change(options.copy(alertCamera = it)) }
-                Text(label(S.alert_allow_hint), color = colors.secondary)
-            }
+        OptionSwitch(S.alert_enable, options.alerts) {
+            change(options.copy(alerts = it, alertCamera = false))
         }
-        if (room.camera_alerts) {
-            OptionSwitch(S.camera_alert_enable, options.cameraAlerts) {
-                change(options.copy(cameraAlerts = it, publicPreviews = false))
-            }
-            Text(label(S.camera_alert_hint), color = colors.secondary)
-            if (options.cameraAlerts && room.camera_previews) {
-                OptionSwitch(S.camera_alert_preview, options.publicPreviews) { change(options.copy(publicPreviews = it)) }
-                Text(label(S.camera_alert_public), color = colors.secondary)
-            }
+        Text(label(S.alert_hint), color = colors.secondary)
+        if (options.alerts && room.alert_camera) {
+            OptionSwitch(S.alert_allow_camera, options.alertCamera) { change(options.copy(alertCamera = it)) }
+            Text(label(S.alert_allow_hint), color = colors.secondary)
         }
-        if (options.alerts || options.cameraAlerts) {
+        if (options.alerts) {
             OptionSwitch(S.alert_quiet, options.quietAlerts) { change(options.copy(quietAlerts = it)) }
             Text(label(S.alert_quiet_hint, label(S.display_hour, options.nightStart),
                 label(S.display_hour, options.dayStart)), color = colors.secondary)

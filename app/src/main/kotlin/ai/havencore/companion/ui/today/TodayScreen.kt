@@ -10,7 +10,6 @@ import ai.havencore.companion.ui.theme.DashboardIcons
 import ai.havencore.companion.ui.theme.HavenTokens
 import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -120,11 +119,7 @@ private fun DashboardScreen(
                             conversations(::back)
                         } else {
                             Column(Modifier.fillMaxSize()) {
-                                val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-                                Heading(page, details.isNotEmpty(), {
-                                    if (page in setOf(Destination.CameraSetup, Destination.CameraRules) && dispatcher != null) dispatcher.onBackPressed()
-                                    else back()
-                                }, onSettings) { select(Destination.More) }
+                                Heading(page, details.isNotEmpty(), ::back, onSettings) { select(Destination.More) }
                                 Column(Modifier.fillMaxSize().padding(horizontal = Space.lg)) {
                                     when (page) {
                                         Destination.Home -> Overview(data, pins, editPin, ::open, onResume)
@@ -137,7 +132,7 @@ private fun DashboardScreen(
                                         Destination.Transcribe -> Transcribe(studioModel(data.url), onDraft) {
                                             open(Destination.Speech)
                                         }
-                                        Destination.Cameras, Destination.Visits, Destination.CameraSetup, Destination.CameraRules, Destination.People,
+                                        Destination.Cameras, Destination.People,
                                         Destination.Detections, Destination.Unknowns ->
                                             Visitors(data.url, page, onSettings) { next -> details = details.dropLast(1) + next }
                                         Destination.Devices -> Devices(data.url, data.devices, ::open)
@@ -154,7 +149,7 @@ private fun DashboardScreen(
                         }
                     }
                 }
-                val editing = page in setOf(Destination.CameraSetup, Destination.CameraRules) || page in visitorPages || page == Destination.Routines || page == Destination.Memory || page == Destination.Devices || page == Destination.More || page == Destination.Tools ||
+                val editing = page in visitorPages || page == Destination.Routines || page == Destination.Memory || page == Destination.Devices || page == Destination.More || page == Destination.Tools ||
                     page == Destination.Speech || page == Destination.Transcribe ||
                     page == Destination.Image || page == Destination.Vision
                 if (!editing || !WindowInsets.isImeVisible) {

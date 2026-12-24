@@ -6,9 +6,6 @@ import ai.havencore.companion.pairing.*
 import ai.havencore.companion.ui.components.*
 import ai.havencore.companion.ui.theme.HavenTokens
 import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.flow.first
 import android.app.Activity
 import android.app.KeyguardManager
 import android.view.WindowManager
@@ -39,7 +36,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 internal val visitorPages = mapOf(
-    Destination.Cameras to S.vis_cameras, Destination.Visits to S.visit_tab,
+    Destination.Cameras to S.vis_cameras,
     Destination.Detections to S.vis_events,
     Destination.People to S.vis_people, Destination.Unknowns to S.vis_queue,
 )
@@ -66,50 +63,6 @@ internal fun Visitors(url: String, page: Destination, settings: () -> Unit, swit
         return
     }
     val scope = rememberCoroutineScope()
-    if (page == Destination.CameraRules) {
-        val editor = remember(origin, id) {
-            RuleSession(scope, { !lock.isDeviceLocked && !lock.isKeyguardLocked }, app.cameraInbox::refresh) {
-                withContext(Dispatchers.IO) {
-                    if (app.settings.wallDisplayEnabledFlow.first() ||
-                        httpsOrigin(app.settings.configFlow.first().baseUrl) != origin) throw RoomError(401)
-                    app.pairing.rules(origin, id)
-                }
-            }
-        }
-        LifecycleResumeEffect(editor) {
-            editor.start()
-            onPauseOrDispose { editor.stop() }
-        }
-        CameraRules(editor)
-        return
-    }
-    if (page == Destination.CameraSetup) {
-        val editor = remember(origin, id) {
-            SetupSession(scope, { !lock.isDeviceLocked && !lock.isKeyguardLocked }) {
-                withContext(Dispatchers.IO) {
-                    if (app.settings.wallDisplayEnabledFlow.first() ||
-                        httpsOrigin(app.settings.configFlow.first().baseUrl) != origin) throw RoomError(401)
-                    app.pairing.setup(origin, id)
-                }
-            }
-        }
-        LifecycleResumeEffect(editor) {
-            editor.start()
-            onPauseOrDispose { editor.stop() }
-        }
-        CameraSetup(editor)
-        return
-    }
-    if (page == Destination.Visits) {
-        val visits = rememberVisits(app, origin, id)
-        Column {
-            VisitorTabs(page, switch)
-            VisitHistory(visits) { alert ->
-                activity.startActivity(CameraAlertActivity.intent(activity, id, alert.delivery_id))
-            }
-        }
-        return
-    }
     val session = remember(origin, id, page) {
         VisitorSession(page, scope, origin, id, app.pairing, app.settings, lock)
     }

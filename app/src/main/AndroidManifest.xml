@@ -46,8 +46,6 @@
             </intent-filter>
         </activity>
 
-        <activity android:name=".ui.today.CameraAlertActivity" android:exported="false" android:excludeFromRecents="true" />
-
         <activity
             android:name=".MainActivity"
             android:exported="true"

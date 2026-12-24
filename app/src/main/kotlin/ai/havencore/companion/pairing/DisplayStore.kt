@@ -38,7 +38,9 @@ internal class DisplayStore(
     private val locked = MutableStateFlow(marker.exists())
     val active = locked.asStateFlow()
 
-    private fun load() = Json.decodeFromString<Record>(checkNotNull(file.read()))
+    // Records saved before 2026-12-24 can carry the removed camera alert options.
+    private val json = Json { ignoreUnknownKeys = true }
+    private fun load() = json.decodeFromString<Record>(checkNotNull(file.read()))
     private fun save(record: Record) = file.write(Json.encodeToString(record))
     private fun verifier(salt: ByteArray, pin: String) =
         MessageDigest.getInstance("SHA-256").digest(salt + pin.encodeToByteArray())
@@ -107,8 +109,6 @@ internal class DisplayStore(
             check(preferences.managementGrant == null || preferences.managementGrant == room.management)
             check(!preferences.alerts || room.alerts)
             check(!preferences.alertCamera || room.alert_camera)
-            check(!preferences.cameraAlerts || room.camera_alerts)
-            check(!preferences.publicPreviews || room.camera_previews)
             check(room.cameraIds.containsAll(preferences.liveCameras))
             check(preferences.motion == null || preferences.motion == record.preferences.motion ||
                 room.entities.any { it.motionSource && it.entity_id == preferences.motion })

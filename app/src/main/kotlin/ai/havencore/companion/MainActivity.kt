@@ -37,10 +37,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         val app = (application as HavenCoreApp).container
-        if (!app.display.active.value) {
-            app.reminders.refresh()
-            if (!kioskActive.value) app.cameraInbox.refresh()
-        }
+        if (!app.display.active.value) app.reminders.refresh()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

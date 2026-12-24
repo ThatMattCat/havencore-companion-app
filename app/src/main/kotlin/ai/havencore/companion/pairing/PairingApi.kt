@@ -286,10 +286,6 @@ internal class PairingApi(builder: OkHttpClient.Builder = OkHttpClient.Builder()
     }
 
     fun visitors(saved: Pairing) = VisitorApi(client, saved)
-    fun visits(saved: Pairing) = VisitApi(client, saved)
-    fun cameraAlerts(saved: Pairing) = CameraAlertApi(client, saved, ::oneShot)
-    fun setup(saved: Pairing) = CameraSetupApi(client, saved, ::oneShot)
-    fun rules(saved: Pairing) = CameraRulesApi(client, saved, ::oneShot)
 
     fun automations(saved: Pairing) = AutomationApi(client, saved)
 
