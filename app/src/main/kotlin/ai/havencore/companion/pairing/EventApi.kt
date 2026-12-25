@@ -21,6 +21,9 @@ import kotlin.coroutines.resumeWithException
 private val eventId = Regex("[0-9]{8}-[0-9]{6}-[a-z0-9_]{1,48}")
 private val eventCamera = Regex("[a-z0-9_]{1,48}")
 private val faceFile = Regex("[a-z0-9]{1,16}")
+private val thumbVersion = Regex("[0-9a-f]{8,32}")
+// The answers of a server that does not take the small pictures' parameters.
+private val smallUnknown = setOf(400, 404, 422)
 private val eventLevels = setOf("concern", "notable", "none", "unknown")
 // The server's fixed refusal codes. Anything else stays out of the app.
 private val eventProblems = setOf(
@@ -39,12 +42,23 @@ internal data class EventVerdict(
     val at: String? = null, val pictures: Boolean = false, val seen: String? = null,
 )
 
+/** An event's small pictures. [v] changes whenever one of them does. [shows] is "subject" when
+ * the small picture is a 16:9 crop around one subject, whose kind is [label], and "wide" when it
+ * is the whole view because nothing moved or no video is left. */
+@Serializable
+internal data class EventThumbs(
+    val v: String, val shows: String = "wide", val subject: String? = null, val label: String? = null,
+    val why: String? = null, val box: List<Float>? = null, val wide_box: List<Float>? = null,
+    val wide: List<Int>? = null,
+)
+
+/** [thumbs] is null on a server from before the small pictures and until an event has them. */
 @Serializable
 internal data class EventRow(
     val id: String, val camera: String, val started_at: String? = null, val duration_ms: Long = 0,
     val state: String = "unknown", val labels: Map<String, Int> = emptyMap(),
     val names: List<String> = emptyList(), val tags: List<String> = emptyList(),
-    val verdict: EventVerdict? = null, val has_video: Boolean = false,
+    val verdict: EventVerdict? = null, val thumbs: EventThumbs? = null, val has_video: Boolean = false,
     val available: Boolean = true, val quiet: Boolean = false,
 )
 
@@ -140,6 +154,16 @@ private fun Response.eventError(): EventError {
     return EventError(code, detail?.takeIf { it in eventProblems })
 }
 
+/** Where one picture of an event is, below the events root. With [small] it is the small picture
+ * around the subject that matters, 320 pixels wide or 640 when [sharp], and the version in the
+ * address is the one the row gave. Without it, the first picture as it was saved. */
+internal fun eventPicturePath(event: String, small: EventThumbs? = null, sharp: Boolean = false): String {
+    val first = "/${eventId(event)}/thumb.jpg"
+    if (small == null) return first
+    require(thumbVersion.matches(small.v))
+    return "$first?kind=subject&size=${if (sharp) 2 else 1}&v=${small.v}"
+}
+
 private fun ResponseBody.isType(type: String, subtype: String) =
     contentType()?.let { it.type == type && it.subtype == subtype } == true
 
@@ -191,13 +215,16 @@ internal class EventApi(client: OkHttpClient, private val saved: Pairing) {
         url.addQueryParameter("quiet", filter.quiet.toString())
         before?.let { url.addQueryParameter("before", eventId(it)) }
         url.addQueryParameter("limit", limit.toString())
-        return json<EventPage>(request().url(url.build()).build()).also { page ->
-            require(page.cameras.all { eventCamera.matches(it.id) })
-            val granted = page.cameras.map { it.id }.toSet()
-            require(page.events.all { eventId.matches(it.id) && it.camera == it.id.drop(16) && it.camera in granted })
-            require(page.events.distinctBy { it.id }.size == page.events.size)
-            page.next?.let(::eventId)
-        }
+        val page = json<EventPage>(request().url(url.build()).build())
+        require(page.cameras.all { eventCamera.matches(it.id) })
+        val granted = page.cameras.map { it.id }.toSet()
+        require(page.events.all { eventId.matches(it.id) && it.camera == it.id.drop(16) && it.camera in granted })
+        require(page.events.distinctBy { it.id }.size == page.events.size)
+        page.next?.let(::eventId)
+        // A version that cannot go into an address leaves the row with its first picture.
+        return page.copy(events = page.events.map { row ->
+            if (row.thumbs == null || thumbVersion.matches(row.thumbs.v)) row else row.copy(thumbs = null)
+        })
     }
 
     suspend fun report(event: String): EventReport = json<EventReport>(request("/${eventId(event)}").build()).also {
@@ -216,14 +243,25 @@ internal class EventApi(client: OkHttpClient, private val saved: Pairing) {
             check(it.id == event && it.camera == event.drop(16))
         }
 
-    suspend fun thumbnail(event: String): Bitmap = picture("/${eventId(event)}/thumb.jpg")
+    /** A list row's picture: the small one when the row has [small], else the first picture as
+     * saved. An answer that does not know the small pictures' parameters gets the first picture
+     * asked for instead. Any other refusal is thrown as it is. */
+    suspend fun thumbnail(event: String, small: EventThumbs? = null, sharp: Boolean = false): Bitmap {
+        if (small != null) try {
+            return picture(eventPicturePath(event, small, sharp))
+        } catch (e: EventError) {
+            if (e.status !in smallUnknown) throw e
+        }
+        return picture(eventPicturePath(event))
+    }
 
     suspend fun face(event: String, name: String): Bitmap {
         require(faceFile.matches(name))
         return picture("/${eventId(event)}/faces/$name.jpg")
     }
 
-    // Thumbnails are wide panoramas. Half size is enough for a list row.
+    // The first pictures are wide panoramas. Half size is enough for a list row. Paired answers are
+    // `private, no-store` and this client has no cache, so a picture lives only in the session.
     private suspend fun picture(path: String) =
         read(request(path).build(), "image", "jpeg") { decodeCameraJpeg(it, 1024) }
 

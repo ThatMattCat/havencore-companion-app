@@ -27,6 +27,7 @@
     <string name="evt_older">Loading older events…</string>
     <string name="evt_truncated">Only the newest events are listed here. Older ones stay on the dashboard.</string>
     <string name="evt_thumbnail">Event picture</string>
+    <string name="evt_thumbnail_of">Event picture · %1$s</string>
     <string name="evt_open">Open event</string>
     <string name="evt_nothing">No confirmed objects</string>
     <string name="evt_stored_share">Stored on the recordings share</string>

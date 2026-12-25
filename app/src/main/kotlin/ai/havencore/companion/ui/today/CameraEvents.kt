@@ -5,6 +5,7 @@ import ai.havencore.companion.R.string as S
 import ai.havencore.companion.pairing.EventRow
 import ai.havencore.companion.pairing.EventVerdict
 import ai.havencore.companion.ui.components.*
+import ai.havencore.companion.ui.theme.HavenTokens
 import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
 import android.app.Activity
 import android.app.KeyguardManager
@@ -34,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource as label
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -268,35 +270,47 @@ private fun Choice(options: List<Pair<String?, String>>, selected: String?, choo
     }
 }
 
+/** Says what a row's picture shows: the kind of subject it was cut around, when it was. */
+@Composable
+private fun thumbTitle(row: EventRow): String {
+    val subject = row.thumbs?.takeIf { it.shows == "subject" }?.label
+    return if (subject != null) label(S.evt_thumbnail_of, eventWords(subject)) else label(S.evt_thumbnail)
+}
+
 @Composable
 private fun EventCard(session: EventSession, row: EventRow) {
     val colors = MaterialTheme.colorScheme
-    val picture = session.thumbs[row.id]
-    LaunchedEffect(row.id, row.available) { session.thumbnail(row) }
+    val key = thumbKey(row)
+    val picture = session.thumbs[key]
+    // From two pixels to the dp the slot is wider than the smaller picture, as on the dashboard.
+    val sharp = LocalDensity.current.density >= 2f
+    LaunchedEffect(key, row.available) { session.thumbnail(row, sharp) }
     Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(colors.surfaceContainerLow)
-        .clickable(onClickLabel = label(S.evt_open)) { session.inspect(row.id) }.padding(bottom = Space.md),
+        .clickable(onClickLabel = label(S.evt_open)) { session.inspect(row.id) }.padding(Space.md),
         verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-        // The cameras take wide panoramas, so the picture spans the row.
-        if (picture != null) {
-            Image(picture.asImageBitmap(), label(S.evt_thumbnail), Modifier.fillMaxWidth()
-                .aspectRatio(picture.width.toFloat() / picture.height), contentScale = ContentScale.Crop)
-        } else {
-            Box(Modifier.fillMaxWidth().aspectRatio(session.shapes[row.camera] ?: (32f / 9))
-                .background(colors.surfaceVariant), contentAlignment = Alignment.Center) {
-                Icon(Destination.CameraEvents.icon, null, tint = colors.onSurfaceVariant)
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.md), verticalAlignment = Alignment.CenterVertically) {
+            // One 16:9 slot for every row. The small subject picture has that shape. A whole view,
+            // or the first picture of an event without small ones, is a panorama cropped to fill it.
+            val slot = Modifier.width(HavenTokens.Hero.Disc).aspectRatio(16f / 9).clip(MaterialTheme.shapes.medium)
+            if (picture != null) {
+                Image(picture.asImageBitmap(), thumbTitle(row), slot, contentScale = ContentScale.Crop)
+            } else {
+                Box(slot.background(colors.surfaceVariant), contentAlignment = Alignment.Center) {
+                    Icon(Destination.CameraEvents.icon, null, tint = colors.onSurfaceVariant)
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                Text(seenTitle(row.names, row.labels, row.state), style = MaterialTheme.typography.titleMedium)
+                Caption((session.cameras.find { it.id == row.camera }?.name ?: row.camera) + " · " +
+                    eventTime(row.started_at))
+                val objects = if (row.names.isNotEmpty()) row.labels.keys.sorted().map(::eventWords) else emptyList()
+                val places = row.tags.mapNotNull { tag -> tagWords(tag)?.let { label(it) } }
+                if (objects.isNotEmpty() || places.isNotEmpty()) Caption((objects + places).joinToString(" · "))
             }
         }
-        Column(Modifier.padding(horizontal = Space.md), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-            Text(seenTitle(row.names, row.labels, row.state), style = MaterialTheme.typography.titleMedium)
-            Caption((session.cameras.find { it.id == row.camera }?.name ?: row.camera) + " · " +
-                eventTime(row.started_at))
-            val objects = if (row.names.isNotEmpty()) row.labels.keys.sorted().map(::eventWords) else emptyList()
-            val places = row.tags.mapNotNull { tag -> tagWords(tag)?.let { label(it) } }
-            if (objects.isNotEmpty() || places.isNotEmpty()) Caption((objects + places).joinToString(" · "))
-            row.verdict?.let { RowVerdict(it) }
-            if (row.names.isNotEmpty() || row.labels.isNotEmpty()) stateNote(row.state)?.let { Caption(label(it)) }
-            if (!row.available) Caption(label(S.evt_share_away), colors.error)
-        }
+        row.verdict?.let { RowVerdict(it) }
+        if (row.names.isNotEmpty() || row.labels.isNotEmpty()) stateNote(row.state)?.let { Caption(label(it)) }
+        if (!row.available) Caption(label(S.evt_share_away), colors.error)
     }
 }
 
