@@ -29,6 +29,10 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.unit.IntSize
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider.getApplicationContext
@@ -238,6 +242,10 @@ class CameraEventsTest {
             settings.setDefaultAssistantPromptSeen(true)
             settings.setWallDisplayEnabled(false)
             settings.setDynamicColor(false)
+            // The settings file is one object for the whole test process. A layer choice left by an
+            // earlier test would decide what a later one draws, so each test starts without one.
+            ReflectionHelpers.getField<DataStore<Preferences>>(settings, "store")
+                .edit { it.remove(intPreferencesKey("event_overlay_layers")) }
         }
     }
 
@@ -300,6 +308,12 @@ class CameraEventsTest {
     }
     private fun shown(description: String) = until {
         ui.onAllNodesWithContentDescription(description).fetchSemanticsNodes().isNotEmpty()
+    }
+    /** The open event with its player. The report is shown first and the clip is opened by a
+     * further read, so the report's heading alone does not say that the player is there. */
+    private fun awaitClip() {
+        await("What was seen")
+        shown("Event clip")
     }
     private fun ActivityScenario<MainActivity>.render(name: String) {
         ui.waitForIdle()
@@ -377,7 +391,7 @@ class CameraEventsTest {
     @Test fun openingAnEventPlaysItAndShowsSubjects() = open {
         await("Taylor")
         tap("Taylor")
-        await("What was seen")
+        awaitClip()
         val player = players.single()
         assertEquals(0L, player.start)
         assertTrue(player.playing)
@@ -653,11 +667,11 @@ class CameraEventsTest {
         choice("Porch")
         await("Taylor")
         tap("Taylor")
-        await("What was seen")
+        awaitClip()
         players.single().seek(12_000)
         players.single().pause()
         recreate()
-        await("What was seen")
+        awaitClip()
         assertTrue(players.first().closed)
         assertEquals(2, players.size)
         assertEquals(12_000L, players.last().start)
@@ -671,7 +685,7 @@ class CameraEventsTest {
     @Test fun backgroundClosesTheEventAndChecksAgain() = open {
         await("Taylor")
         tap("Taylor")
-        await("What was seen")
+        awaitClip()
         moveToState(Lifecycle.State.CREATED)
         assertTrue(players.single().closed)
         status = 403
@@ -690,7 +704,7 @@ class CameraEventsTest {
     @Test fun withdrawnAccessDuringPlaybackClearsTheScreen() = open {
         await("Taylor")
         tap("Taylor")
-        await("What was seen")
+        awaitClip()
         val player = players.single()
         ui.runOnIdle { player.failure(EventError(403, "event_access_required")) }
         await(app.getString(R.string.evt_denied))
@@ -710,7 +724,7 @@ class CameraEventsTest {
     @Test fun clipProblemsKeepTheReport() = open {
         await("Taylor")
         tap("Taylor")
-        await("What was seen")
+        awaitClip()
         ui.runOnIdle { players.last().failure(EventError(404, "not_found")) }
         await(app.getString(R.string.evt_no_clip))
         assertTrue(players.last().closed)
@@ -791,7 +805,7 @@ class CameraEventsTest {
     @Test fun pausedViewExpiresButPlaybackDoesNot() = open {
         await("Taylor")
         tap("Taylor")
-        await("What was seen")
+        awaitClip()
         expire()
         ui.onNodeWithText("What was seen").assertExists()
         ui.runOnIdle { players.single().pause() }
@@ -835,7 +849,7 @@ class CameraEventsTest {
         render("narrow")
         ui.onNodeWithText("Events").assertIsSelected()
         tap("Taylor")
-        await("What was seen")
+        awaitClip()
         shown("Face picture · Taylor")
         render("narrow-detail")
         ui.onNodeWithContentDescription("Full screen").assertIsDisplayed()
