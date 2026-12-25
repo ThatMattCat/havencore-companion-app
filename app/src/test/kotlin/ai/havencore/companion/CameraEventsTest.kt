@@ -6,10 +6,13 @@ import ai.havencore.companion.ui.today.EventPlayer
 import ai.havencore.companion.ui.today.EventStillColor
 import ai.havencore.companion.ui.today.EventSubjectColors
 import ai.havencore.companion.ui.today.EventPlayers
+import ai.havencore.companion.ui.today.EventSession
+import ai.havencore.companion.ui.today.thumbKey
 import ai.havencore.companion.ui.today.EventZoom
 import android.app.KeyguardManager
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color as AndroidColor
 import android.view.WindowManager
@@ -36,11 +39,15 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider.getApplicationContext
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.crypto.KeyGenerator
 import kotlin.math.abs
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
@@ -61,8 +68,8 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.util.ReflectionHelpers
 
 /** Hand-written events on two invented cameras. The pictures are the drawn doorway from
- * VisitorsTest and no video is generated: the screen plays through a stand-in player, and
- * the clip reader is checked against plain numbered bytes. */
+ * VisitorsTest, resized for the small ones, and no video is generated: the screen plays through
+ * a stand-in player, and the clip reader is checked against plain numbered bytes. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "en-rUS-w390dp-h840dp-mdpi")
@@ -113,6 +120,14 @@ class CameraEventsTest {
     @Volatile private var wholeClip = false
     /** How the server answers for the overlay of the walk: drawn, missing, html, broken, garbage, wrong, large or changed. */
     @Volatile private var overlayReply = "drawn"
+    /** What a request for a small picture gets instead of the picture. 0 serves it. */
+    @Volatile private var smallStatus = 0
+    private val walkFirst = "3f9c2a7e51b04d68"
+    /** The version of the walk's small pictures as the list gives it now. */
+    @Volatile private var walkVersion = walkFirst
+    private val catVersion = "a0b1c2d3e4f50617"
+    private val walkSmall get() = "/$walk/thumb.jpg?kind=subject&size=1&v=$walkVersion"
+    private val catSmall = "/$cat/thumb.jpg?kind=subject&size=1&v=$catVersion"
 
     private fun row(id: String, more: String) = """{"id":"$id","camera":"${id.drop(16)}",
         "started_at":"${id.substring(0, 4)}-${id.substring(4, 6)}-${id.substring(6, 8)}T${id.substring(9, 11)}:${id.substring(11, 13)}:00.250000+00:00",
@@ -121,8 +136,13 @@ class CameraEventsTest {
     private val verdict = """{"level":"notable","reason":"Someone walked up to the door and waited.","by":"model",
         "at":"2026-12-20T10:16:10+00:00","pictures":true,"seen":"A person in a blue coat at the door."}"""
     private val rows = mapOf(
-        walk to row(walk, """"labels":{"person":1,"vehicle":1},"names":["Taylor"],"tags":["at_door","on_property"],"verdict":$verdict"""),
-        cat to row(cat, """"labels":{"animal":1},"verdict":{"level":"none","reason":"A cat crossed the yard.","by":"rule","at":null,"pictures":false,"seen":null}"""),
+        // The walk has a picture cut around the walker. The cat's small picture is the whole view.
+        // The other rows are as a server from before the small pictures sends them.
+        walk to row(walk, """"labels":{"person":1,"vehicle":1},"names":["Taylor"],"tags":["at_door","on_property"],"verdict":$verdict,
+            "thumbs":{"v":"$walkFirst","shows":"subject","subject":"s1","label":"person","why":"verdict",
+            "box":[0.38,0.1,0.62,0.95],"wide_box":[0.45,0.2,0.51,0.9],"wide":[480,135]}"""),
+        cat to row(cat, """"labels":{"animal":1},"verdict":{"level":"none","reason":"A cat crossed the yard.","by":"rule","at":null,"pictures":false,"seen":null},
+            "thumbs":{"v":"$catVersion","shows":"wide","subject":null,"label":null,"why":null,"box":null,"wide_box":null,"wide":[480,180]}"""),
         quiet to row(quiet, """"state":"empty","has_video":false,"quiet":true"""),
         away to row(away, """"labels":{"person":1},"available":false"""),
         older to row(older, """"labels":{"vehicle":1}"""),
@@ -174,13 +194,23 @@ class CameraEventsTest {
         // Pages of three, so the list has to ask for older events.
         val page = found.take(3)
         val next = if (found.size > page.size) "\"${page.last()}\"" else "null"
-        return """{"events":[${page.joinToString { rows.getValue(it) }}],
+        return """{"events":[${page.joinToString { rows.getValue(it).replace(walkFirst, walkVersion) }}],
             "cameras":[{"id":"porch","name":"Porch"},{"id":"yard","name":"Yard"}],"next":$next,"truncated":false}"""
+    }
+
+    /** The doorway at a small picture's size. */
+    private fun sized(jpeg: ByteArray, width: Int, height: Int): ByteArray {
+        val whole = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)
+        val small = Bitmap.createScaledBitmap(whole, width, height, true)
+        return ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
     }
 
     @Before fun setup() {
         val jpeg = syntheticDoorway()
         val face = syntheticDoorway(faceOnly = true)
+        // A crop around a subject is 16:9. An event without one answers with its whole view.
+        val crops = mapOf("1" to sized(jpeg, 320, 180), "2" to sized(jpeg, 640, 360))
+        val views = mapOf("1" to sized(jpeg, 480, 180), "2" to sized(jpeg, 960, 360))
         val cert = HeldCertificate.Builder().addSubjectAlternativeName("localhost").build()
         val host = HandshakeCertificates.Builder().heldCertificate(cert).build()
         val trust = HandshakeCertificates.Builder().addTrustedCertificate(cert.certificate).build()
@@ -200,7 +230,23 @@ class CameraEventsTest {
                     .addHeader("Location", "$url/leak")
                 val name = path.substringBefore('?').removePrefix(events)
                 return when {
-                    name.endsWith("/thumb.jpg") -> MockResponse().setHeader("Content-Type", "image/jpeg").setBody(Buffer().write(jpeg))
+                    name.endsWith("/thumb.jpg") -> {
+                        val asked = server.url(path)
+                        val size = asked.queryParameter("size") ?: "1"
+                        val picture = when {
+                            asked.queryParameter("kind") == null -> jpeg
+                            // The server refuses anything outside its closed set before it reads a picture.
+                            asked.queryParameter("kind") != "subject" || size !in crops || smallStatus == 422 ||
+                                asked.queryParameter("v")?.matches(Regex("[0-9a-f]{8,32}")) == false ->
+                                return MockResponse().setResponseCode(422).setHeader("Content-Type", "application/json")
+                                    .setBody("""{"detail":"Camera activity unavailable"}""")
+                            smallStatus != 0 -> return MockResponse().setResponseCode(smallStatus)
+                                .setHeader("Content-Type", "application/json").setBody("""{"detail":"not_found"}""")
+                            else -> (if (name == "/$walk/thumb.jpg") crops else views).getValue(size)
+                        }
+                        MockResponse().setHeader("Content-Type", "image/jpeg").setHeader("Cache-Control", "private, no-store")
+                            .setBody(Buffer().write(picture))
+                    }
                     "/faces/" in name -> MockResponse().setHeader("Content-Type", "image/jpeg").setBody(Buffer().write(face))
                     name.endsWith("/video.mp4") -> clip(request.getHeader("Range"))
                     name == "/$walk/overlay" -> when (overlayReply) {
@@ -350,7 +396,7 @@ class CameraEventsTest {
         ui.onNodeWithText("Notable").assertIsDisplayed()
         ui.onNodeWithText("Someone walked up to the door and waited.").assertIsDisplayed()
         ui.onNodeWithText("person · vehicle · at the door · on the property").assertIsDisplayed()
-        until { ui.onAllNodesWithContentDescription("Event picture").fetchSemanticsNodes().isNotEmpty() }
+        until { slots("Event picture · person").isNotEmpty() }
         render("list")
         assertEquals("?quiet=false&limit=30", paths().first())
         // The quiet event stays hidden, as on the dashboard, and the share's event asks for no picture.
@@ -359,8 +405,202 @@ class CameraEventsTest {
         ui.onNodeWithText("Nothing moving, video not kept").assertDoesNotExist()
         find("Stored on the recordings share, which is unavailable.")
         ui.waitForIdle()
-        assertTrue(paths().none { it == "/$away/thumb.jpg" || it.endsWith("/video.mp4") })
-        assertTrue(paths().contains("/$walk/thumb.jpg"))
+        assertTrue(paths().none { it.startsWith("/$away/thumb.jpg") || it.endsWith("/video.mp4") })
+        assertTrue(paths().contains(walkSmall))
+    }
+
+    /** Where the pictures of the list are drawn, by what TalkBack reads for them. */
+    private fun slots(description: String) = ui.onAllNodes(hasContentDescription(description), useUnmergedTree = true)
+        .fetchSemanticsNodes().map { it.boundsInRoot }
+
+    @Test fun rowsShowTheSmallSubjectPictureInOneShape() = open {
+        await("Taylor")
+        find("Vehicle")
+        // The walk's picture is cut around its subject and says what kind. The cat's is its whole
+        // view, and the row from before the small pictures has only the first picture.
+        until { slots("Event picture · person").size == 1 && slots("Event picture").size == 2 }
+        assertEquals(1, paths().count { it == walkSmall })
+        assertEquals(1, paths().count { it == catSmall })
+        assertEquals(listOf("/$older/thumb.jpg"), paths().filter { it.startsWith("/$older/thumb.jpg") })
+        assertTrue(paths().none { it.startsWith("/$away/thumb.jpg") || "size=2" in it })
+        // A 16:9 crop, a 8:3 view and a 5:3 first picture all fill the same 16:9 slot.
+        val drawn = slots("Event picture · person") + slots("Event picture")
+        drawn.forEach { assertEquals(16f / 9, it.width / it.height, 0.02f) }
+        assertEquals(1, drawn.map { it.width }.distinct().size)
+        assertEquals(1, drawn.map { it.left }.distinct().size)
+        render("small")
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w390dp-h840dp-xhdpi")
+    fun denseScreenAsksForTheLargerPicture() = open {
+        await("Taylor")
+        until { slots("Event picture · person").size == 1 && slots("Event picture").isNotEmpty() }
+        assertTrue(paths().contains("/$walk/thumb.jpg?kind=subject&size=2&v=$walkFirst"))
+        assertTrue(paths().contains("/$cat/thumb.jpg?kind=subject&size=2&v=$catVersion"))
+        assertTrue(paths().none { "size=1" in it })
+    }
+
+    @Test fun olderServerAnswersGetTheFirstPicture() {
+        smallStatus = 404
+        open {
+            await("Taylor")
+            // The row keeps its slot and its words. Only the picture is the older one.
+            until { slots("Event picture · person").size == 1 && slots("Event picture").isNotEmpty() }
+            assertEquals(listOf(walkSmall, "/$walk/thumb.jpg"), paths().filter { it.startsWith("/$walk/thumb.jpg") })
+            slots("Event picture · person").forEach { assertEquals(16f / 9, it.width / it.height, 0.02f) }
+        }
+    }
+
+    @Test fun pictureAddressesVersionsAndFallback() {
+        val small = EventThumbs(walkFirst, "subject", "s1", "person")
+        assertEquals("/$walk/thumb.jpg", eventPicturePath(walk))
+        assertEquals("/$walk/thumb.jpg?kind=subject&size=1&v=$walkFirst", eventPicturePath(walk, small))
+        assertEquals("/$walk/thumb.jpg?kind=subject&size=2&v=$walkFirst", eventPicturePath(walk, small, true))
+        // An event whose small picture is the whole view is asked for in the same way.
+        assertEquals(catSmall, eventPicturePath(cat, EventThumbs(catVersion)))
+        for (bad in listOf("", "3f9c2a7", "3F9C2A7E51B04D68", "3f9c2a7e&kind=wide", "../people", "a".repeat(33))) {
+            assertThrows(bad, IllegalArgumentException::class.java) { eventPicturePath(walk, small.copy(v = bad)) }
+        }
+        assertThrows(IllegalArgumentException::class.java) { eventPicturePath("../people", small) }
+
+        val api = PairingApi(client).events(store.read()!!)
+        fun asked() = paths().filter { "/thumb.jpg" in it }
+        fun size(picture: Bitmap) = picture.width to picture.height
+        assertEquals(640 to 360, size(runBlocking { api.thumbnail(walk, small, true) }))
+        assertEquals(320 to 180, size(runBlocking { api.thumbnail(walk, small) }))
+        assertEquals(720 to 432, size(runBlocking { api.thumbnail(walk) }))
+        assertEquals(listOf("/$walk/thumb.jpg?kind=subject&size=2&v=$walkFirst", walkSmall, "/$walk/thumb.jpg"), asked())
+        assertEquals("Bearer synthetic", private.last().getHeader("Authorization"))
+
+        // A server or worker that does not know the parameters: the first picture, asked for once.
+        for (refusal in listOf(404, 422, 400)) {
+            smallStatus = refusal
+            val before = asked().size
+            assertEquals("$refusal", 720 to 432, size(runBlocking { api.thumbnail(walk, small) }))
+            assertEquals("$refusal", listOf(walkSmall, "/$walk/thumb.jpg"), asked().drop(before))
+        }
+        smallStatus = 0
+        // Access that ended and an outage are not papered over with another request.
+        for ((refusal, why) in listOf(403 to "event_access_required", 401 to "", 503 to "storage_unavailable", 502 to "camera_error")) {
+            status = refusal
+            problem = why
+            val before = asked().size
+            val error = assertThrows(EventError::class.java) { runBlocking { api.thumbnail(walk, small) } }
+            assertEquals(refusal, error.status)
+            assertEquals(listOf(walkSmall), asked().drop(before))
+        }
+        // An event that is gone answers 404 to the first picture as well.
+        status = 404
+        problem = "not_found"
+        assertEquals(404, assertThrows(EventError::class.java) { runBlocking { api.thumbnail(walk, small) } }.status)
+        status = 0
+
+        // The list's rows carry what the picture shows. A version that could not go into an
+        // address leaves its row with the first picture and the rest of the page as it was.
+        val page = runBlocking { api.list(EventFilter()) }
+        assertEquals(EventThumbs(walkFirst, "subject", "s1", "person", "verdict", listOf(0.38f, 0.1f, 0.62f, 0.95f),
+            listOf(0.45f, 0.2f, 0.51f, 0.9f), listOf(480, 135)), page.events.first().thumbs)
+        assertEquals(EventThumbs(catVersion, "wide", wide = listOf(480, 180)), page.events[1].thumbs)
+        assertNull(page.events[2].thumbs)
+        walkVersion = "../../people"
+        val odd = runBlocking { api.list(EventFilter()) }
+        assertNull(odd.events.first().thumbs)
+        assertEquals(page.events.drop(1), odd.events.drop(1))
+    }
+
+    @Test fun picturesAreKeptByVersionAndGoWithTheView() {
+        val lock = app.getSystemService(KeyguardManager::class.java)
+        val scope = CoroutineScope(SupervisorJob())
+        until { !app.container.pairing.state.value.busy }
+        val session = EventSession(scope, url, store.read()!!.id, app.container.pairing, settings, lock,
+            { clip, start, play, failure -> Stand(clip, start, play, failure) })
+        fun row(id: String) = session.rows.first { it.id == id }
+        fun settled() = until { !session.loading && (session.loaded || session.failure != null) }
+        fun fill() {
+            session.refresh()
+            settled()
+            session.thumbnail(row(walk))
+            session.thumbnail(row(cat))
+            until { session.thumbs.size == 2 }
+        }
+        try {
+            session.start()
+            settled()
+            // The key is the event and the version of its pictures, or the event alone without them.
+            assertEquals("$walk@$walkFirst", thumbKey(row(walk)))
+            assertEquals("$cat@$catVersion", thumbKey(row(cat)))
+            assertEquals(away, thumbKey(row(away)))
+            fill()
+            assertEquals(setOf("$walk@$walkFirst", "$cat@$catVersion"), session.thumbs.keys.toSet())
+            // A picture that is held is not read again, by another row scrolling in or a refresh.
+            session.thumbnail(row(walk))
+            session.refresh()
+            settled()
+            session.thumbnail(row(walk))
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            assertEquals(2, session.thumbs.size)
+            assertEquals(1, paths().count { it == walkSmall })
+
+            // The server drew the walk's pictures again. Its old picture goes and the new one is read.
+            val before = walkSmall
+            walkVersion = "77aa00bb11cc22dd"
+            session.refresh()
+            settled()
+            assertEquals(setOf("$cat@$catVersion"), session.thumbs.keys.toSet())
+            session.thumbnail(row(walk))
+            until { session.thumbs.containsKey("$walk@$walkVersion") }
+            assertEquals(1, paths().count { it == before })
+            assertEquals(1, paths().count { it == walkSmall })
+            assertEquals(1, paths().count { it == catSmall })
+
+            // Leaving the screen, which locking the phone also does, keeps nothing.
+            session.stop()
+            assertTrue(session.thumbs.isEmpty())
+            session.start()
+            settled()
+            fill()
+            // A locked phone is refused on the next read.
+            shadowOf(lock).setIsDeviceLocked(true)
+            session.refresh()
+            settled()
+            assertEquals(R.string.room_revoked, session.failure)
+            assertTrue(session.thumbs.isEmpty())
+            shadowOf(lock).setIsDeviceLocked(false)
+
+            // A revoked pairing.
+            fill()
+            status = 401
+            session.refresh()
+            settled()
+            assertEquals(R.string.room_revoked, session.failure)
+            assertTrue(session.thumbs.isEmpty())
+            status = 0
+
+            // A camera withdrawn while the list is open. The refusal of one picture drops them all.
+            session.refresh()
+            settled()
+            session.thumbnail(row(cat))
+            until { session.thumbs.size == 1 }
+            status = 403
+            problem = "event_access_required"
+            session.thumbnail(row(walk))
+            until { session.failure == R.string.evt_denied }
+            assertTrue(session.thumbs.isEmpty() && session.rows.isEmpty())
+            status = 0
+
+            // Signing out on the phone removes the pairing. The next read finds none.
+            fill()
+            app.container.pairing.forget()
+            until { app.container.pairing.state.value.let { !it.busy && it.id == null } }
+            session.refresh()
+            settled()
+            assertEquals(R.string.room_revoked, session.failure)
+            assertTrue(session.thumbs.isEmpty())
+        } finally {
+            shadowOf(lock).setIsDeviceLocked(false)
+            session.stop()
+            scope.cancel()
+        }
     }
 
     @Test fun filtersByCameraLevelAndQuiet() = open {
@@ -421,7 +661,7 @@ class CameraEventsTest {
         assertTrue(player.playing)
         // One read each of the report, the overlay and the face. Showing from a time asks for nothing new.
         assertEquals(listOf("/$walk", "/$walk/faces/s1a.jpg", "/$walk/overlay"),
-            paths().filter { it.startsWith("/$walk") && !it.endsWith("thumb.jpg") }.sorted())
+            paths().filter { it.startsWith("/$walk") && "/thumb.jpg" !in it }.sorted())
         ui.onNodeWithContentDescription("Close").performScrollTo()
         icon("Close")
         await("Recorded events")
@@ -759,7 +999,7 @@ class CameraEventsTest {
         await("Taylor")
         status = 503
         problem = "storage_unavailable"
-        failing = { !it.endsWith("thumb.jpg") }
+        failing = { "/thumb.jpg" !in it }
         tap("Taylor")
         await(app.getString(R.string.evt_storage))
         assertTrue(players.isEmpty())
@@ -845,7 +1085,7 @@ class CameraEventsTest {
     @Test @Config(qualifiers = "en-rUS-w320dp-h680dp-night-mdpi", fontScale = 1.3f)
     fun narrowDarkLargeText() = open {
         await("Taylor")
-        until { ui.onAllNodesWithContentDescription("Event picture").fetchSemanticsNodes().isNotEmpty() }
+        until { slots("Event picture · person").isNotEmpty() }
         render("narrow")
         ui.onNodeWithText("Events").assertIsSelected()
         tap("Taylor")
@@ -858,7 +1098,7 @@ class CameraEventsTest {
     @Test @Config(qualifiers = "en-rUS-w800dp-h1024dp-mdpi")
     fun personalTablet() = open {
         await("Taylor")
-        until { ui.onAllNodesWithContentDescription("Event picture").fetchSemanticsNodes().isNotEmpty() }
+        until { slots("Event picture · person").isNotEmpty() }
         render("tablet")
     }
 
