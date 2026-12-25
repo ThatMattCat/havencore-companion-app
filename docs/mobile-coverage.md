@@ -1,8 +1,8 @@
 # Dashboard coverage on Android
 
 Updated 2026-12-24 after the server removed the shadow camera service and its dashboard pages.
-The 19 dashboard pages cover 123 action groups. The phone comparison
-covers 115 groups with 81 native, 14 partial and 20 open. There are 8 dashboard-only groups.
+The 19 dashboard pages cover 124 action groups. The phone comparison
+covers 115 groups with 81 native, 14 partial and 20 open. There are 9 dashboard-only groups.
 Count the 6 Android extras and 9 companion settings separately. Each row describes an action group, which
 can include several controls.
 
@@ -278,6 +278,7 @@ events are dashboard-only.
 | Open | Clear assignment by saving a blank zone → remove mapping | `DELETE /cameras/{entity:path}/zone` | Change | Confirm cleared mapping, camera survives |
 | Web | Browse all HA camera entities and enable, request or disable dashboard stills individually | `GET /cameras/overview`, `PUT /cameras/{entity}/preview`, `GET /cameras/{entity}/snapshot` | Dashboard | No media on discovery or enable. Phone snapshots and display streams keep their own grants |
 | Web | Review the always-on front camera worker on the Events tab: live frame, recorded events with Clear playback, hide events with nothing moving, re-analyse, delete, and name a saved face to add it to an enrolled or new person's gallery | Dashboard relay to the camera worker under `camera-events`, plus the people routes below | Dashboard | Real camera data only. Naming needs an explicit choice, shows the face service's refusal reason and stores nothing on a check. Not available on phones |
+| Web | Draw property lines and zones on a camera's picture on the Zones tab (areas with a kind, lines with an inside), save them and re-tag stored events. The Events tab shows the shapes over playback and where each subject went | Dashboard relay to the camera worker under `camera-events` (`cameras/<id>/zones`, `cameras/<id>/retag`, `events/<id>/retag`, `retag`) | Dashboard | Real camera data only. Shapes mark and count, they never hide video. Not available on phones |
 | Extra | Open current camera view (implemented) | `GET /companion/pairing/cameras/{entity}/snapshot` | Read | Show receipt age and unknown capture time. Clear on pause and never substitute an event photo |
 
 ### `/people` · More → People · HC-16
