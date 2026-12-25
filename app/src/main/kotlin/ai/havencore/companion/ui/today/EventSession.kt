@@ -10,8 +10,10 @@ import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 
-/** The open event and where its clip was. */
-internal data class EventMarker(val event: String, val position: Long, val playing: Boolean, val full: Boolean)
+/** The open event, where its clip was and which subject stood out. */
+internal data class EventMarker(
+    val event: String, val position: Long, val playing: Boolean, val full: Boolean, val highlight: String? = null,
+)
 
 /** Holds the filter and the open event only while the activity is rebuilt for a rotation,
  * which is also how full screen turns the phone. Never saved, and empty after any other pause. */
@@ -112,12 +114,16 @@ internal class EventSession(
         saved?.let { filter = it }
         launch { settings.eventLayersFlow.first()?.let { layers = it } }
         load()
-        marker?.let { inspect(it.event, it.position, it.playing, it.full) }
+        marker?.let {
+            inspect(it.event, it.position, it.playing, it.full)
+            // Full screen turns the phone, which rebuilds the screen. The chosen subject comes along.
+            highlight = it.highlight
+        }
     }
 
     fun stop() {
         if (active) parked = filter to open?.let {
-            EventMarker(it, player?.position ?: resume, player?.playing ?: false, full)
+            EventMarker(it, player?.position ?: resume, player?.playing ?: false, full, highlight)
         }
         active = false
         clear()

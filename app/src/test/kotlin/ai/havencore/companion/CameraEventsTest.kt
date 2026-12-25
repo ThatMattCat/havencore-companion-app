@@ -44,6 +44,8 @@ import okhttp3.mockwebserver.*
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
 import okio.Buffer
+import okio.GzipSink
+import okio.buffer
 import org.junit.*
 import org.junit.Assert.*
 import org.junit.rules.TemporaryFolder
@@ -198,7 +200,10 @@ class CameraEventsTest {
                     "/faces/" in name -> MockResponse().setHeader("Content-Type", "image/jpeg").setBody(Buffer().write(face))
                     name.endsWith("/video.mp4") -> clip(request.getHeader("Range"))
                     name == "/$walk/overlay" -> when (overlayReply) {
-                        "drawn" -> json(overlay())
+                        // Compressed, as the server sends it to a client that accepts gzip.
+                        "drawn" -> MockResponse().setHeader("Content-Type", "application/json")
+                            .setHeader("Content-Encoding", "gzip")
+                            .setBody(Buffer().also { packed -> GzipSink(packed).buffer().use { it.writeUtf8(overlay()) } })
                         "large" -> json(overlay("too_large", "", """"state":"none","areas":[],"lines":[]"""))
                         "changed" -> json(overlay(zones = """"state":"changed","areas":[],"lines":[]"""))
                         "wrong" -> json(overlay().replace(walk, cat).replace("porch", "yard"))
@@ -509,6 +514,7 @@ class CameraEventsTest {
         ui.onNode(hasText("Boxes") and hasStateDescription("Not drawn over the clip")).assertExists()
         assertEquals(1, players.size)
         assertEquals(1, paths().count { it == "/$walk/overlay" })
+        assertEquals("gzip", private.single { it.path!!.endsWith("/overlay") }.getHeader("Accept-Encoding"))
     }
 
     @Test fun cardsCarryTheColoursAndHighlightTheirSubject() = open {
@@ -553,8 +559,12 @@ class CameraEventsTest {
         assertNull(runBlocking { settings.eventLayersFlow.first() })
         tap("Zones")
         until { runBlocking { settings.eventLayersFlow.first() } == 3 }
+        tapCard("17 s in view · in 2 joined pieces")
+        await("Highlighted in the clip")
+        // Full screen turns the phone, which rebuilds the screen. The layers and the chosen subject stay.
         recreate()
         await("What was seen")
+        await("Highlighted in the clip")
         until { ui.onAllNodes(hasText("Zones") and hasStateDescription("Not drawn over the clip")).fetchSemanticsNodes().isNotEmpty() }
         ui.onNode(hasText("Paths") and hasStateDescription("Drawn over the clip")).assertExists()
         tap("Zones")
