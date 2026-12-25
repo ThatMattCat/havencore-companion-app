@@ -27,6 +27,23 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **Overlays on recorded events, 2026-12-25 UTC.** The event view draws
+  [boxes, paths and zones](mobile-design.md#recorded-events) over the
+  clip from the server's new paired
+  [overlay route](wire-protocol.md#paired-camera-events), in the page
+  and in full screen, with remembered layer chips and a highlight from
+  each subject card. The clip plays when the overlay is missing.
+  - `EventOverlayTest` adds 9 tests of the arithmetic and of the drawing
+    on a bitmap. `CameraEventsTest` adds 4 screen tests that read the
+    overlay's pixels at known clip times, after seeks, zoomed and in
+    full screen. All paths, names and shapes are invented.
+  - The viewport now lays its zoom out as soon as its size is known. In
+    full screen it could stay without a size until something else
+    recomposed it.
+  - Not installed and not run on a device. Alignment on real clips of
+    both picture shapes, smoothness while playing and the Media3
+    position feed are unverified. The app has no playback speed control.
+  - No Fluent boxes, no kind filter, no writes and no notifications.
 - **Recorded camera events, 2026-12-25 UTC.** Added the read-only
   [Events tab](mobile-design.md#recorded-events) on the server's new
   [paired camera events](wire-protocol.md#paired-camera-events): list
@@ -38,7 +55,8 @@ proposal below.
   - Not installed and not run on a device. Decoding of the 3840 pixel
     H.264 clips, seeking through the HTTPS gateway, gestures, rotation
     and a clip on the recordings share are unverified.
-  - No overlays, no kind filter, no writes and no notifications.
+  - No overlays at that point, no kind filter, no writes and no
+    notifications.
 - **Camera clean-up, 2026-12-24 UTC.** Removed the Camera visits, Camera
   setup and Camera rules screens, the private camera alert inbox and
   its notifications, the `camera_hint` push branch and the Kiosk's public

@@ -354,7 +354,7 @@ Rules and alerts are not rebuilt. [Household alerts](#household-alerts) and
 
 ## Paired camera events
 
-Read-only. Five `GET` routes under `/api/companion/pairing/camera-events`
+Read-only. Six `GET` routes under `/api/companion/pairing/camera-events`
 on the paired HTTPS origin, with the pairing's bearer credential. The
 server's [reference](../../havencore/docs/api-reference.md#paired-camera-events)
 has every field and status. `EventApi` is the only client.
@@ -366,6 +366,7 @@ has every field and status. `EventApi` is the only client.
 | `GET camera-events/{event}/thumb.jpg` | List picture, asked for as a row scrolls into view |
 | `GET camera-events/{event}/video.mp4` | The clip, read in byte ranges by the player |
 | `GET camera-events/{event}/faces/{name}.jpg` | One saved face picture of a subject |
+| `GET camera-events/{event}/overlay` | What to draw over the clip: boxes, paths and zone shapes |
 
 - **Grant.** The owner picks cameras per phone under **Camera events**
   on the dashboard Permissions page. `GET /me` does not list it, so the
@@ -395,14 +396,38 @@ has every field and status. `EventApi` is the only client.
   end is an empty read. The server ends a transfer when access is
   withdrawn. The reopen then gets 403 and the player closes.
 - **Clock.** A subject's `start_ms` and `end_ms` are on the clip's
-  clock. **Show from** seeks there.
+  clock. **Show from** seeks there. Overlay times are on the same
+  clock, so the player's position needs no offset.
+- **Overlay.** Asked for once per opened event with a clip, beside the
+  clip and never before it. The clip does not wait for it. `subjects`
+  match the report's subjects by `id`. A subject the report does not
+  list is not drawn. `order` picks one of eight colours for a moving
+  subject. Still and ignored subjects are grey. A moving subject has
+  `pieces` of points `[t, x0, y0, x1, y1]`, with `t` in clip
+  milliseconds and the box as shares of the picture from 0 to 1. The
+  app draws a straight line between two points of a piece, keeps the
+  last box of a piece for 400 ms, and draws no box between pieces. A
+  piece with `gap: "joined"` gets a dotted bridge from the piece
+  before. `gap: "lapse"` continues the solid path. A still subject has
+  one `box` for `start_ms` to `end_ms`. Points that are malformed, out
+  of order or outside 0 to 1 are skipped or clamped. `zones.areas` and
+  `zones.lines` are drawn only when `zones.state` is `current`. The app
+  accepts gzip and refuses a reply over 512 kB.
+- **Overlay fallbacks.** The clip plays in every case. `state:
+  "too_large"` shows "Too much moved in this event to draw its boxes
+  and paths". `zones.state: "changed"` shows that the zones were
+  redrawn after the event. A 404 without one of the fixed `detail`
+  codes, or an HTML reply, means a server from before this route and
+  shows an update note. Any other failure shows "Boxes and paths could
+  not be loaded". Retrying the clip asks again. 401 and 403 clear the
+  screen like any other read.
 - **Privacy.** Nothing is cached or written to disk. Pictures, the
   report and the player are dropped on pause, lock, revocation, a
   withdrawn camera and after two minutes without use while not playing.
   The window is secure. Wall-display mode and an origin other than the
   paired one load nothing.
-- **Not in the contract.** No writes, no live frame, and no track
-  points or zone shapes, so the app draws no overlays.
+- **Not in the contract.** No writes and no live frame. The overlay
+  carries no detector scores, track ids, join evidence or area ids.
 
 ## Paired routines
 

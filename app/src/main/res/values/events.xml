@@ -91,4 +91,18 @@
     <string name="evt_zoom">Zoom in</string>
     <string name="evt_fit">Show whole picture</string>
     <string name="evt_zoom_hint">Pinch or double tap to zoom, then drag to look around.</string>
+    <string name="evt_layer_boxes">Boxes</string>
+    <string name="evt_layer_paths">Paths</string>
+    <string name="evt_layer_zones">Zones</string>
+    <string name="evt_layer_still">Still or ignored</string>
+    <string name="evt_layer_on">Drawn over the clip</string>
+    <string name="evt_layer_off">Not drawn over the clip</string>
+    <string name="evt_probably">Probably %1$s</string>
+    <string name="evt_highlight">Highlight in the clip</string>
+    <string name="evt_highlight_on">Highlighted in the clip</string>
+    <string name="evt_highlight_off">Show all alike in the clip</string>
+    <string name="evt_draw_unsupported">This server does not send boxes and paths for clips yet. Update HavenCore to see them.</string>
+    <string name="evt_draw_failed">Boxes and paths could not be loaded. The clip plays without them.</string>
+    <string name="evt_draw_too_large">Too much moved in this event to draw its boxes and paths.</string>
+    <string name="evt_zones_changed">The zones were redrawn after this event, so they are not shown.</string>
 </resources>
