@@ -6,6 +6,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -33,6 +34,7 @@ class SettingsRepository(context: Context) {
     private val keyPushDistributorPkg = stringPreferencesKey("push_distributor_pkg")
     private val keySilenceTimeoutMs = longPreferencesKey("silence_timeout_ms")
     private val keyDynamicColor = booleanPreferencesKey("dynamic_color")
+    private val keyEventLayers = intPreferencesKey("event_overlay_layers")
     private val keyThemeMode = stringPreferencesKey("theme_mode")
     private val keyCompanionCameraTakePhotoEnabled =
         booleanPreferencesKey("companion_camera_take_photo_enabled")
@@ -116,6 +118,13 @@ class SettingsRepository(context: Context) {
 
     suspend fun setDynamicColor(on: Boolean) {
         store.edit { prefs -> prefs[keyDynamicColor] = on }
+    }
+
+    /** Which drawings are shown over a recorded event's clip, as the bits of `EventLayers`. Null until chosen. */
+    val eventLayersFlow: Flow<Int?> = store.data.map { prefs -> prefs[keyEventLayers] }
+
+    suspend fun setEventLayers(bits: Int) {
+        store.edit { prefs -> prefs[keyEventLayers] = bits }
     }
 
     val themeModeFlow: Flow<ThemeMode> = store.data.map { prefs ->

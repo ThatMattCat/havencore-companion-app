@@ -11,10 +11,13 @@ import ai.havencore.companion.ui.theme.HavenTokens
 import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -30,9 +33,13 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource as label
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
@@ -90,7 +97,8 @@ private fun EventClipView(session: EventSession, report: EventReport) {
                 // A panorama fitted to the screen width is a thin strip. Leave room to zoom into it.
                 ClipViewport(session, player, shape, Modifier.fillMaxWidth().aspectRatio(16f / 9)
                     .clip(MaterialTheme.shapes.large)) { if (player.playing) player.pause() else player.play() }
-                ClipControls(session, player)
+                ClipControls(session, player, false)
+                session.drawingNotes.forEach { Caption(label(it)) }
                 Caption(label(S.evt_zoom_hint))
             }
         }
@@ -106,7 +114,11 @@ private fun ClipViewport(
     var size by remember { mutableStateOf(IntSize.Zero) }
     SideEffect { zoom.layout(size, ratio) }
     val title = label(S.evt_video)
-    Box(modifier.background(Color.Black).onSizeChanged { size = it }
+    // The size is known only after layout, and nothing else may recompose this once it is.
+    Box(modifier.background(Color.Black).onSizeChanged {
+        size = it
+        zoom.layout(it, ratio)
+    }
         .pointerInput(zoom) { zoomGestures(zoom) }
         .pointerInput(zoom) {
             detectTapGestures(onDoubleTap = {
@@ -118,12 +130,34 @@ private fun ClipViewport(
             })
         }.semantics { contentDescription = title }, contentAlignment = Alignment.Center) {
         player.Output(zoom, Modifier.matchParentSize())
+        // Drawn in the same viewport as the picture, here and in full screen.
+        session.drawing?.let {
+            EventOverlayLayer(it, player, zoom, session.layers, session.highlight, Modifier.matchParentSize())
+        }
         if (!player.ready || player.buffering) CircularProgressIndicator()
     }
 }
 
+/** One chip for each thing that can be drawn over this clip. Hidden when there is nothing to draw. */
 @Composable
-private fun ClipControls(session: EventSession, player: EventPlayer) {
+private fun LayerChips(session: EventSession, modifier: Modifier = Modifier) {
+    val drawing = session.drawing ?: return
+    Row(modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+        drawing.layers.forEach { layer ->
+            val on = layer.on(session.layers)
+            val state = label(if (on) S.evt_layer_on else S.evt_layer_off)
+            FilterChip(on, { session.layer(layer) }, { Text(label(layer.title)) },
+                Modifier.semantics { stateDescription = state },
+                leadingIcon = if (on) {
+                    { Icon(Icons.Rounded.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }
+                } else null)
+        }
+    }
+}
+
+/** [wide] is full screen, where the chips share the buttons' row to leave the picture more room. */
+@Composable
+private fun ClipControls(session: EventSession, player: EventPlayer, wide: Boolean) {
     var position by remember(player) { mutableLongStateOf(player.position) }
     var drag by remember(player) { mutableStateOf<Float?>(null) }
     LaunchedEffect(player) {
@@ -157,7 +191,7 @@ private fun ClipControls(session: EventSession, player: EventPlayer) {
                 else -> Icon(Icons.Rounded.PlayArrow, label(S.evt_play))
             }
         }
-        Spacer(Modifier.weight(1f))
+        if (wide) LayerChips(session, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
         IconButton({
             session.zoom.toggle()
             session.touch()
@@ -170,6 +204,7 @@ private fun ClipControls(session: EventSession, player: EventPlayer) {
             else Icon(Icons.Rounded.Fullscreen, label(S.evt_fullscreen))
         }
     }
+    if (!wide) LayerChips(session)
 }
 
 /** The clip alone on a dark, landscape screen. Tap to show or hide the controls. */
@@ -191,7 +226,7 @@ private fun FullScreenClip(session: EventSession, player: EventPlayer, shape: Fl
             if (controls) Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)) {
                 Column(Modifier.safeDrawingPadding().padding(horizontal = Space.lg, vertical = Space.sm)) {
-                    ClipControls(session, player)
+                    ClipControls(session, player, true)
                 }
             }
         }
@@ -260,9 +295,23 @@ private fun EventSubject.faceNote(): Int? = when {
 private fun SubjectCard(session: EventSession, report: EventReport, subject: EventSubject) {
     val colors = MaterialTheme.colorScheme
     val title = subject.title()
-    Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(colors.surfaceContainerLow)
-        .padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
+    // The colour of this subject's box and path. Tapping the card makes them stand out.
+    val trace = session.drawing?.takeIf { session.player != null }?.trace(subject.id)
+    val chosen = trace != null && session.highlight == subject.id
+    val tint = trace?.let { Color(it.color) }
+    var card = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(colors.surfaceContainerLow)
+    if (trace != null) {
+        card = card.clickable(onClickLabel = label(if (chosen) S.evt_highlight_off else S.evt_highlight),
+            role = Role.Button) { session.pick(subject.id) }.semantics { selected = chosen }
+    }
+    if (chosen && tint != null) card = card.border(2.dp, tint, MaterialTheme.shapes.large)
+    Column(card.padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+            if (tint != null) Box(Modifier.size(12.dp).clip(CircleShape).background(tint)
+                .border(1.dp, colors.outline, CircleShape))
+            Text(title, style = MaterialTheme.typography.titleMedium)
+        }
+        if (chosen) Caption(label(S.evt_highlight_on))
         Caption(listOfNotNull(
             label(S.evt_in_view, ((subject.seen_ms + 500) / 1000).toInt()),
             if (subject.pieces > 1) pluralStringResource(R.plurals.evt_pieces, subject.pieces, subject.pieces) else null,

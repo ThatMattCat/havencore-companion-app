@@ -28,6 +28,8 @@ internal class EventSession(
     private val pairing: PairingController, private val settings: SettingsRepository,
     private val lock: KeyguardManager,
     private val video: (EventClip, Long, Boolean, (EventError) -> Unit) -> EventPlayer,
+    /** Words a name that was carried over from another event, for the label on its box. */
+    private val probably: (String) -> String = { it },
 ) {
     var filter by mutableStateOf(EventFilter())
         private set
@@ -69,6 +71,18 @@ internal class EventSession(
         private set
     val faces = mutableStateMapOf<String, Bitmap>()
     val zoom = EventZoom()
+    /** Boxes, paths and zones for the open clip. Null until loaded, and when there are none. */
+    var drawing by mutableStateOf<EventDrawing?>(null)
+        private set
+    /** Why something is not drawn over the clip. The clip plays either way. */
+    var drawingNotes by mutableStateOf(emptyList<Int>())
+        private set
+    /** The bits of [EventLayer] that are shown. Remembered between visits. */
+    var layers by mutableIntStateOf(DefaultEventLayers)
+        private set
+    /** The subject whose box and path stand out, chosen on its card. */
+    var highlight by mutableStateOf<String?>(null)
+        private set
 
     private val work = SupervisorJob(scope.coroutineContext[Job])
     private val order = ArrayDeque<String>()
@@ -96,6 +110,7 @@ internal class EventSession(
         parked = null
         failure = null
         saved?.let { filter = it }
+        launch { settings.eventLayersFlow.first()?.let { layers = it } }
         load()
         marker?.let { inspect(it.event, it.position, it.playing, it.full) }
     }
@@ -126,6 +141,9 @@ internal class EventSession(
         askedFaces.clear()
         zoom.reset()
         resume = 0
+        drawing = null
+        drawingNotes = emptyList()
+        highlight = null
     }
 
     private fun clear() {
@@ -296,7 +314,10 @@ internal class EventSession(
                 report = found
                 touch()
                 // Full screen only lasts while there is a clip to show.
-                if (found.has_video) show(event, at, play) else full = false
+                if (found.has_video) {
+                    draw(event, found)
+                    show(event, at, play)
+                } else full = false
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -309,6 +330,44 @@ internal class EventSession(
                 if (mine == turn && open == event) opening = false
             }
         }
+    }
+
+    /** Asks for what to draw over the clip. The clip never waits for it and plays without it. */
+    private fun draw(event: String, found: EventReport) {
+        val mine = turn
+        drawingNotes = emptyList()
+        launch {
+            try {
+                val overlay = api().overlay(event)
+                if (mine != turn || open != event) return@launch
+                val built = eventDrawing(overlay, found, probably)
+                drawing = built.takeIf { it.traces.isNotEmpty() || it.shapes.isNotEmpty() }
+                drawingNotes = built.notes
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (mine != turn || open != event) return@launch
+                if (fatal(e)) return@launch fail(message(e))
+                val error = e as? EventError
+                // A server from before the overlay has no such route. The event itself did answer.
+                val older = error?.status == 501 || (error?.status == 404 && error.detail == null)
+                drawingNotes = listOf(if (older) S.evt_draw_unsupported else S.evt_draw_failed)
+            }
+        }
+    }
+
+    fun layer(layer: EventLayer) {
+        layers = layers xor layer.bit
+        val chosen = layers
+        // Kept even if the screen closes before it is written.
+        scope.launch(NonCancellable) { settings.setEventLayers(chosen) }
+        touch()
+    }
+
+    /** Makes one subject stand out in the picture. Choosing it again shows all alike. */
+    fun pick(subject: String) {
+        highlight = subject.takeIf { it != highlight }
+        touch()
     }
 
     private suspend fun show(event: String, at: Long, play: Boolean) {
@@ -340,6 +399,7 @@ internal class EventSession(
         if (!active || report?.has_video != true) return
         clipIssue = null
         val mine = turn
+        if (drawing == null) report?.let { draw(event, it) }
         launch {
             try {
                 show(event, resume, true)

@@ -89,6 +89,38 @@ internal data class EventReport(
     val subjects: List<EventSubject> = emptyList(),
 )
 
+/** One stretch of a subject's path. [gap] says what came before it: null for the first piece,
+ * "joined" for another joined track, "lapse" when the detector lost the same track. */
+@Serializable
+internal data class EventPathPiece(val gap: String? = null, val points: List<List<Float>> = emptyList())
+
+/** Where one subject of the report was in the picture. Each point is the clip time in
+ * milliseconds, then left, top, right and bottom as shares of the picture. */
+@Serializable
+internal data class EventPath(
+    val id: String, val order: Int = 0, val static: Boolean = false, val start_ms: Long = 0, val end_ms: Long = 0,
+    val box: List<Float>? = null, val pieces: List<EventPathPiece> = emptyList(),
+)
+
+@Serializable
+internal data class EventArea(val name: String = "", val kind: String = "other", val points: List<List<Float>> = emptyList())
+
+@Serializable
+internal data class EventLine(val name: String = "", val inside: String = "right", val points: List<List<Float>> = emptyList())
+
+/** [state] is "current" only while the shapes are the ones the event was tagged with. */
+@Serializable
+internal data class EventZones(
+    val state: String = "none", val areas: List<EventArea> = emptyList(), val lines: List<EventLine> = emptyList(),
+)
+
+/** What to draw over an event's clip. [state] is "ready", "none" or "too_large". */
+@Serializable
+internal data class EventOverlay(
+    val id: String, val camera: String, val state: String = "none",
+    val subjects: List<EventPath> = emptyList(), val zones: EventZones = EventZones(),
+)
+
 /** [quiet] also lists events in which nothing moved. The dashboard hides them as well. */
 internal data class EventFilter(val camera: String? = null, val level: String? = null, val quiet: Boolean = false)
 
@@ -145,10 +177,11 @@ internal class EventApi(client: OkHttpClient, private val saved: Pairing) {
             })
         }
 
-    private suspend inline fun <reified T> json(req: Request): T = read(req, "application", "json") { body ->
-        require(!body.source().request(4L * 1024 * 1024))
-        eventJson.decodeFromString<T>(body.string())
-    }
+    private suspend inline fun <reified T> json(req: Request, limit: Long = 4L * 1024 * 1024): T =
+        read(req, "application", "json") { body ->
+            require(!body.source().request(limit))
+            eventJson.decodeFromString<T>(body.string())
+        }
 
     /** Newest first. Pass the last page's `next` as [before] for older events. */
     suspend fun list(filter: EventFilter, before: String? = null, limit: Int = 30): EventPage {
@@ -175,6 +208,13 @@ internal class EventApi(client: OkHttpClient, private val saved: Pairing) {
             ).all { link -> eventId.matches(link) && link.drop(16) == it.camera }
         })
     }
+
+    /** Boxes, paths and zone shapes for the clip. A server from before this route answers 404 or its
+     * dashboard page. The reply is small, so anything large is refused unread. */
+    suspend fun overlay(event: String): EventOverlay =
+        json<EventOverlay>(request("/${eventId(event)}/overlay").build(), 512L * 1024).also {
+            check(it.id == event && it.camera == event.drop(16))
+        }
 
     suspend fun thumbnail(event: String): Bitmap = picture("/${eventId(event)}/thumb.jpg")
 

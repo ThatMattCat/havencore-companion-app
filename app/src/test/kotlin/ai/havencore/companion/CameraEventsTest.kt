@@ -3,10 +3,15 @@ package ai.havencore.companion
 import ai.havencore.companion.net.TodayApi
 import ai.havencore.companion.pairing.*
 import ai.havencore.companion.ui.today.EventPlayer
+import ai.havencore.companion.ui.today.EventStillColor
+import ai.havencore.companion.ui.today.EventSubjectColors
 import ai.havencore.companion.ui.today.EventPlayers
 import ai.havencore.companion.ui.today.EventZoom
 import android.app.KeyguardManager
 import android.content.pm.ActivityInfo
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color as AndroidColor
 import android.view.WindowManager
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
@@ -16,7 +21,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.unit.IntSize
@@ -27,6 +36,8 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.crypto.KeyGenerator
+import kotlin.math.abs
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.*
@@ -94,6 +105,8 @@ class CameraEventsTest {
     @Volatile private var failing: (String) -> Boolean = { true }
     @Volatile private var html = false
     @Volatile private var wholeClip = false
+    /** How the server answers for the overlay of the walk: drawn, missing, html, broken, garbage, wrong, large or changed. */
+    @Volatile private var overlayReply = "drawn"
 
     private fun row(id: String, more: String) = """{"id":"$id","camera":"${id.drop(16)}",
         "started_at":"${id.substring(0, 4)}-${id.substring(4, 6)}-${id.substring(6, 8)}T${id.substring(9, 11)}:${id.substring(11, 13)}:00.250000+00:00",
@@ -121,6 +134,15 @@ class CameraEventsTest {
          "continues_in":null,"confidence":null,"face_result":null,"face_frames":null,"faces":[],"static":true,
          "ignored":false,"start_ms":0,"end_ms":31000,"seen_ms":31000,"pieces":1,
          "summary":"parked on the driveway the whole time","tags":["on_driveway"],"joins":[]}]}"""
+    // The walker crosses in two joined pieces while a parked car stays put. Times are clip milliseconds.
+    private val walkPaths = """{"id":"s1","order":0,"static":false,"start_ms":4000,"end_ms":21000,"box":null,"pieces":[
+        {"gap":null,"points":[[4000,0.1,0.3,0.2,0.8],[8000,0.3,0.3,0.4,0.8]]},
+        {"gap":"joined","points":[[10000,0.5,0.3,0.6,0.8],[21000,0.7,0.3,0.8,0.8]]}]},
+        {"id":"s2","order":1,"static":true,"start_ms":0,"end_ms":31000,"box":[0.85,0.4,0.95,0.7],"pieces":[]}"""
+    private val walkZones = """"areas":[{"name":"Yard","kind":"property","points":[[0.05,0.6],[0.95,0.6],[0.95,0.98],[0.05,0.98]]}],
+        "lines":[{"name":"Kerb","inside":"right","points":[[0.0,0.15],[1.0,0.2]]}]"""
+    private fun overlay(state: String = "ready", paths: String = walkPaths, zones: String = """"state":"current",$walkZones""") =
+        """{"id":"$walk","camera":"porch","state":"$state","subjects":[$paths],"zones":{$zones}}"""
     private val catReport = """{"id":"$cat","camera":"yard","camera_name":"Yard","started_at":"2026-12-20T09:42:00+00:00",
         "duration_ms":8000,"state":"analysed","labels":{"animal":1},"names":[],
         "verdict":{"level":"none","reason":"A cat crossed the yard.","by":"rule","at":null,"pictures":false,"seen":null},
@@ -175,6 +197,19 @@ class CameraEventsTest {
                     name.endsWith("/thumb.jpg") -> MockResponse().setHeader("Content-Type", "image/jpeg").setBody(Buffer().write(jpeg))
                     "/faces/" in name -> MockResponse().setHeader("Content-Type", "image/jpeg").setBody(Buffer().write(face))
                     name.endsWith("/video.mp4") -> clip(request.getHeader("Range"))
+                    name == "/$walk/overlay" -> when (overlayReply) {
+                        "drawn" -> json(overlay())
+                        "large" -> json(overlay("too_large", "", """"state":"none","areas":[],"lines":[]"""))
+                        "changed" -> json(overlay(zones = """"state":"changed","areas":[],"lines":[]"""))
+                        "wrong" -> json(overlay().replace(walk, cat).replace("porch", "yard"))
+                        "garbage" -> json("""{"id":"$walk","camera":"porch","subjects":[{"id":7""")
+                        "html" -> MockResponse().setHeader("Content-Type", "text/html").setBody("<html>dashboard</html>")
+                        "broken" -> MockResponse().setResponseCode(502).setHeader("Content-Type", "application/json")
+                            .setBody("""{"detail":"camera_error"}""")
+                        // A server from before this route.
+                        else -> MockResponse().setResponseCode(404).setHeader("Content-Type", "application/json")
+                            .setBody("""{"detail":"Not Found"}""")
+                    }
                     name.isEmpty() -> json(list(path))
                     name == "/$walk" -> json(report)
                     name == "/$cat" -> json(catReport)
@@ -348,11 +383,225 @@ class CameraEventsTest {
         assertFalse(player.playing)
         icon("Play clip")
         assertTrue(player.playing)
-        assertEquals(listOf("/$walk", "/$walk/faces/s1a.jpg"), paths().filter { it.startsWith("/$walk") && !it.endsWith("thumb.jpg") })
+        // One read each of the report, the overlay and the face. Showing from a time asks for nothing new.
+        assertEquals(listOf("/$walk", "/$walk/faces/s1a.jpg", "/$walk/overlay"),
+            paths().filter { it.startsWith("/$walk") && !it.endsWith("thumb.jpg") }.sorted())
         ui.onNodeWithContentDescription("Close").performScrollTo()
         icon("Close")
         await("Recorded events")
         assertTrue(player.closed)
+    }
+
+    /** The clip's viewport as drawn, with where it lies. The stand-in player draws nothing, so
+     * anything that is not black is the overlay. In full screen the viewport is the dialog's. */
+    private fun viewport(): Pair<Bitmap, Rect> {
+        ui.waitForIdle()
+        val node = ui.onAllNodesWithContentDescription("Event clip").onLast().fetchSemanticsNode()
+        val view = (node.root as ViewRootForTest).view
+        val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(image))
+        return image to node.boundsInRoot
+    }
+
+    /** Whether [color] is drawn at a point of the 32:9 picture, given as shares of it. [scale] is the zoom about the centre. */
+    private fun inked(x: Float, y: Float, color: Int, scale: Float = 1f): Boolean {
+        val (image, bounds) = viewport()
+        val fitted = minOf(bounds.width, bounds.height * 32f / 9)
+        val width = fitted * scale
+        val height = width * 9f / 32
+        val px = (bounds.center.x - width / 2 + x * width).toInt()
+        val py = (bounds.center.y - height / 2 + y * height).toInt()
+        val found = (-2..2).any { dx -> (-2..2).any { dy ->
+            val pixel = image.getPixel((px + dx).coerceIn(0, image.width - 1), (py + dy).coerceIn(0, image.height - 1))
+            abs(AndroidColor.red(pixel) - AndroidColor.red(color)) < 40 && abs(AndroidColor.green(pixel) - AndroidColor.green(color)) < 40 &&
+                abs(AndroidColor.blue(pixel) - AndroidColor.blue(color)) < 40
+        } }
+        image.recycle()
+        return found
+    }
+
+    private val walker = EventSubjectColors[0]
+    // A path is drawn fainter than a box.
+    private val trail = AndroidColor.rgb(AndroidColor.red(walker) * 7 / 10, AndroidColor.green(walker) * 7 / 10,
+        AndroidColor.blue(walker) * 7 / 10)
+
+    /** Taps a subject's card beside its title, clear of the buttons inside it. */
+    private fun tapCard(text: String) {
+        ui.waitForIdle()
+        ui.onNode(hasText(text) and hasClickAction()).performScrollTo().performTouchInput { click(Offset(width - 12f, 12f)) }
+        ui.waitForIdle()
+    }
+
+    @Test fun boxesFollowTheClipThroughSeeksTogglesAndFullScreen() = open {
+        await("Taylor")
+        tap("Taylor")
+        await("What was seen")
+        until { ui.onAllNodesWithText("Boxes").fetchSemanticsNodes().isNotEmpty() }
+        val player = players.single()
+        // Paused in the middle of the first piece: the box lies between its two points.
+        player.pause()
+        player.seek(6000)
+        until { inked(0.20f, 0.55f, walker) }
+        assertTrue(inked(0.30f, 0.55f, walker))
+        assertFalse(inked(0.10f, 0.55f, walker))
+        // The path so far runs along the feet. The parked car and its box wait for their layer.
+        assertTrue(inked(0.17f, 0.80f, trail))
+        assertFalse(inked(0.40f, 0.80f, trail))
+        assertFalse(inked(0.85f, 0.55f, EventStillColor))
+        render("overlay")
+        // After a seek the box is where the subject is at the new time, across the joined gap.
+        player.seek(15_500)
+        until { inked(0.60f, 0.55f, walker) }
+        assertFalse(inked(0.20f, 0.55f, walker))
+        // Out of view between the two pieces: no box, only the path so far.
+        player.seek(9000)
+        until { !inked(0.60f, 0.55f, walker) }
+        assertFalse(inked(0.30f, 0.55f, walker))
+        assertTrue(inked(0.30f, 0.80f, trail))
+        player.seek(15_500)
+        until { inked(0.60f, 0.55f, walker) }
+
+        // Each layer has a labelled chip that says whether it is drawn.
+        ui.onNode(hasText("Boxes") and hasStateDescription("Drawn over the clip")).assertIsDisplayed()
+        tap("Boxes")
+        until { !inked(0.60f, 0.55f, walker) }
+        ui.onNode(hasText("Boxes") and hasStateDescription("Not drawn over the clip")).assertExists()
+        assertTrue(inked(0.60f, 0.80f, trail))
+        assertTrue(inked(0.25f, 0.80f, trail))
+        tap("Paths")
+        until { !inked(0.25f, 0.80f, trail) }
+        tap("Boxes")
+        tap("Paths")
+        until { inked(0.60f, 0.55f, walker) }
+        tap("Still or ignored")
+        until { inked(0.85f, 0.55f, EventStillColor) }
+        tap("Still or ignored")
+        until { !inked(0.85f, 0.55f, EventStillColor) }
+        // TalkBack gets the clip as one item. What is drawn on it is in the cards below.
+        assertEquals(1, ui.onAllNodesWithContentDescription("Event clip").fetchSemanticsNodes().size)
+        // Its only child is the stand-in player's picture. The overlay adds nothing to read.
+        assertEquals(listOf("picture"), ui.onNodeWithContentDescription("Event clip").fetchSemanticsNode().children
+            .map { it.config.getOrNull(SemanticsProperties.TestTag) })
+
+        // Full screen keeps the overlay and its chips, and zooming there moves the box with the picture.
+        icon("Full screen")
+        shown("Leave full screen")
+        until { inked(0.60f, 0.55f, walker) }
+        // The chips share the buttons' row there. On this upright test screen the later ones scroll.
+        ui.onAllNodesWithText("Paths").onLast().assertIsDisplayed()
+        ui.onAllNodesWithText("Zones").onLast().assertExists()
+        val wide = viewport().second
+        val scale = minOf(wide.height / (minOf(wide.width, wide.height * 32f / 9) * 9f / 32), 8f)
+        player.seek(10_000)
+        until { inked(0.60f, 0.55f, walker) }
+        icon("Zoom in")
+        shown("Show whole picture")
+        // The box's left edge is where the enlarged picture puts it, and its old right edge is gone.
+        until { inked(0.50f, 0.55f, walker, scale) }
+        assertFalse(inked(0.60f, 0.55f, walker))
+        icon("Show whole picture")
+        until { inked(0.60f, 0.55f, walker) }
+        ui.onAllNodesWithText("Boxes").onLast().performClick()
+        until { !inked(0.60f, 0.55f, walker) }
+        icon("Leave full screen")
+        shown("Full screen")
+        // The choice made in full screen holds in the page, and one player served it all.
+        ui.onNode(hasText("Boxes") and hasStateDescription("Not drawn over the clip")).assertExists()
+        assertEquals(1, players.size)
+        assertEquals(1, paths().count { it == "/$walk/overlay" })
+    }
+
+    @Test fun cardsCarryTheColoursAndHighlightTheirSubject() = open {
+        await("Taylor")
+        tap("Taylor")
+        await("What was seen")
+        until { ui.onAllNodesWithText("Boxes").fetchSemanticsNodes().isNotEmpty() }
+        val player = players.single()
+        player.pause()
+        player.seek(6000)
+        until { inked(0.20f, 0.55f, walker) }
+        ui.onNodeWithText("Highlighted in the clip").assertDoesNotExist()
+        tapCard("17 s in view · in 2 joined pieces")
+        await("Highlighted in the clip")
+        ui.onNode(hasText("17 s in view · in 2 joined pieces") and isSelected()).assertExists()
+        render("highlight")
+        // Showing from a time still works on a card that can be tapped.
+        reach("Show from 0:04")
+        tap("Show from 0:04")
+        assertEquals(4000L, player.position)
+        assertTrue(player.playing)
+        player.pause()
+        ui.onNodeWithText("Highlighted in the clip").assertExists()
+        tapCard("17 s in view · in 2 joined pieces")
+        until { ui.onAllNodesWithText("Highlighted in the clip").fetchSemanticsNodes().isEmpty() }
+        // A still subject is drawn when its own card asks for it, without its layer.
+        reach("Show still or ignored · 1")
+        tap("Show still or ignored · 1")
+        tapCard("Parked on the driveway the whole time.")
+        await("Highlighted in the clip")
+        ui.onNodeWithContentDescription("Event clip").performScrollTo()
+        until { inked(0.85f, 0.55f, EventStillColor) }
+        // The other subject fades while one is chosen.
+        assertFalse(inked(0.10f, 0.55f, walker))
+    }
+
+    @Test fun chosenLayersAreRemembered() = open {
+        await("Taylor")
+        tap("Taylor")
+        await("What was seen")
+        until { ui.onAllNodesWithText("Zones").fetchSemanticsNodes().isNotEmpty() }
+        assertNull(runBlocking { settings.eventLayersFlow.first() })
+        tap("Zones")
+        until { runBlocking { settings.eventLayersFlow.first() } == 3 }
+        recreate()
+        await("What was seen")
+        until { ui.onAllNodes(hasText("Zones") and hasStateDescription("Not drawn over the clip")).fetchSemanticsNodes().isNotEmpty() }
+        ui.onNode(hasText("Paths") and hasStateDescription("Drawn over the clip")).assertExists()
+        tap("Zones")
+        until { runBlocking { settings.eventLayersFlow.first() } == 7 }
+    }
+
+    @Test fun clipPlaysWithoutOverlayDataAndSaysWhy() = open {
+        await("Taylor")
+        for ((reply, note) in listOf("missing" to R.string.evt_draw_unsupported, "html" to R.string.evt_draw_unsupported,
+            "broken" to R.string.evt_draw_failed, "garbage" to R.string.evt_draw_failed, "wrong" to R.string.evt_draw_failed,
+            "large" to R.string.evt_draw_too_large)) {
+            overlayReply = reply
+            tap("Taylor")
+            await("What was seen")
+            await(app.getString(note))
+            // The clip plays and the report is whole. There is nothing to switch on or off, and no card to highlight.
+            assertTrue(reply, players.last().playing && !players.last().closed)
+            ui.onNodeWithText("Boxes").assertDoesNotExist()
+            ui.onNodeWithText("Zones").assertDoesNotExist()
+            ui.onNodeWithText("Someone walked up to the door and waited.").assertExists()
+            reach("17 s in view · in 2 joined pieces")
+            tap("17 s in view · in 2 joined pieces")
+            ui.onNodeWithText("Highlighted in the clip").assertDoesNotExist()
+            reach("Show from 0:04")
+            tap("Show from 0:04")
+            assertEquals(4000L, players.last().position)
+            ui.onNodeWithContentDescription("Close").performScrollTo()
+            icon("Close")
+            await("Recorded events")
+        }
+        // Zones that were redrawn since are left out with a word why. The boxes still draw.
+        overlayReply = "changed"
+        tap("Taylor")
+        await(app.getString(R.string.evt_zones_changed))
+        ui.onNodeWithText("Boxes").assertExists()
+        ui.onNodeWithText("Zones").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Close").performScrollTo()
+        icon("Close")
+        await("Recorded events")
+        // Access that ended shows on any read, the overlay's included.
+        overlayReply = "drawn"
+        status = 403
+        problem = "event_access_required"
+        failing = { it.endsWith("/overlay") }
+        tap("Taylor")
+        await(app.getString(R.string.evt_denied))
+        ui.onNodeWithText("What was seen").assertDoesNotExist()
     }
 
     @Test fun fullScreenTurnsTheScreenAndZoomButtonWorks() = open {

@@ -133,9 +133,9 @@ internal fun CameraEvents(origin: String, id: String, switch: (Destination) -> U
     val scope = rememberCoroutineScope()
     val resume: EventResume = viewModel()
     val session = remember(origin, id) {
-        EventSession(scope, origin, id, app.pairing, app.settings, lock) { clip, at, play, failure ->
+        EventSession(scope, origin, id, app.pairing, app.settings, lock, { clip, at, play, failure ->
             app.eventPlayers(activity.applicationContext, clip, at, play, failure)
-        }
+        }, { name -> activity.getString(S.evt_probably, name) })
     }
     var visible by remember(session) { mutableStateOf(false) }
     LifecycleResumeEffect(session) {

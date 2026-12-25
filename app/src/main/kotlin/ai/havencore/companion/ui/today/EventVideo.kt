@@ -38,6 +38,7 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import java.io.EOFException
+import kotlinx.coroutines.delay
 
 /** What the event screen needs from a video player. Tests replace Media3 with their own. */
 internal interface EventPlayer : AutoCloseable {
@@ -56,6 +57,14 @@ internal interface EventPlayer : AutoCloseable {
     fun pause()
     fun seek(position: Long)
     @Composable fun Output(zoom: EventZoom, modifier: Modifier)
+
+    /** Reports the position for as long as the caller listens, often enough to draw over the picture. */
+    suspend fun follow(report: (Long) -> Unit) {
+        while (true) {
+            report(position)
+            delay(100)
+        }
+    }
 }
 
 /** Builds a player at a position. The last argument reports one refusal or failure on the main thread. */
@@ -302,6 +311,15 @@ internal class Media3EventPlayer(
 
     override fun seek(position: Long) {
         player.seekTo(position.coerceIn(0, if (duration > 0) duration else Long.MAX_VALUE))
+    }
+
+    /** Once for every screen refresh while the picture moves. A paused clip is only watched for a seek.
+     * The position is the player's own clock, so it is right at any playback speed. */
+    override suspend fun follow(report: (Long) -> Unit) {
+        while (true) {
+            report(position)
+            if (player.isPlaying || player.playbackState == Player.STATE_BUFFERING) withFrameNanos { } else delay(50)
+        }
     }
 
     @Composable
