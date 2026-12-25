@@ -643,7 +643,8 @@ For the current sheets see the synthetic renders `confirm.png`,
 
 ### Recorded events
 
-2026-12-25 · Built and rendered from tests. Not yet run on a phone.
+2026-12-25 · Built and rendered from tests. The overlay has not yet
+run on a phone.
 
 **Events** is the second tab, after **Cameras**, and **More** lists it
 as **Camera events**. It needs the owner's per-camera **Camera events**
@@ -677,7 +678,43 @@ screen changes or deletes an event.
   carried over from a neighbouring event, links to the events before
   and after, face pictures, and **Show from** to jump to the subject.
   Still and ignored subjects wait behind **Show still or ignored**.
-- **No overlays.** The phone draws no boxes, paths or zone shapes.
+
+| Overlay | Highlighted subject |
+|---|---|
+| ![A clip with a labelled box, the path so far, a faint yard area and a kerb line, above the layer chips](mobile-design/events-overlay.png) | ![The layer chips and a subject card with its colour dot, an outline and Highlighted in the clip](mobile-design/events-highlight.png) |
+
+- **Overlay.** Over the clip, in the page and in full screen: a box
+  around each moving subject with what it is and who, such as "Person ·
+  Taylor", "Person · Probably Taylor" for a name carried over from a
+  neighbouring event, "Car" or "Cat". No match score is drawn. Behind
+  it runs the subject's path so far, along the bottom centre of its
+  boxes, with a dotted bridge where two joined tracks were out of view.
+  The camera's areas and lines are drawn faintly with their names, in
+  the dashboard's colours, when they are the ones the event was tagged
+  with.
+- **In step with the clip.** The drawing follows the player's own
+  position on every screen refresh, so it is right while the clip
+  plays, pauses or seeks, and would be at another playback speed. The
+  app has no speed control. It is placed by the same picture frame as
+  the video, so it moves with a pinch and a drag, in both picture
+  shapes. Line widths and label sizes are in screen units. They stay
+  the same size when zoomed.
+- **Layers.** Chips under the controls turn **Boxes**, **Paths** and
+  **Zones** on or off. **Still or ignored** adds parked cars and
+  anything inside an ignore area as dashed grey boxes. It is off at
+  first, as on the dashboard. Only chips that would draw something are
+  shown. The choice is remembered on the phone. In full screen the
+  chips sit in the buttons' row.
+- **Colours.** Each moving subject has one of eight colours by its
+  place in the report. Its card carries the same colour as a dot beside
+  the title. Tapping a card makes its box and path heavier and fades
+  the others. Tapping it again shows all alike. A still or ignored
+  subject is drawn while its card is chosen even with its layer off.
+  **Show from** still seeks.
+- **Accessibility.** Each chip has its name and says "Drawn over the
+  clip" or "Not drawn over the clip". A card that can be highlighted is
+  a button with a selected state. The drawing itself has no TalkBack
+  item. The cards hold the same facts.
 
 | State | What the phone shows |
 |---|---|
@@ -689,6 +726,11 @@ screen changes or deletes an event.
 | Offline | Could not load, check the connection |
 | Clip cannot be decoded | Watch it on the dashboard instead |
 | Older server | This server does not offer camera events to phones yet |
+| Server without the overlay route | The clip plays. A line says the server does not send boxes and paths yet |
+| Overlay could not be loaded or read | The clip plays. A line says boxes and paths could not be loaded. Retrying the clip asks again |
+| More moved than the overlay's limit | The clip plays with a line saying too much moved to draw |
+| Zones redrawn since the event | Boxes and paths are drawn. A line says the zones are not shown. No **Zones** chip |
+| Nothing analysed | The clip plays without chips or a note |
 | Two minutes without use, not playing | The private view closes. Refresh reopens it |
 
 Leaving the app, locking the phone or losing access closes the event
@@ -700,12 +742,23 @@ Wall-display mode never loads this screen.
 ```
 
 [CameraEventsTest](../app/src/test/kotlin/ai/havencore/companion/CameraEventsTest.kt)
-draws the list, event, denial, a 320 dp dark view with 130% text and an
-800 dp tablet into `app/build/reports/events/`. Its events, names and
-pictures are invented and it plays through a stand-in player. Check on
-the owner's phone with real events: decoding of the 3840 pixel clips,
-seeking through the gateway, zoom and pan, full screen and rotation,
-a clip on the share, TalkBack order and screen-capture protection.
+draws the list, event, overlay, highlighted card, denial, a 320 dp dark
+view with 130% text and an 800 dp tablet into
+`app/build/reports/events/`. Its events, names, paths and pictures are
+invented and it plays through a stand-in player. It reads the overlay's
+pixels at known clip times, after seeks, with layers off, zoomed and in
+full screen.
+[EventOverlayTest](../app/src/test/kotlin/ai/havencore/companion/EventOverlayTest.kt)
+checks the arithmetic and the drawing on a bitmap: interpolation, the
+400 ms hold, joined bridges and lapses, both picture shapes, pinch and
+pan, line width under zoom and unreadable data. Check on the owner's
+phone with real events: decoding of the 3840 pixel clips, seeking
+through the gateway, zoom and pan, full screen and rotation, a clip on
+the share, TalkBack order and screen-capture protection. For the
+overlay, check that a box sits on a moving person at the start, middle
+and end of a clip on each camera shape, again after a seek, when
+zoomed in and in full screen, and that it does not trail the picture
+while playing.
 
 ### Removed camera screens
 

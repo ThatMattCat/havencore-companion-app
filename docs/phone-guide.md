@@ -396,9 +396,23 @@ from snapshots and from people access.
   picture and drag to look around. Drag the slider to seek. Tap **Full
   screen** to turn the phone sideways. Tap the picture there to show or
   hide the controls.
+- Over the clip, a box follows each person, animal or vehicle that
+  moved, with its name when it was recognised. "Probably" before a name
+  means it was carried over from a neighbouring event. A line shows
+  where it has been so far. Dots mark a stretch where it was out of
+  view. The household's zones are drawn faintly. Use the **Boxes**,
+  **Paths** and **Zones** chips to hide any of these. **Still or
+  ignored** adds parked cars and things in ignored areas. The phone
+  remembers your choice. The same chips are in full screen.
 - Below the clip, read why the event got its verdict and what each
-  person, animal or vehicle did. **Show from** jumps to that subject.
-  Follow **Open the event at** to the event just before or after.
+  person, animal or vehicle did. The dot beside a title is the colour
+  of that subject's box. Tap a card to make its box and path stand out
+  and tap it again to show all alike. **Show from** jumps to that
+  subject. Follow **Open the event at** to the event just before or
+  after.
+- A line under the controls says when boxes and paths are missing, for
+  example on a server that does not send them yet. The clip still
+  plays.
 - "The recordings share is unavailable" means the event is stored on
   the household's network storage, which is off or unreachable. It opens
   again when the storage returns.
