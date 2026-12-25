@@ -1,7 +1,7 @@
 # Dashboard coverage on Android
 
 Updated 2026-12-25 after the phone gained read-only playback of recorded camera events.
-The 19 dashboard pages cover 125 action groups. The phone comparison
+The 23 dashboard pages cover 125 action groups. The phone comparison
 covers 116 groups with 81 native, 15 partial and 20 open. There are 9 dashboard-only groups.
 Count the 6 Android extras and 9 companion settings separately. Each row describes an action group, which
 can include several controls.
@@ -284,6 +284,28 @@ alerts are not rebuilt. Every change to an event stays on the dashboard.
 | Web | Draw property lines and zones on a camera's picture on the Zones tab (areas with a kind, lines with an inside), save them and re-tag stored events. The Events tab shows the shapes over playback and where each subject went | Dashboard relay to the camera worker under `camera-events` (`cameras/<id>/zones`, `cameras/<id>/retag`, `events/<id>/retag`, `retag`) | Dashboard | Real camera data only. Shapes mark and count, they never hide video. Not available on phones |
 | Extra | Open current camera view (implemented) | `GET /companion/pairing/cameras/{entity}/snapshot` | Read | Show receipt age and unknown capture time. Clear on pause and never substitute an event photo |
 
+The dashboard's Cameras page became four pages on 2026-12-25. The rows
+above still count their action groups once. The three headings below say
+which of those rows each new page holds.
+
+### `/cameras/live` · dashboard only
+
+One watched camera's newest picture, its sensors and **Record 15 s now**.
+These belong to the "Change recorded events" row under `/cameras`. The
+phone's own current view is the Extra row there.
+
+### `/cameras/zones` · dashboard only
+
+The editor of the "Draw property lines and zones" row under `/cameras`.
+The phone only reads the result on an event.
+
+### `/cameras/settings` · Devices → Cameras for the list, the rest dashboard only
+
+The Home Assistant camera list with its locations and dashboard stills:
+the first four rows under `/cameras`. Also the watched cameras, the
+household notes and the storage state, which belong to the "Change
+recorded events" row and stay on the dashboard.
+
 ### `/people` · More → People · HC-16
 
 All People routes depend on the face-recognition service. Protect both
@@ -350,6 +372,12 @@ gallery and is never a fallback.
 | Yes | Save local device name → Settings, Connection | Local DataStore, device_name in `WS /ws/chat` | Local | Subsequent sessions use phone label, no effect on pairing or push IDs |
 | Yes | Search and inspect tools by server, name and description → Tools | `GET /tools` and `GET /status` | LAN | Search long descriptions and missing servers, flag disconnected groups, inspect input names and required fields without executing anything |
 | Open | Connect, follow, scroll away, filter by text/logger/level, pause, resume or clear → Logs | `WS /ws/logs` and local display buffer | Admin | Gap in authorized redacted feed. Bound buffer, reconnect visibly, clear local view only and disconnect on exit |
+
+### `/system/ui` · dashboard only
+
+A reference page of the dashboard's shared buttons, chips, dialogs and
+toasts with invented data. It is not in the navigation, calls no route and
+has nothing for the phone.
 
 ### `/metrics` · More → Metrics · HC-17
 
