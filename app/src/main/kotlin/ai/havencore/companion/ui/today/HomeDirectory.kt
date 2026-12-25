@@ -62,6 +62,7 @@ internal enum class Destination(
     Vision(S.home_vision, DashboardIcons.ScanEye),
     DeviceDashboard(S.home_browser_devices, DashboardIcons.Cpu, "devices"),
     Cameras(S.home_cameras, DashboardIcons.Cctv),
+    CameraEvents(S.home_events, DashboardIcons.Film, keywords = S.home_events_search),
     People(S.home_people, DashboardIcons.UsersRound),
     Detections(S.home_detections, DashboardIcons.ScanFace, keywords = S.home_detections_search),
     Unknowns(S.home_unknowns, DashboardIcons.UserRoundSearch, keywords = S.home_unknowns_search),

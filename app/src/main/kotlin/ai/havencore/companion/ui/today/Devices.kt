@@ -163,6 +163,7 @@ private fun RoomBrowser(vm: RoomViewModel, open: (Destination) -> Unit) {
                 Spacer(Modifier.height(Space.md))
                 DestinationLink(Destination.DeviceDashboard, open)
                 DestinationLink(Destination.Cameras, open)
+                DestinationLink(Destination.CameraEvents, open)
             }
         }
     }

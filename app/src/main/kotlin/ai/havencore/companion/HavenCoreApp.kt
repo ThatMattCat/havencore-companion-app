@@ -25,6 +25,8 @@ import ai.havencore.companion.push.PushManager
 import ai.havencore.companion.push.PushNotifier
 import ai.havencore.companion.ui.kiosk.DisplayController
 import ai.havencore.companion.ui.share.ReviewedDrafts
+import ai.havencore.companion.ui.today.EventPlayers
+import ai.havencore.companion.ui.today.Media3EventPlayer
 import ai.havencore.companion.voice.avatar.VisemeScheduler
 import ai.havencore.companion.wakeword.AvatarOverlayService
 import ai.havencore.companion.wakeword.MicrophoneForegroundService
@@ -79,6 +81,8 @@ class AppContainer(ctx: Context) {
     internal val dashboard by lazy { DisplayController(display) }
     private val pairingStore = PairingStore(appContext.noBackupFilesDir)
     internal val pairing = PairingController(pairingStore)
+    // Tests replace Media3 here. Recorded clips never play from generated media.
+    internal val eventPlayers: EventPlayers = ::Media3EventPlayer
     internal val reminders by lazy {
         ReminderInbox(pairingStore, pairing, settings, pushNotifier, personal = { !display.active.value })
     }
