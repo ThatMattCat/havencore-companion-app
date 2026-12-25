@@ -1,8 +1,8 @@
 # Dashboard coverage on Android
 
-Updated 2026-12-24 after the server removed the shadow camera service and its dashboard pages.
-The 19 dashboard pages cover 124 action groups. The phone comparison
-covers 115 groups with 81 native, 14 partial and 20 open. There are 9 dashboard-only groups.
+Updated 2026-12-25 after the phone gained read-only playback of recorded camera events.
+The 19 dashboard pages cover 125 action groups. The phone comparison
+covers 116 groups with 81 native, 15 partial and 20 open. There are 9 dashboard-only groups.
 Count the 6 Android extras and 9 companion settings separately. Each row describes an action group, which
 can include several controls.
 
@@ -265,9 +265,11 @@ a further grant. Open rows refer to private dashboard routes under `/api`.
 The server removed the shadow camera service on 2026-12-24, with the
 dashboard Camera visits page and the Setup, Health and Calibration tabs.
 The paired visit, camera setup, camera rule and camera alert routes and
-the matching Android screens were removed the same day. They will be
-rebuilt on the server's camera events API. The always-on camera worker's
-events are dashboard-only.
+the matching Android screens were removed the same day. Playback was
+rebuilt on 2026-12-25 on the camera worker's events: a phone with the
+per-camera **Camera events** permission reads them through the
+[paired event routes](wire-protocol.md#paired-camera-events). Rules and
+alerts are not rebuilt. Every change to an event stays on the dashboard.
 
 ### `/cameras` · Devices → Cameras · HC-16, CAM-08e–g and CAM-12a–b
 
@@ -277,7 +279,8 @@ events are dashboard-only.
 | Open | Assign or edit zone and optional display label → camera editor | `PUT /cameras/{entity:path}/zone` | Change | Encode entity, enable Save only for changes, refresh that mapping |
 | Open | Clear assignment by saving a blank zone → remove mapping | `DELETE /cameras/{entity:path}/zone` | Change | Confirm cleared mapping, camera survives |
 | Web | Browse all HA camera entities and enable, request or disable dashboard stills individually | `GET /cameras/overview`, `PUT /cameras/{entity}/preview`, `GET /cameras/{entity}/snapshot` | Dashboard | No media on discovery or enable. Phone snapshots and display streams keep their own grants |
-| Web | Review the always-on front camera worker on the Events tab: live frame, recorded events with Clear playback, hide events with nothing moving, re-analyse, delete, and name a saved face to add it to an enrolled or new person's gallery | Dashboard relay to the camera worker under `camera-events`, plus the people routes below | Dashboard | Real camera data only. Naming needs an explicit choice, shows the face service's refusal reason and stores nothing on a check. Not available on phones |
+| Part | Browse recorded events on the Events tab: thumbnail, camera, time, what was seen, names, verdict and reason, hide events with nothing moving, playback with seeking, each subject's zone sentence, identity, species and links to neighbouring events, saved face pictures → Cameras → Events | `GET /companion/pairing/camera-events`, `GET /companion/pairing/camera-events/{event}`, `GET /companion/pairing/camera-events/{event}/thumb.jpg`, `GET /companion/pairing/camera-events/{event}/video.mp4`, `GET /companion/pairing/camera-events/{event}/faces/{name}.jpg` | Read | Per-camera grant, off by default. Test denial, a withdrawn camera during playback, revocation, lock, the share away and an event without a clip. The phone filters by camera and verdict, not by kind, reaches the worker's newest 500 events, and draws no boxes, paths or zone shapes. No live frame |
+| Web | Change recorded events on the Events tab: watch the live frame, re-analyse, judge again, answer "Was this right?", edit notes, delete, and name a saved face to add it to an enrolled or new person's gallery | Dashboard relay to the camera worker under `camera-events`, plus the people routes below | Dashboard | Real camera data only. Naming needs an explicit choice, shows the face service's refusal reason and stores nothing on a check. Not available on phones |
 | Web | Draw property lines and zones on a camera's picture on the Zones tab (areas with a kind, lines with an inside), save them and re-tag stored events. The Events tab shows the shapes over playback and where each subject went | Dashboard relay to the camera worker under `camera-events` (`cameras/<id>/zones`, `cameras/<id>/retag`, `events/<id>/retag`, `retag`) | Dashboard | Real camera data only. Shapes mark and count, they never hide video. Not available on phones |
 | Extra | Open current camera view (implemented) | `GET /companion/pairing/cameras/{entity}/snapshot` | Read | Show receipt age and unknown capture time. Clear on pause and never substitute an event photo |
 
@@ -400,7 +403,7 @@ These Android controls and entry paths also need regression checks.
 ## Remaining work
 
 The rows marked **Part** and **Open** form the follow-up queue. These
-groups cover all 34 rows. Each row above keeps its acceptance check.
+groups cover all 35 rows. Each row above keeps its acceptance check.
 
 | Area | Partial | Open | Next work |
 |---|---:|---:|---|
@@ -408,7 +411,7 @@ groups cover all 34 rows. Each row above keeps its acceptance check.
 | Speech and announcements | 3 | 3 | Add voice administration with consent and scoped defaults, uploads and deletion. Resolve Music Assistant targets, interruption and resume before enabling additional routes. |
 | Memory | 1 | 1 | Add separate authority for phase changes and manual consolidation. Keep the phone read and manage grants separate. |
 | Routines, excluding announcements | 5 | 0 | Complete the editor settings above, authorize binding reads and live events, and verify each additional actuator before supporting more approvals. |
-| Cameras and people | 3 | 10 | Cover zone suggestions and changes, directory thumbnails, standalone creation, profile and reference photo administration, rescans and bulk cleanup. |
+| Cameras and people | 4 | 10 | Cover the kind filter, overlays and older pages for recorded events, zone suggestions and changes, directory thumbnails, standalone creation, profile and reference photo administration, rescans and bulk cleanup. |
 | System | 0 | 2 | Gate provider switching on separate admin authority and explicit off-host consent. Build a bounded, authorized, redacted log stream before exposing logs. |
 
 ## Audit evidence

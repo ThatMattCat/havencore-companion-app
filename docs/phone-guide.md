@@ -369,16 +369,45 @@ dashboard.
 Use an unlocked personal phone paired to the same HTTPS server. Ask the
 owner for [camera or people access](https://github.com/ThatMattCat/havencore/blob/main/docs/companion-pairing.md#camera-and-people-access-hc-16).
 The phone camera permission and chat camera settings are separate.
-Visit history, camera rules, camera setup and camera alerts were removed
-on 2026-12-24 with the server's shadow camera service. They will be
-rebuilt on the server's camera events API. Until then, recorded events
-are reviewed on the server dashboard.
+Camera rules, camera setup and camera alerts were removed on 2026-12-24
+with the server's shadow camera service and are not rebuilt.
+[Recorded events](#recorded-events) replace the old visit history.
 
 ### Snapshots
 
 - Open **Devices → Cameras** or search **More** for **Cameras**. Tap a
   camera to request one still. The timer shows when it arrived. The
   camera may supply an older frame. Request a new snapshot to check again.
+
+### Recorded events
+
+Ask the owner to turn on **Camera events** for this phone on the
+dashboard Permissions page and to choose the cameras. It is separate
+from snapshots and from people access.
+
+- Open **Devices → Camera events** or the **Events** tab, or search
+  **More** for **Camera events**. The newest event is first. Each card
+  shows the picture, who or what was seen, the camera, the time and the
+  verdict. Scroll down for older events. Pull down to check for new ones.
+- Use the chips to show one camera or one verdict. Turn on **Nothing
+  moving** to include events where nothing moved. Those keep a report
+  but no clip.
+- Tap an event to play it. Pinch or double tap to zoom into the wide
+  picture and drag to look around. Drag the slider to seek. Tap **Full
+  screen** to turn the phone sideways. Tap the picture there to show or
+  hide the controls.
+- Below the clip, read why the event got its verdict and what each
+  person, animal or vehicle did. **Show from** jumps to that subject.
+  Follow **Open the event at** to the event just before or after.
+- "The recordings share is unavailable" means the event is stored on
+  the household's network storage, which is off or unreachable. It opens
+  again when the storage returns.
+- If the phone cannot play a clip, watch it on the dashboard.
+
+You can only look. Deleting, naming a face, analysing again and
+answering "Was this right?" stay on the dashboard. The view closes
+when you leave the app or lock the phone, and after two minutes
+without use unless a clip is playing.
 
 ### People and profiles
 

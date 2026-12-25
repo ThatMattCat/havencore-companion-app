@@ -641,11 +641,78 @@ For the current sheets see the synthetic renders `confirm.png`,
 |---|---|
 | ![Profiles with last detection or missing history](mobile-design/hc16-people.png) | ![Review of the selected identity, photo and recognition warning](mobile-design/hc16-confirm.png) |
 
+### Recorded events
+
+2026-12-25 · Built and rendered from tests. Not yet run on a phone.
+
+**Events** is the second tab, after **Cameras**, and **More** lists it
+as **Camera events**. It needs the owner's per-camera **Camera events**
+permission and shows what the camera service recorded. Nothing on the
+screen changes or deletes an event.
+
+| List | Event |
+|---|---|
+| ![Recorded events with a wide picture, names, a Notable verdict and its reason](mobile-design/events-list.png) | ![An event with the clip, seek bar, verdict and the first subject](mobile-design/events-detail.png) |
+
+- **List.** Each card spans the row because the cameras take 32:9 and
+  8:3 panoramas. Below the picture: recognised names or what was seen,
+  camera and time, objects and places, the verdict badge and, unless
+  the verdict is **No concern**, its reason. Newest first. Reaching the
+  end loads older events. Pull down or tap refresh to check again.
+  Closing an event returns to the same place.
+- **Filters.** One chip each for camera and verdict, and **Nothing
+  moving** to include events where nothing moved. The dashboard hides
+  those by default as well. The chips stay in place while a new list
+  loads.
+- **Event.** The clip starts playing in a 16:9 window so there is room
+  to zoom into the panorama. Pinch or double tap to zoom, drag to look
+  around. One finger scrolls the page while the picture is at its
+  normal size. Seek with the slider. **Full screen** turns the phone to
+  landscape, hides the system bars and shows controls on a tap. Back
+  leaves full screen first, then the event.
+- **Below the clip.** The verdict with its reason, who decided and what
+  the pictures showed. Then one card per moving subject: time in view,
+  the zone sentence, the match score for a recognised person or why
+  there is no name, the species and how sure for an animal, a name
+  carried over from a neighbouring event, links to the events before
+  and after, face pictures, and **Show from** to jump to the subject.
+  Still and ignored subjects wait behind **Show still or ignored**.
+- **No overlays.** The phone draws no boxes, paths or zone shapes.
+
+| State | What the phone shows |
+|---|---|
+| No permission, or the last camera was withdrawn | Ask the owner to allow camera events on the dashboard Permissions page |
+| Pairing revoked or rejected | Check access in Settings |
+| Recordings share away | The row says so and asks for no picture. Opening it explains that it returns with the share |
+| No clip kept | The report without a player. An event where nothing moved says only the report was kept |
+| Camera service down | Not answering, try again shortly |
+| Offline | Could not load, check the connection |
+| Clip cannot be decoded | Watch it on the dashboard instead |
+| Older server | This server does not offer camera events to phones yet |
+| Two minutes without use, not playing | The private view closes. Refresh reopens it |
+
+Leaving the app, locking the phone or losing access closes the event
+and its player. Only a rotation reopens the event at its position.
+Wall-display mode never loads this screen.
+
+```bash
+./gradlew :app:testDebugUnitTest --tests '*CameraEventsTest' --rerun-tasks
+```
+
+[CameraEventsTest](../app/src/test/kotlin/ai/havencore/companion/CameraEventsTest.kt)
+draws the list, event, denial, a 320 dp dark view with 130% text and an
+800 dp tablet into `app/build/reports/events/`. Its events, names and
+pictures are invented and it plays through a stand-in player. Check on
+the owner's phone with real events: decoding of the 3840 pixel clips,
+seeking through the gateway, zoom and pan, full screen and rotation,
+a clip on the share, TalkBack order and screen-capture protection.
+
 ### Removed camera screens
 
 Camera rules, camera alerts, camera setup and camera visits (CAM-08
 to CAM-14) were removed on 2026-12-24 with the server's shadow camera
-service. They will be rebuilt on the server's camera events API. Their
+service. [Recorded events](#recorded-events) replace visit playback.
+Rules and alerts are not rebuilt. The old
 designs and review evidence remain in Git history before that date.
 
 ### Reference coverage

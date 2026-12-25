@@ -27,6 +27,18 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **Recorded camera events, 2026-12-25 UTC.** Added the read-only
+  [Events tab](mobile-design.md#recorded-events) on the server's new
+  [paired camera events](wire-protocol.md#paired-camera-events): list
+  with filters and paging, Media3 playback with seek, zoom, pan and
+  landscape full screen, subjects, verdict and face pictures. Private
+  views close on pause, lock, withdrawal and after two minutes.
+  - `CameraEventsTest` adds 21 tests with invented events and a stand-in
+    player. The clip reader is checked against numbered bytes, not video.
+  - Not installed and not run on a device. Decoding of the 3840 pixel
+    H.264 clips, seeking through the HTTPS gateway, gestures, rotation
+    and a clip on the recordings share are unverified.
+  - No overlays, no kind filter, no writes and no notifications.
 - **Camera clean-up, 2026-12-24 UTC.** Removed the Camera visits, Camera
   setup and Camera rules screens, the private camera alert inbox and
   its notifications, the `camera_hint` push branch and the Kiosk's public
@@ -1515,7 +1527,7 @@ dashboard actions still missing.
 | Capture and Create | Reviewed text and image shares, speech, transcription, vision and HTTPS image jobs | A shared draft stays unsent until reviewed. Tool camera uploads require a pending request. |
 | Memory | Search, sources, proposals and authorized changes | Administrative jobs stay on the dashboard. |
 | Devices and audio | Room controls, HA speakers and foreground Android receivers | Check volume, stop and routing on hardware. Music Assistant administration stays separate. |
-| Cameras and people | Authorized snapshots, detection history and unknown visitor review | Kiosk sees only approved, temporary event previews. |
+| Cameras and people | Authorized snapshots, detection history, unknown visitor review and read-only recorded events with playback | Kiosk sees only approved, temporary event previews. |
 | System | Health, tools, provider and metrics | Redacted logs and provider switching remain open. |
 | Kiosk | Assigned dashboard, clock, room voice, moon, alerts and owner phone management | Confirm remote edits and recovery during the mounted tablet trial. |
 
