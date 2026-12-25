@@ -266,6 +266,19 @@ class CameraEventsTest {
         ui.onAllNodesWithText(text).onLast().performClick()
         ui.waitForIdle()
     }
+    /** A filter chip by its words. A row of the list can show the same words, such as a verdict's
+     * "No concern", and whether it is on screen yet depends on when the list's answer arrives. */
+    private fun chip(text: String) {
+        ui.waitForIdle()
+        ui.onNode(hasText(text) and isSelectable()).performClick()
+        ui.waitForIdle()
+    }
+    /** One choice in the menu that a chip opened. */
+    private fun choice(text: String) {
+        ui.waitForIdle()
+        ui.onNode(hasText(text) and hasAnyAncestor(isPopup())).performClick()
+        ui.waitForIdle()
+    }
     private fun icon(text: String) {
         ui.waitForIdle()
         ui.onAllNodesWithContentDescription(text).onLast().performClick()
@@ -338,21 +351,25 @@ class CameraEventsTest {
 
     @Test fun filtersByCameraLevelAndQuiet() = open {
         await("Taylor")
-        tap("All cameras")
-        tap("Yard")
+        chip("All cameras")
+        choice("Yard")
         await("Animal")
         ui.onNodeWithText("Taylor").assertDoesNotExist()
         assertTrue(paths().contains("?camera=yard&quiet=false&limit=30"))
-        tap("Any verdict")
-        tap("No concern")
+        chip("Any verdict")
+        choice("No concern")
         until { paths().contains("?camera=yard&level=none&quiet=false&limit=30") }
         await("Animal")
-        tap("Yard")
-        tap("All cameras")
-        tap("No concern")
-        tap("Any verdict")
+        chip("Yard")
+        choice("All cameras")
+        // The list is back before the next tap, with the cat's "No concern" badge under the chip
+        // of the same words. Tapping the last node with those words opened the event instead.
+        until { paths().contains("?level=none&quiet=false&limit=30") }
+        await("Animal")
+        chip("No concern")
+        choice("Any verdict")
         await("Taylor")
-        tap("Nothing moving")
+        chip("Nothing moving")
         until { paths().contains("?quiet=true&limit=30") }
         find("Nothing moving, video not kept")
     }
@@ -632,8 +649,8 @@ class CameraEventsTest {
 
     @Test fun rotationReopensTheEventAtItsPosition() = open {
         await("Taylor")
-        tap("All cameras")
-        tap("Porch")
+        chip("All cameras")
+        choice("Porch")
         await("Taylor")
         tap("Taylor")
         await("What was seen")
@@ -715,7 +732,7 @@ class CameraEventsTest {
 
     @Test fun quietEventKeepsOnlyItsReport() = open {
         await("Taylor")
-        tap("Nothing moving")
+        chip("Nothing moving")
         find("Nothing moving, video not kept")
         tap("Nothing moving, video not kept")
         await(app.getString(R.string.evt_no_clip_quiet))
