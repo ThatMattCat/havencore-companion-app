@@ -643,8 +643,8 @@ For the current sheets see the synthetic renders `confirm.png`,
 
 ### Recorded events
 
-2026-12-25 · Built and rendered from tests. The overlay has not yet
-run on a phone.
+2026-12-25 · Built and rendered from tests. The overlay and the list's
+small pictures have not yet run on a phone.
 
 **Events** is the second tab, after **Cameras**, and **More** lists it
 as **Camera events**. It needs the owner's per-camera **Camera events**
@@ -653,14 +653,20 @@ screen changes or deletes an event.
 
 | List | Event |
 |---|---|
-| ![Recorded events with a wide picture, names, a Notable verdict and its reason](mobile-design/events-list.png) | ![An event with the clip, seek bar, verdict and the first subject](mobile-design/events-detail.png) |
+| ![Recorded events, each with a small picture beside its names, then a Notable verdict and its reason](mobile-design/events-list.png) | ![An event with the clip, seek bar, verdict and the first subject](mobile-design/events-detail.png) |
 
-- **List.** Each card spans the row because the cameras take 32:9 and
-  8:3 panoramas. Below the picture: recognised names or what was seen,
-  camera and time, objects and places, the verdict badge and, unless
-  the verdict is **No concern**, its reason. Newest first. Reaching the
-  end loads older events. Pull down or tap refresh to check again.
-  Closing an event returns to the same place.
+- **List.** Each card leads with a small 16:9 picture cut around the
+  person, animal or vehicle that mattered, as on the dashboard's list.
+  It is the server's 320 pixel picture, or the 640 pixel one from two
+  pixels per dp. An event where nothing moved has no such crop, and an
+  event from before the small pictures has only its first, wide
+  picture. Both fill the same slot from their middle, so every row has
+  one shape. Beside the picture: recognised names or what was seen,
+  camera and time, objects and places. Below: the verdict badge and,
+  unless the verdict is **No concern**, its reason. Newest first.
+  Reaching the end loads older events. Pull down or tap refresh to
+  check again. Closing an event returns to the same place. The event
+  view is unchanged: it shows the clip, not a still picture.
 - **Filters.** One chip each for camera and verdict, and **Nothing
   moving** to include events where nothing moved. The dashboard hides
   those by default as well. The chips stay in place while a new list
@@ -711,7 +717,9 @@ screen changes or deletes an event.
   the others. Tapping it again shows all alike. A still or ignored
   subject is drawn while its card is chosen even with its layer off.
   **Show from** still seeks.
-- **Accessibility.** Each chip has its name and says "Drawn over the
+- **Accessibility.** A row's picture reads "Event picture · person"
+  with the kind of subject it was cut around, or "Event picture" for a
+  whole view. Each chip has its name and says "Drawn over the
   clip" or "Not drawn over the clip". A card that can be highlighted is
   a button with a selected state. The drawing itself has no TalkBack
   item. The cards hold the same facts.
@@ -726,6 +734,7 @@ screen changes or deletes an event.
 | Offline | Could not load, check the connection |
 | Clip cannot be decoded | Watch it on the dashboard instead |
 | Older server | This server does not offer camera events to phones yet |
+| Server or camera service without the small pictures | Each row shows the middle of the event's first, wide picture |
 | Server without the overlay route | The clip plays. A line says the server does not send boxes and paths yet |
 | Overlay could not be loaded or read | The clip plays. A line says boxes and paths could not be loaded. Retrying the clip asks again |
 | More moved than the overlay's limit | The clip plays with a line saying too much moved to draw |
@@ -747,7 +756,11 @@ view with 130% text and an 800 dp tablet into
 `app/build/reports/events/`. Its events, names, paths and pictures are
 invented and it plays through a stand-in player. It reads the overlay's
 pixels at known clip times, after seeks, with layers off, zoomed and in
-full screen.
+full screen. For the list's pictures it checks each address, the
+larger size on a dense screen, the one 16:9 slot for three picture
+shapes, the first picture after a 400, 404 or 422, and that pictures
+are kept by event and version and dropped on pause, lock, revocation,
+a withdrawn camera and sign-out.
 [EventOverlayTest](../app/src/test/kotlin/ai/havencore/companion/EventOverlayTest.kt)
 checks the arithmetic and the drawing on a bitmap: interpolation, the
 400 ms hold, joined bridges and lapses, both picture shapes, pinch and
@@ -755,6 +768,10 @@ pan, line width under zoom and unreadable data. Check on the owner's
 phone with real events: decoding of the 3840 pixel clips, seeking
 through the gateway, zoom and pan, full screen and rotation, a clip on
 the share, TalkBack order and screen-capture protection. For the
+list, check that each small picture shows the subject the verdict is
+about, that it is sharp at the phone's density, that an event where
+nothing moved shows a sensible middle of its view, and that scrolling
+a long list stays smooth while pictures arrive. For the
 overlay, check that a box sits on a moving person at the start, middle
 and end of a clip on each camera shape, again after a seek, when
 zoomed in and in full screen, and that it does not trail the picture

@@ -22,6 +22,10 @@ internal class EventResume : ViewModel() {
     var marker: EventMarker? = null
 }
 
+/** The name a row's picture is kept under: the event and the version of its small pictures. A
+ * picture that changed on the server has another version, so it is asked for again. */
+internal fun thumbKey(row: EventRow) = row.thumbs?.let { "${row.id}@${it.v}" } ?: row.id
+
 /** Recorded camera events for one paired phone. Read-only.
  * Everything private is dropped when the phone locks, the app leaves the screen, access ends
  * or two minutes pass without use. Nothing is written to disk. */
@@ -53,9 +57,9 @@ internal class EventSession(
         private set
     var pageFailure by mutableStateOf<Int?>(null)
         private set
+    /** The list's pictures by [thumbKey]. The paired answers are never stored by HTTP, so this is
+     * the only copy. It is emptied with everything else here and holds a bounded number. */
     val thumbs = mutableStateMapOf<String, Bitmap>()
-    /** Width over height of each camera's pictures, so a row keeps its height while one loads. */
-    val shapes = mutableStateMapOf<String, Float>()
 
     var open by mutableStateOf<String?>(null)
         private set
@@ -235,7 +239,8 @@ internal class EventSession(
                 next = page.next
                 truncated = page.truncated
                 loaded = true
-                val kept = rows.map { it.id }.toSet()
+                // A row whose pictures changed has another key, so its old picture goes too.
+                val kept = rows.map(::thumbKey).toSet()
                 thumbs.keys.retainAll(kept)
                 order.retainAll(kept)
                 // A picture that failed earlier gets another try.
@@ -280,17 +285,18 @@ internal class EventSession(
         }
     }
 
-    /** Called as a row scrolls into view. Only a bounded number of pictures stay in memory. */
-    fun thumbnail(row: EventRow) {
-        if (!active || !row.available || !asked.add(row.id)) return
+    /** Called as a row scrolls into view. Only a bounded number of pictures stay in memory.
+     * [sharp] asks for a small picture at twice the size, for a dense screen. */
+    fun thumbnail(row: EventRow, sharp: Boolean = false) {
+        val key = thumbKey(row)
+        if (!active || !row.available || !asked.add(key)) return
         val mine = turn
         launch {
             try {
-                val picture = api().thumbnail(row.id)
-                if (mine != turn || rows.none { it.id == row.id }) return@launch
-                thumbs[row.id] = picture
-                shapes[row.camera] = picture.width.toFloat() / picture.height
-                order.addLast(row.id)
+                val picture = api().thumbnail(row.id, row.thumbs, sharp)
+                if (mine != turn || rows.none { thumbKey(it) == key }) return@launch
+                thumbs[key] = picture
+                order.addLast(key)
                 while (order.size > MaxThumbnails) {
                     val old = order.removeFirst()
                     thumbs.remove(old)

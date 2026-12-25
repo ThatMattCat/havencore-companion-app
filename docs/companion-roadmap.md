@@ -27,6 +27,29 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **Small pictures in the events list, 2026-12-25 UTC.** Each row of
+  [recorded events](mobile-design.md#recorded-events) leads with the
+  server's small 16:9 picture of the subject that mattered, from the
+  new `thumbs` field and `thumb.jpg?kind=subject`
+  [parameters](wire-protocol.md#paired-camera-events), at twice the
+  size from two pixels per dp. A row without `thumbs`, or whose small
+  picture is answered with 400, 404 or 422, shows the first picture in
+  the same slot. Pictures are kept in memory by event and version and
+  dropped with the rest of the private view.
+  - `CameraEventsTest` adds 5 tests: the addresses and the fallback,
+    the larger size on a dense screen, one slot for three picture
+    shapes, and the cache's key and its clearing on pause, lock,
+    revocation, a withdrawn camera and sign-out. The pictures are the
+    drawn doorway, resized.
+  - `filtersByCameraLevelAndQuiet` failed now and then because it
+    tapped the last node reading "No concern". Once the reloaded list
+    had arrived that was a row's verdict badge and not the filter chip.
+    The test now taps chips and menu choices as such and waits for the
+    list first.
+  - Not installed and not run on a device. Whether the picture shows
+    the right subject on real events, its sharpness on the phone's
+    screen and scrolling while pictures arrive are unverified. The
+    event view still has no still picture and the rows draw no box.
 - **Overlays on recorded events, 2026-12-25 UTC.** The event view draws
   [boxes, paths and zones](mobile-design.md#recorded-events) over the
   clip from the server's new paired

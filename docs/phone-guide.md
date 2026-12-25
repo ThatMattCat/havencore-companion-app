@@ -387,8 +387,9 @@ from snapshots and from people access.
 
 - Open **Devices → Camera events** or the **Events** tab, or search
   **More** for **Camera events**. The newest event is first. Each card
-  shows the picture, who or what was seen, the camera, the time and the
-  verdict. Scroll down for older events. Pull down to check for new ones.
+  shows a small picture of the person, animal or vehicle that mattered,
+  who or what was seen, the camera, the time and the verdict. Scroll
+  down for older events. Pull down to check for new ones.
 - Use the chips to show one camera or one verdict. Turn on **Nothing
   moving** to include events where nothing moved. Those keep a report
   but no clip.

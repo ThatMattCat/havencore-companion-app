@@ -363,7 +363,7 @@ has every field and status. `EventApi` is the only client.
 |---|---|
 | `GET camera-events?camera=&level=&quiet=&before=&limit=` | One page, newest first. `next` is the `before` of the next page |
 | `GET camera-events/{event}` | The event view: verdict, video size and subjects |
-| `GET camera-events/{event}/thumb.jpg` | List picture, asked for as a row scrolls into view |
+| `GET camera-events/{event}/thumb.jpg?kind=subject&size=&v=` | List picture, asked for as a row scrolls into view. Without the query it is the first picture as saved |
 | `GET camera-events/{event}/video.mp4` | The clip, read in byte ranges by the player |
 | `GET camera-events/{event}/faces/{name}.jpg` | One saved face picture of a subject |
 | `GET camera-events/{event}/overlay` | What to draw over the clip: boxes, paths and zone shapes |
@@ -388,6 +388,26 @@ has every field and status. `EventApi` is the only client.
   means the recordings share is away and differs from 503
   `camera_unavailable`. An HTML reply means a server without these
   routes. A list row with `available: false` asks for no picture.
+- **Pictures.** A row with `thumbs` asks for
+  `thumb.jpg?kind=subject&size=1&v=<thumbs.v>`, and for `size=2` on a
+  screen of two or more pixels per dp. That is a 16:9 crop around the
+  subject that matters, 320 or 640 pixels wide. With `thumbs.shows:
+  "wide"` the same address answers with the whole view, which the row
+  crops to its 16:9 slot. `thumbs.label` words the picture for TalkBack.
+  A row without `thumbs` asks for `thumb.jpg` alone, the first picture
+  as saved. So does a row whose small picture was answered with 400,
+  404 or 422, the answers of a server that does not take the
+  parameters. No other refusal is asked again. A `v` that is not 8 to 32 hex
+  characters never goes into an address. The row is then treated as
+  having no `thumbs`.
+- **Picture cache.** Answers are `private, no-store`, the requests say
+  `no-store` and the client has no HTTP cache. The list keeps at most
+  40 decoded pictures in memory, each under its event id and
+  `thumbs.v`. A refreshed list with another `v` drops the old picture
+  and asks again. All of them go when the screen pauses, which locking
+  the phone does, on a 401 or 403, when the pairing is removed, when
+  the filter changes and after two minutes without use. Nothing is
+  written to disk.
 - **Clip.** `has_video: false` means no clip was kept and the app never
   asks for one. Otherwise Media3 reads through `EventClip`, one ranged
   request per open (`Range: bytes=N-`), with the credential added by the
