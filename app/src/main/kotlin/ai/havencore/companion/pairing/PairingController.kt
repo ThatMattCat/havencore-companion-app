@@ -69,6 +69,8 @@ internal class PairingController(
 
     fun visitors(origin: String, id: String) = api.visitors(activePairing(origin, id))
 
+    fun events(origin: String, id: String) = api.events(activePairing(origin, id))
+
     fun automations(origin: String, id: String) = api.automations(activePairing(origin, id))
 
     fun memory(origin: String, id: String) = api.memory(activePairing(origin, id))

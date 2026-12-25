@@ -275,7 +275,8 @@ internal class VisitorApi(client: OkHttpClient, private val saved: Pairing) {
     }
 }
 
-internal fun decodeCameraJpeg(body: okhttp3.ResponseBody): Bitmap {
+/** Samples a large picture down until its longer side is at most [edge] pixels. */
+internal fun decodeCameraJpeg(body: okhttp3.ResponseBody, edge: Int = 2048): Bitmap {
     require(body.contentType()?.let { it.type == "image" && it.subtype == "jpeg" } == true)
     require(!body.source().request(8L * 1024 * 1024 + 1))
     val bytes = body.bytes()
@@ -284,7 +285,7 @@ internal fun decodeCameraJpeg(body: okhttp3.ResponseBody): Bitmap {
     require(options.outMimeType == "image/jpeg" && options.outWidth in 1..32768 && options.outHeight in 1..32768)
     options.inJustDecodeBounds = false
     options.inSampleSize = 1
-    while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize > 2048) {
+    while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize > edge) {
         options.inSampleSize = options.inSampleSize * 2
     }
     return requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options))

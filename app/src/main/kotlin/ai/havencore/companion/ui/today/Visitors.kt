@@ -37,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 internal val visitorPages = mapOf(
     Destination.Cameras to S.vis_cameras,
+    Destination.CameraEvents to S.evt_tab,
     Destination.Detections to S.vis_events,
     Destination.People to S.vis_people, Destination.Unknowns to S.vis_queue,
 )
@@ -62,6 +63,7 @@ internal fun Visitors(url: String, page: Destination, settings: () -> Unit, swit
             actionLabel = label(S.today_settings), onAction = settings)
         return
     }
+    if (page == Destination.CameraEvents) return CameraEvents(origin, id, switch)
     val scope = rememberCoroutineScope()
     val session = remember(origin, id, page) {
         VisitorSession(page, scope, origin, id, app.pairing, app.settings, lock)
@@ -93,7 +95,7 @@ internal fun Visitors(url: String, page: Destination, settings: () -> Unit, swit
 }
 
 @Composable
-private fun VisitorTabs(page: Destination, switch: (Destination) -> Unit) {
+internal fun VisitorTabs(page: Destination, switch: (Destination) -> Unit) {
     val colors = MaterialTheme.colorScheme
     BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = Space.sm)) {
         val measurer = rememberTextMeasurer()

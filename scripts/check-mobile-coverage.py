@@ -1,14 +1,18 @@
 """Check inventory structure and route references with both checkouts present.
 
+Pass another server checkout, such as a worktree, as the only argument.
+
 A source check cannot tell whether two controls have equivalent behavior.
 Use the review steps in docs/mobile-coverage.md for that part of the audit.
 """
 import re
+import sys
 from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-AGENT = ROOT.parent / "havencore/services/agent"
+SERVER = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT.parent / "havencore"
+AGENT = SERVER / "services/agent"
 INVENTORY = (ROOT / "docs/mobile-coverage.md").read_text()
 ROUTES = AGENT / "frontend/src/routes"
 

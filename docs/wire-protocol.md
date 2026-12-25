@@ -348,9 +348,61 @@ shadow camera service that fed them. That covers `visits/*`,
 `camera-rules*`, `camera-setup*`, `camera-alerts*` and
 `display/{assignment}/camera-alerts*` under `/api/companion/pairing`, and
 the `camera_hint` push type. The app ignores a stray `camera_hint`.
-Event review, alerts and playback will be rebuilt on the server's camera
-events API. [Household alerts](#household-alerts) and
+Playback returned on 2026-12-25 as [paired camera events](#paired-camera-events).
+Rules and alerts are not rebuilt. [Household alerts](#household-alerts) and
 [current snapshots](#paired-cameras-and-people) are unchanged.
+
+## Paired camera events
+
+Read-only. Five `GET` routes under `/api/companion/pairing/camera-events`
+on the paired HTTPS origin, with the pairing's bearer credential. The
+server's [reference](../../havencore/docs/api-reference.md#paired-camera-events)
+has every field and status. `EventApi` is the only client.
+
+| Request | Use |
+|---|---|
+| `GET camera-events?camera=&level=&quiet=&before=&limit=` | One page, newest first. `next` is the `before` of the next page |
+| `GET camera-events/{event}` | The event view: verdict, video size and subjects |
+| `GET camera-events/{event}/thumb.jpg` | List picture, asked for as a row scrolls into view |
+| `GET camera-events/{event}/video.mp4` | The clip, read in byte ranges by the player |
+| `GET camera-events/{event}/faces/{name}.jpg` | One saved face picture of a subject |
+
+- **Grant.** The owner picks cameras per phone under **Camera events**
+  on the dashboard Permissions page. `GET /me` does not list it, so the
+  app asks for the list and reads 403 `event_access_required` as "not
+  granted". The list's `cameras` are the cameras this phone has. They
+  fill the camera filter.
+- **Ids.** An event id is `YYYYMMDD-HHMMSS-<camera>`. The app checks
+  ids, camera ids and face names against fixed patterns before they go
+  into a path, and drops a page whose rows are outside its `cameras`.
+  The app builds every URL itself. No reply carries a URL.
+- **Filters.** The app sends `camera`, `level` (`concern`, `notable`,
+  `none`, `unknown`) and `quiet`. It sends `quiet=false` unless
+  **Nothing moving** is on. The server also takes `kind`. The app does
+  not use it yet. An unknown parameter gets 422.
+- **Errors.** `detail` is one of `event_access_required`, `not_found`,
+  `storage_unavailable`, `camera_unavailable`, `camera_error` and
+  `range_not_satisfiable`. Any other text is ignored. 401 means the
+  pairing is gone. 403 clears the screen. 503 `storage_unavailable`
+  means the recordings share is away and differs from 503
+  `camera_unavailable`. An HTML reply means a server without these
+  routes. A list row with `available: false` asks for no picture.
+- **Clip.** `has_video: false` means no clip was kept and the app never
+  asks for one. Otherwise Media3 reads through `EventClip`, one ranged
+  request per open (`Range: bytes=N-`), with the credential added by the
+  paired client. Media3 sees only a placeholder name. A 200 with the
+  whole clip is accepted and skipped to the position. 416 exactly at the
+  end is an empty read. The server ends a transfer when access is
+  withdrawn. The reopen then gets 403 and the player closes.
+- **Clock.** A subject's `start_ms` and `end_ms` are on the clip's
+  clock. **Show from** seeks there.
+- **Privacy.** Nothing is cached or written to disk. Pictures, the
+  report and the player are dropped on pause, lock, revocation, a
+  withdrawn camera and after two minutes without use while not playing.
+  The window is secure. Wall-display mode and an origin other than the
+  paired one load nothing.
+- **Not in the contract.** No writes, no live frame, and no track
+  points or zone shapes, so the app draws no overlays.
 
 ## Paired routines
 
