@@ -584,7 +584,7 @@ motion, screen privacy and live HA behavior on hardware.
 
 ## Cameras and people
 
-HC-16 · 2026-12-20
+HC-16 · 2026-12-20 · Pictures drawn again 2026-12-26
 
 Choose a camera by name, zone or entity. Unavailable cameras remain
 visible. Only opening an available row fetches a photo. Current stills
@@ -597,8 +597,7 @@ show time since receipt and a button to request another frame.
 Open **Face events** or the **Faces** tab for history. The counts cover events
 shown and how many need review. Filters preserve camera, status and limit
 while a saved photo or linked profile is open. The directory uses initials
-so searching does not fetch every photo. The HC-16 screenshots below show
-the earlier labels.
+so searching does not fetch every photo.
 
 **Needs review** requests up to 100 unresolved subjects independently of the
 filters in **Face events**. The Review tab opens that list. History retains no-face
@@ -607,13 +606,13 @@ flags. A photo can remain viewable after review closes.
 
 **Face events** and **Needs review** use the existing face service.
 The phone measures the labels before
-laying out **Cameras**, **Faces**, **Profiles** and **Review**.
+laying out **Cameras**, **Events**, **Faces**, **Profiles** and **Review**.
 They keep this order across rows. Use Tab to move and Enter to open a
 destination. **More** also lists these destinations by name.
 
-| Current snapshot | Saved events |
+| Current snapshot | Face events |
 |---|---|
-| ![Requested doorway still with receipt time and refresh](mobile-design/hc16-snapshot.png) | ![Detection history and camera and status filters](mobile-design/hc16-timeline.png) |
+| ![Requested doorway still with receipt time and refresh](mobile-design/hc16-snapshot.png) | ![Face events with the filter row, an unmatched face that needs review and a confirmed match](mobile-design/hc16-timeline.png) |
 
 CAM-03d adds **Review face** after opening an event. Check the selected
 crop, camera, time and current name. A label changes the event without
@@ -633,18 +632,18 @@ or all cameras. There is no phone delete control. See the
 [paired contract](wire-protocol.md#grouped-face-review) and the synthetic
 renders `groups.png`, `related.png` and `cleanup.png`.
 
-The HC-16 review screenshot below shows the earlier confirmation.
-For the current sheets see the synthetic renders `confirm.png`,
-`correct.png`, `learn.png` and `undo.png` from the test below.
+The label sheet is below. The test below also draws the other sheets
+as `correct.png`, `learn.png` and `undo.png`.
 
-| Directory | Identity review |
+| Directory | Label a face |
 |---|---|
-| ![Profiles with last detection or missing history](mobile-design/hc16-people.png) | ![Review of the selected identity, photo and recognition warning](mobile-design/hc16-confirm.png) |
+| ![Profiles with the last sighting, or none](mobile-design/hc16-people.png) | ![Dark sheet asking to label a face as Taylor, with the crop, the selected profile and a note that no reference photo is added](mobile-design/hc16-confirm.png) |
 
 ### Recorded events
 
-2026-12-25 · Built and rendered from tests. The overlay and the list's
-small pictures have not yet run on a phone.
+2026-12-25 · Pictures drawn again 2026-12-26 · Built and rendered from
+tests. None of it has run on a phone yet: not the list, not playback
+and not the overlay.
 
 **Events** is the second tab, after **Cameras**, and **More** lists it
 as **Camera events**. It needs the owner's per-camera **Camera events**
@@ -653,7 +652,7 @@ screen changes or deletes an event.
 
 | List | Event |
 |---|---|
-| ![Recorded events, each with a small picture beside its names, then a Notable verdict and its reason](mobile-design/events-list.png) | ![An event with the clip, seek bar, verdict and the first subject](mobile-design/events-detail.png) |
+| ![Recorded events, each with a small picture beside its names, then a Notable verdict and its reason](mobile-design/events-list.png) | ![An event at its start with the zone shapes over the clip, the seek bar, the layer chips, the verdict and the first subject](mobile-design/events-detail.png) |
 
 - **List.** Each card leads with a small 16:9 picture cut around the
   person, animal or vehicle that mattered, as on the dashboard's list.
@@ -754,7 +753,14 @@ Wall-display mode never loads this screen.
 draws the list, event, overlay, highlighted card, denial, a 320 dp dark
 view with 130% text and an 800 dp tablet into
 `app/build/reports/events/`. Its events, names, paths and pictures are
-invented and it plays through a stand-in player. It reads the overlay's
+invented and it plays through a stand-in player. That player shows
+nothing, so the clip is black in the four pictures above. They are
+`list.png`, `detail.png`, `overlay.png` and `highlight.png`. One test,
+`drawnViewForTheReadme`, hands the player a drawn 32:9 view laid out to
+fit the invented boxes and zones. It draws the README's three pictures
+at two pixels per dp as `readme-list.png`, `readme-event.png` and
+`readme-subject.png`. That view is a drawing, not a recording, and says
+nothing about how the overlay sits on a real clip. It reads the overlay's
 pixels at known clip times, after seeks, with layers off, zoomed and in
 full screen. For the list's pictures it checks each address, the
 larger size on a dense screen, the one 16:9 slot for three picture
@@ -831,6 +837,8 @@ Record each installation and physical result separately.
 [VisitorsTest](../app/src/test/kotlin/ai/havencore/companion/VisitorsTest.kt)
 draws Android 35 Robolectric activities and sheet windows into
 `app/build/reports/hc16/`. All profiles, events and JPEGs are synthetic.
+The six pictures above are `light.png`, `night.png`, `snapshot.png`,
+`timeline.png`, `people.png` and `confirm.png`.
 Reviewed More, the camera list and detail, denial, event history, filters,
 the profile gallery, identity review and ignore confirmation. Compared
 390 × 840 dp light and dark, 320 × 680 dp with 130% text, 480 × 900 dp
