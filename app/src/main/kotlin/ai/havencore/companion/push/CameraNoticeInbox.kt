@@ -264,7 +264,8 @@ internal class CameraNoticeInbox(
         val saved = runCatching { store.read() }.getOrNull()
         if (wanted.isEmpty() || saved == null || !personal()) return false
         ledger.open(saved.id)
-        wanted.forEach { id ->
+        // The notification shown replaced the earlier ones of its visit. They are seen with it.
+        wanted.flatMap(ledger::visit).distinct().forEach { id ->
             ledger.queue(id)
             notifier.cancelNotice(id)
         }

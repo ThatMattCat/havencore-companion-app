@@ -77,6 +77,14 @@ internal class NoticeLedger(directory: File) {
     @Synchronized
     fun newest(tag: String) = current.marks.values.filter { it.tag == tag }.maxOfOrNull { it.created }
 
+    /** This notification and the earlier ones of its visit that the phone dealt with. The one
+     * shown stands for all of them, so seeing it is seeing them. */
+    @Synchronized
+    fun visit(id: String): List<String> {
+        val mark = current.marks[id] ?: return listOf(id)
+        return current.marks.filterValues { it.tag == mark.tag && it.created <= mark.created }.keys.toList()
+    }
+
     /** A seen mark waits here until the server has it. */
     @Synchronized fun queue(id: String) {
         if (id !in current.unsent) save(current.copy(unsent = current.unsent + id))

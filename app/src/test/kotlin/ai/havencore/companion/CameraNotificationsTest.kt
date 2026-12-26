@@ -276,6 +276,11 @@ class CameraNotificationsTest {
         hold(late to notice(late, level = "notable", created = "2026-12-20T10:15:30+00:00"))
         inbox.hint(late)
         assertEquals("$sentence\nand 1 more event since", posted().single().notification.big)
+        // Swiping the one notification marks every notification of the visit it stood for.
+        inbox.dismissed(other)
+        assertFalse(inbox.retrySeen())
+        assertEquals(setOf(first, risen, other, late), seenIds.toSet())
+        assertTrue(posted().isEmpty())
     }
 
     @Test fun unknownAndMalformedHintsAreIgnored() = runBlocking {
