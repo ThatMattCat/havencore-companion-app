@@ -2,6 +2,7 @@ package ai.havencore.companion
 
 import ai.havencore.companion.net.TodayApi
 import ai.havencore.companion.pairing.*
+import ai.havencore.companion.push.CameraNotifier
 import ai.havencore.companion.ui.today.EventPlayer
 import ai.havencore.companion.ui.today.EventStillColor
 import ai.havencore.companion.ui.today.EventSubjectColors
@@ -10,6 +11,7 @@ import ai.havencore.companion.ui.today.EventSession
 import ai.havencore.companion.ui.today.thumbKey
 import ai.havencore.companion.ui.today.EventZoom
 import android.app.KeyguardManager
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -1106,6 +1108,132 @@ class CameraEventsTest {
         }
         open { await(app.getString(R.string.vis_pair)) }
         assertTrue(private.isEmpty())
+    }
+
+    /** A tap on a camera notification: the activity starts with the notification's id and its
+     * event, as the posted notification's intent carries them. */
+    private fun tapped(event: String?, block: ActivityScenario<MainActivity>.() -> Unit) {
+        val intent = Intent(app, MainActivity::class.java)
+            .putExtra(CameraNotifier.EXTRA_NOTICE, "0d6a6a3e-7f0e-4d0b-9a55-3f2d1c9b8e11")
+        event?.let { intent.putExtra(CameraNotifier.EXTRA_EVENT, it) }
+        ActivityScenario.launch<MainActivity>(intent).use { it.block() }
+    }
+
+    @Test fun tappedNotificationOpensItsEvent() = tapped(walk) {
+        awaitClip()
+        ui.onNodeWithText("Someone walked up to the door and waited.").assertExists()
+        onActivity { assertTrue(it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0) }
+        assertNull(app.container.noticeLink.value)
+        assertEquals(1, paths().count { it == "/$walk" })
+        // The link is used once: turning the phone or coming back does not open it again.
+        onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        await("Recorded events")
+        await("Taylor")
+        ui.onNodeWithText(app.getString(R.string.note_gone)).assertDoesNotExist()
+        onActivity { assertNull(it.intent.getStringExtra(CameraNotifier.EXTRA_NOTICE)) }
+        recreate()
+        await("Taylor")
+        assertEquals(1, paths().count { it == "/$walk" })
+    }
+
+    @Test fun tappedNotificationForAGoneEventShowsTheListAndSaysSo() = tapped("20261218-070000-porch") {
+        await(app.getString(R.string.note_gone))
+        // The list is there, and nothing of the missing event is.
+        await("Taylor")
+        ui.onNodeWithText("Events").assertIsSelected()
+        ui.onNodeWithText("What was seen").assertDoesNotExist()
+        assertTrue(players.isEmpty())
+        // Opening another event takes the line away.
+        tap("Taylor")
+        awaitClip()
+        onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        await("Recorded events")
+        ui.onNodeWithText(app.getString(R.string.note_gone)).assertDoesNotExist()
+    }
+
+    @Test fun tappedNotificationOnAWithdrawnCameraShowsTheListAndSaysSo() {
+        // Only this event's camera was withdrawn. The others still list.
+        status = 403
+        problem = "event_access_required"
+        failing = { it == "$events/$walk" }
+        tapped(walk) {
+            await(app.getString(R.string.note_gone))
+            await("Taylor")
+            assertTrue(players.isEmpty())
+        }
+    }
+
+    @Test fun tappedNotificationWithoutAnyAccessIsToldToAskTheOwner() {
+        status = 403
+        problem = "event_access_required"
+        tapped(walk) {
+            await(app.getString(R.string.evt_denied))
+            ui.onNodeWithText("Taylor").assertDoesNotExist()
+        }
+    }
+
+    @Test fun tappedNotificationWaitsForTheUnlock() {
+        val lock = shadowOf(app.getSystemService(KeyguardManager::class.java))
+        lock.setIsDeviceLocked(true)
+        try {
+            tapped(walk) {
+                ui.waitForIdle()
+                until { app.container.noticeLink.value != null }
+                assertTrue(private.isEmpty())
+                moveToState(Lifecycle.State.CREATED)
+                lock.setIsDeviceLocked(false)
+                moveToState(Lifecycle.State.RESUMED)
+                awaitClip()
+                assertNull(app.container.noticeLink.value)
+            }
+        } finally {
+            lock.setIsDeviceLocked(false)
+        }
+    }
+
+    @Test fun tappedNotificationWhileTheAppIsOpenOpensItsEvent() = open {
+        await("Taylor")
+        tap("Taylor")
+        awaitClip()
+        onActivity {
+            // The scenario follows its activity by the intent it was started with, so the new
+            // one keeps that intent's action and category and only adds the notification's ids.
+            val intent = Intent(it.intent)
+                .putExtra(CameraNotifier.EXTRA_NOTICE, "0d6a6a3e-7f0e-4d0b-9a55-3f2d1c9b8e11")
+                .putExtra(CameraNotifier.EXTRA_EVENT, cat)
+            ReflectionHelpers.callInstanceMethod<Unit>(it, "onNewIntent",
+                ReflectionHelpers.ClassParameter.from(Intent::class.java, intent))
+        }
+        until { paths().contains("/$cat") }
+        await("Species confidence · medium")
+        assertNull(app.container.noticeLink.value)
+        // The walk's player was closed for the cat's.
+        assertTrue(players.first().closed)
+    }
+
+    @Test fun tappedTestNotificationAndSharedDisplayOpenNoEvent() {
+        // A test has no event. It opens the notification history, with no request for an event.
+        tapped(null) {
+            await("Camera notifications")
+            assertNull(app.container.noticeLink.value)
+            assertTrue(paths().none { it == "/$walk" })
+            // Back from there is the list of events.
+            onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            await("Taylor")
+        }
+        requests.clear()
+        runBlocking { settings.setWallDisplayEnabled(true) }
+        tapped(walk) {
+            await("Conversations")
+            until { app.container.noticeLink.value == null }
+            assertTrue(private.isEmpty())
+        }
+        runBlocking { settings.setWallDisplayEnabled(false) }
+        // A malformed event id in a forged intent opens the history and asks for no event.
+        tapped("../../me") {
+            await("Camera notifications")
+            assertTrue(paths().all { it.startsWith("?") || it.contains("/thumb.jpg") })
+        }
     }
 
     @Test @Config(qualifiers = "en-rUS-w320dp-h680dp-night-mdpi", fontScale = 1.3f)

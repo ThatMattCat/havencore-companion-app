@@ -59,6 +59,8 @@ internal fun Visitors(url: String, page: Destination, settings: () -> Unit, swit
     }
     if (pairing.busy) return LoadingState()
     if (origin == null || origin != pairing.origin || id == null) {
+        // Nothing can be opened without the pairing. A waiting notification link is dropped.
+        LaunchedEffect(Unit) { app.noticeLink.value = null }
         Banner(BannerSeverity.Info, label(S.vis_pair), icon = Icons.Rounded.Lock,
             actionLabel = label(S.today_settings), onAction = settings)
         return

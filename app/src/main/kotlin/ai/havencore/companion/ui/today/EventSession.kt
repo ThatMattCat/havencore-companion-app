@@ -55,6 +55,9 @@ internal class EventSession(
         private set
     var failure by mutableStateOf<Int?>(null)
         private set
+    /** A plain line above the list: the event a notification pointed at could not be opened. */
+    var notice by mutableStateOf<Int?>(null)
+        private set
     var pageFailure by mutableStateOf<Int?>(null)
         private set
     /** The list's pictures by [thumbKey]. The paired answers are never stored by HTTP, so this is
@@ -132,6 +135,7 @@ internal class EventSession(
         active = false
         clear()
         failure = null
+        notice = null
     }
 
     private fun closePlayer() {
@@ -213,6 +217,7 @@ internal class EventSession(
 
     fun choose(next: EventFilter) {
         if (!active || next == filter) return
+        notice = null
         // The heading and the filters stay on screen while the new list loads.
         rows = emptyList()
         this.next = null
@@ -311,9 +316,12 @@ internal class EventSession(
         }
     }
 
-    fun inspect(event: String, at: Long = 0, play: Boolean = true, wide: Boolean = false) {
+    /** [linked] marks an event that a notification pointed at. If it is gone, or its camera was
+     * withdrawn, the list is shown again with a line that says so. */
+    fun inspect(event: String, at: Long = 0, play: Boolean = true, wide: Boolean = false, linked: Boolean = false) {
         if (!active) return
         closeEvent()
+        notice = null
         open = event
         opening = true
         full = wide
@@ -334,6 +342,12 @@ internal class EventSession(
                 throw e
             } catch (e: Exception) {
                 if (mine == turn && open == event) {
+                    if (linked && (e as? EventError)?.status in setOf(403, 404, 410)) {
+                        closeEvent()
+                        notice = S.note_gone
+                        // Asked again, so a phone that lost every camera is told that instead.
+                        return@launch load()
+                    }
                     if (fatal(e)) return@launch fail(message(e))
                     full = false
                     issue = message(e, true)
@@ -459,6 +473,11 @@ internal class EventSession(
     fun dismiss() {
         closeEvent()
         touch()
+    }
+
+    /** The line above the list was read. */
+    fun acknowledge() {
+        notice = null
     }
 
     private companion object {
