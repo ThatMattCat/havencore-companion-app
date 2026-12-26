@@ -423,9 +423,64 @@ screen has run in the app's tests only, not yet on a phone. The
 
 You can only look. Deleting, naming a face, correcting an event,
 analysing or judging it again, answering "Was this right?", notes and
-zones stay on the dashboard. No notification is sent for a recorded
-event. The view closes when you leave the app or lock the phone, and
-after two minutes without use unless a clip is playing.
+zones stay on the dashboard. The view closes when you leave the app or
+lock the phone, and after two minutes without use unless a clip is
+playing.
+
+### Camera notifications
+
+HavenCore can tell this phone when a recorded event is judged
+**Notable** or a **Concern**. It is off by default on the server, and
+nothing arrives until the owner has done both of these on the dashboard:
+
+1. Turned notifications on under **Cameras**, **Settings**,
+   **Notifications**, and chosen the levels, cameras and quiet hours
+   there.
+2. Turned on **Camera notifications** for this phone on the
+   **Permissions** page. The phone also needs **Camera events** for
+   the cameras concerned, or a tap has nothing to open.
+
+On the phone, open **Settings**, **Camera notifications**:
+
+- **Notify on this phone** is on by default. Off stops this phone from
+  being told and removes what is posted, whatever the owner allowed.
+- **Show the sentence and picture on the lock screen** is off by
+  default. A locked phone then shows only "Camera event at home". Turn
+  it on to see the camera, the level, the sentence and the picture
+  without unlocking.
+- **Sound and importance** opens Android's own settings for the two
+  channels, **Camera: concern** and **Camera: notable**. Change the
+  sound, silence one or turn one off there.
+- The status lines say what the server last answered: allowed or not
+  for this phone, and whether a push can reach it.
+
+A push needs [alerts](#push-notifications) switched on with a
+UnifiedPush distributor, as for reminders. Without it, or when the
+status says the server did not accept the push address, notifications
+arrive only when you open the app. Android 13 and later also ask for
+permission to show notifications. If you refused, the card says so and
+links to the system settings.
+
+Each visit has one notification. If the same visit is judged more
+serious later, its notification is replaced and alerts once more.
+"and 2 more events since" counts later events of the same visit. A
+notification for an event older than a day is not posted.
+
+Tap a notification to unlock and open that event in
+[recorded events](#recorded-events). If the event was deleted, or the
+owner withdrew that camera, the list opens and says "That event is no
+longer available". Opening or swiping a notification marks it as seen
+on the server.
+
+The bell at the top of the Events list shows the last seven days:
+level, camera, time, the sentence and a small picture, with earlier
+notifications of the same visit beneath the newest. The list comes
+from the server each time, so it is there with or without push. "Not
+turned on for this phone" there means the owner has not allowed it
+yet. A dashboard test is titled **Test** and opens nothing.
+
+The phone stores no sentence and no picture. See
+[what stays on the phone](wire-protocol.md#paired-camera-notifications).
 
 ### People and profiles
 

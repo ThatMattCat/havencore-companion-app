@@ -1,9 +1,10 @@
 # Dashboard coverage on Android
 
-Updated 2026-12-26 after the dashboard's People pages gained filters, selection and bulk actions, which the phone does not have.
-The 23 dashboard pages cover 135 action groups. The phone comparison
-covers 126 groups with 81 native, 15 partial and 30 open. There are 9 dashboard-only groups.
-Count the 6 Android extras and 9 companion settings separately. Each row describes an action group, which
+Updated 2026-12-26 after the dashboard's People pages gained filters, selection and bulk actions, which the phone does not have,
+and after camera notifications were added to the dashboard and the phone.
+The 23 dashboard pages cover 137 action groups. The phone comparison
+covers 127 groups with 82 native, 15 partial and 30 open. There are 10 dashboard-only groups.
+Count the 6 Android extras and 10 companion settings separately. Each row describes an action group, which
 can include several controls.
 
 See the [screen review](mobile-design.md) and [remaining work](#remaining-work).
@@ -282,6 +283,8 @@ alerts are not rebuilt. Every change to an event stays on the dashboard.
 | Part | Browse recorded events on the Events tab: small picture of the subject that mattered, camera, time, what was seen, names, verdict and reason, hide events with nothing moving, playback with seeking, boxes, paths and zone shapes over the clip with layer chips, each subject's zone sentence, identity, species and links to neighbouring events, saved face pictures → Cameras → Events | `GET /companion/pairing/camera-events`, `GET /companion/pairing/camera-events/{event}`, `GET /companion/pairing/camera-events/{event}/thumb.jpg`, `GET /companion/pairing/camera-events/{event}/video.mp4`, `GET /companion/pairing/camera-events/{event}/faces/{name}.jpg`, `GET /companion/pairing/camera-events/{event}/overlay` | Read | Per-camera grant, off by default. Test denial, a withdrawn camera during playback, revocation, lock, the share away and an event without a clip. Check a box on a moving person at the start, middle and end of a clip on each picture shape, after a seek, zoomed and in full screen, and that the clip plays when the overlay is missing. The phone filters by camera and verdict, not by kind, and reaches the worker's newest 500 events. It has no Fluent boxes and draws zones only while they are the ones the event was tagged with. No live frame |
 | Web | Change recorded events on the Events tab: watch the live frame, re-analyse, judge again, answer "Was this right?", correct an event (what the verdict should have been, "Yes, NAME" or "Not NAME" on a person, what an animal is or that it is none) and take a correction back, filter the list to "Corrected by you", edit notes, delete, and name a saved face to add it to an enrolled or new person's gallery | Dashboard relay to the camera worker under `camera-events`, plus the people routes below | Dashboard | Real camera data only. Naming needs an explicit choice, shows the face service's refusal reason and stores nothing on a check. Not available on phones. A phone reads the corrected level, name and kind on the Events tab and is not told that they are the owner's; something the owner called no animal arrives as the kind `object`, which the app words from the label itself ("object" on a row, "Object" on its card) |
 | Web | Draw property lines and zones on a camera's picture on the Zones tab (areas with a kind, lines with an inside), save them and re-tag stored events. The Events tab shows the shapes over playback and where each subject went | Dashboard relay to the camera worker under `camera-events` (`cameras/<id>/zones`, `cameras/<id>/retag`, `events/<id>/retag`, `retag`) | Dashboard | Real camera data only. Shapes mark and count, they never hide video. Drawing and re-tagging are not available on phones. A phone shows the saved shapes over a clip through the row above |
+| Yes | Be told on this phone of an event judged notable or a concern: one Android notification per visit, replaced when the visit is judged more serious, tap to open the event, seen on open or swipe, and the last 7 days behind the bell on the Events tab → Cameras → Events | `POST /companion/pairing/camera-notifications`, `GET /companion/pairing/camera-notifications`, `GET /companion/pairing/camera-notifications/{id}`, `POST /companion/pairing/camera-notifications/seen` | Read + Notify. HTTPS device bearer and the owner's per-phone Camera notifications permission | Off by default on the server. The hint carries an id only and content is fetched over the paired route. Test 401, 403 `notify_access_required`, a deleted event, a withdrawn camera, a duplicate hint, an escalation, expiry, catch-up without push and the shared-display exclusion. Nothing but ids, times and a visit hash is stored. Not yet run on a phone |
+| Web | Turn camera notifications on or off, choose levels, cameras, quiet hours and limits, read the decisions, replay stored events and send a test notification → Cameras → Settings → Notifications | `GET /camera-notify`, `PUT /camera-notify/settings`, `GET /camera-notify/decisions`, `GET /camera-notify/events`, `POST /camera-notify/replay`, `POST /camera-notify/test` | Dashboard | Stays on the dashboard. The phone has only its own switch, lock-screen choice and Android channels. The per-phone permission is the row under `/permissions` |
 | Extra | Open current camera view (implemented) | `GET /companion/pairing/cameras/{entity}/snapshot` | Read | Show receipt age and unknown capture time. Clear on pause and never substitute an event photo |
 
 The dashboard's Cameras page became four pages on 2026-12-25. The rows
@@ -304,7 +307,10 @@ The phone only reads the result on an event.
 The Home Assistant camera list with its locations and dashboard stills:
 the first four rows under `/cameras`. Also the watched cameras, the
 household notes and the storage state, which belong to the "Change
-recorded events" row and stay on the dashboard.
+recorded events" row and stay on the dashboard. Its Notifications
+section is the "Turn camera notifications on or off" row under
+`/cameras`. What a phone receives is the "Be told on this phone" row
+there.
 
 ### `/people` · More → People · HC-16
 
@@ -435,6 +441,7 @@ These Android controls and entry paths also need regression checks.
 | Yes | Enable camera tools, capture or cancel, send result | `WS /ws/chat` device_action, `POST /companion/upload` | Camera + master and per-tool toggles | Verify photo, identify, read text and who is in view separately. Cancel uploads nothing |
 | Yes | Set an alarm from chat | Clock intent | SET_ALARM | Report launch or missing handler, never claim verified creation |
 | Yes | Enable alerts, inspect setup help, disable, follow chat notification | UnifiedPush, `POST /push/register`, `DELETE /push/register/{device_id}` | Notify + distributor | Check denial and cold/warm taps. Registration grants no approval rights |
+| Yes | Camera notifications on this phone: on or off, details on the lock screen, link to Android's channel settings, status of the owner's permission and of push | DataStore, `POST /companion/pairing/camera-notifications` | Notify + paired HTTPS | Off withdraws the hint address and posts nothing. Lock screen stays hidden by default. Check the denied Android permission, the not-allowed and no-push status lines and that wall mode shows no card |
 | Yes | Enable wall listening, adjust threshold, review battery exemption and optional avatar timeout | Foreground mic service, wake capture, overlay | Mic, optional battery exemption and draw-over-apps grant | Defaults off, reject private drafts and pairing on wall, test wake and denied overlay fallback |
 | Yes | Share text or still, edit, analyze optionally and open draft | Local share, optional `POST /vision/ask` | Local or Pick + LAN | Nothing sent on preview. Consume reviewed draft once without auto-send |
 

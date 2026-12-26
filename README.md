@@ -85,8 +85,20 @@ The owner [chooses the cameras](https://github.com/ThatMattCat/havencore/blob/ma
 for each phone under **Camera events** on the Permissions page. It is
 off until then. You can only look. Deleting, naming a face, correcting
 an event, analysing or judging it again, notes and zones stay on the
-dashboard. No notification is sent for a camera event. See
+dashboard. See
 [recorded events](docs/phone-guide.md#recorded-events) for the controls.
+
+The phone can be [notified](docs/phone-guide.md#camera-notifications)
+of an event judged notable or a concern. This is off by default on the
+server. The owner turns it on under Cameras, Settings, Notifications on
+the dashboard, and each phone needs the owner's **Camera notifications**
+permission on the Permissions page. A notification arrives at once only
+with push set up (UnifiedPush, as for reminders). Without push it
+appears when the app is opened. There is one notification per visit,
+a locked screen shows only "Camera event at home" unless you choose
+otherwise, and a tap opens the event. The bell in the Events list
+shows the last seven days. Built and tested with invented data;
+not yet run on a phone.
 
 This screen replaces the visit history. The old camera rules, camera
 setup and camera alerts were removed on 2026-12-24 and are not rebuilt.
