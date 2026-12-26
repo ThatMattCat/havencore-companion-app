@@ -24,6 +24,9 @@ internal class PairingController(
     private val api: PairingApi = PairingApi(),
 ) {
     private val scope = CoroutineScope(Dispatchers.IO)
+    /** Called with the pairing just before it is forgotten on this phone, while its credential
+     * can still say goodbye. A failure here never keeps the pairing. */
+    var leaving: (Pairing) -> Unit = {}
     private val current = MutableStateFlow(PairingState(busy = true))
     val state = current.asStateFlow()
 
@@ -71,6 +74,8 @@ internal class PairingController(
 
     fun events(origin: String, id: String) = api.events(activePairing(origin, id))
 
+    fun notices(origin: String, id: String) = api.notices(activePairing(origin, id))
+
     fun automations(origin: String, id: String) = api.automations(activePairing(origin, id))
 
     fun memory(origin: String, id: String) = api.memory(activePairing(origin, id))
@@ -105,6 +110,7 @@ internal class PairingController(
     }
 
     fun forget() = runOnce {
+        runCatching { store.read()?.let(leaving) }
         store.forget()
         PairingState(message = R.string.pair_removed)
     }
