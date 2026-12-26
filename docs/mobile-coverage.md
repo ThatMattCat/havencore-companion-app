@@ -1,8 +1,8 @@
 # Dashboard coverage on Android
 
-Updated 2026-12-25 after the phone's list of recorded camera events moved to the server's small subject pictures.
-The 23 dashboard pages cover 125 action groups. The phone comparison
-covers 116 groups with 81 native, 15 partial and 20 open. There are 9 dashboard-only groups.
+Updated 2026-12-26 after the dashboard's People pages gained filters, selection and bulk actions, which the phone does not have.
+The 23 dashboard pages cover 135 action groups. The phone comparison
+covers 126 groups with 81 native, 15 partial and 30 open. There are 9 dashboard-only groups.
 Count the 6 Android extras and 9 companion settings separately. Each row describes an action group, which
 can include several controls.
 
@@ -316,6 +316,8 @@ metadata and bytes. Use server IDs, never display names, for existing people.
 | Yes | Switch profiles, events and review, inspect counts and access → directory | `GET /companion/pairing/people`, `GET /companion/pairing/people/{person_id}` | Read | Use IDs for selections. Missing photos leave profiles usable |
 | Part | Show primary thumbnail and last seen → directory row | `GET /companion/pairing/people` | Read | Directory uses initials with last detection. Load photos only on opening a profile |
 | Part | Enter name and create → new profile | `POST /companion/pairing/detections/{event}/review/v2` | Change | Create while labeling or correcting an event. Standalone creation remains on the dashboard |
+| Open | Search by name, filter by access level and by profiles with or without reference photos → directory filters | `GET /face/people` | Read | Filter the loaded directory on the phone. Each choice shows the count it would leave with the other filters as they are. Keep the filters on return from a profile |
+| Open | Select several profiles and set one access level → selection bar | `POST /face/people/bulk/v1/access` | Admin | No paired access. One confirmation that says who changes from what and who has the level already. At most 100 IDs a request and a result per profile. A refused profile stays selected with its reason |
 
 ### `/people/[id]` · People → Profile · HC-16 and CAM-09b
 
@@ -328,7 +330,9 @@ metadata and bytes. Use server IDs, never display names, for existing people.
 | Open | Change unknown/resident/guest/blocked access and notes → edit | `PATCH /face/people/{person_id}` | Admin | Confirm access change and verify saved values |
 | Open | Choose reference photo, optionally make primary and upload → enrollment | `POST /face/people/{person_id}/images` | Change + Pick | Review identity and image together, handle low quality and rejection |
 | Open | Set primary → gallery | `POST /face/people/{person_id}/images/{face_image_id}/set-primary` | Change | Exactly one primary after refresh including directory thumbnail |
-| Open | Remove image → gallery | `DELETE /face/people/{person_id}/images/{face_image_id}` | Change | Confirm exact photo, reload when last image disappears |
+| Open | Remove image → gallery | `POST /face/people/{person_id}/images/bulk/v1/delete` with one ID | Change | Confirm the exact photo and what recognition rests on afterwards, reload when last image disappears |
+| Open | Filter the gallery by photo quality and source → gallery filters | `GET /face/people/{person_id}` | Read | Filter the loaded gallery on the phone, with a count beside each choice. The primary photo cannot be selected |
+| Open | Select reference photos and delete them together → selection bar | `POST /face/people/{person_id}/images/bulk/v1/delete` | Admin | No paired access. One confirmation that says how many photos remain and warns when none would. At most 100 IDs a request and a result per photo. A protected or failed photo stays selected with its reason |
 | Open | Delete person → profile settings | `DELETE /face/people/{person_id}` | Admin | Confirm identity, inspect cleanup counts, remove cached thumbnails and return to list |
 
 ### `/people/detections` · People → Face events · HC-16, CAM-01c and CAM-03d
@@ -340,6 +344,11 @@ metadata and bytes. Use server IDs, never display names, for existing people.
 | Yes | Correct a wrong match or remove its name → review face | `GET /companion/pairing/detections/{event}/review/v2`, `POST /companion/pairing/detections/{event}/review/v2` | Change | Check the crop, previous name and target. Withdraw a linked reference without learning the replacement |
 | Yes | Add reference photo → separate confirmation | `POST /companion/pairing/detections/{event}/review/v2` with add_reference | Change | Require the offered action and current profile. Check the returned reference ID |
 | Yes | Undo last review → restore previous state | `POST /companion/pairing/detections/{event}/review/v2` with undo | Change | Inspect previous identity and state. Undo can remain available after expiry. Never retrain |
+| Open | Filter by outcome, person, quality and days, with a count beside every choice → filter chips | `GET /face/detections/facets/v1`, `GET /face/detections` with outcome, person_id, min_quality, captured_after and captured_before | Read | One choice per group. Each count leaves out its own group. Changing a filter clears the selection. A service without facets shows no counts |
+| Open | Select everything shown, then everything that matches the filters → selection | `GET /face/detections/matching/v1` | Admin | No paired access. At most 5,000 keys, each with its revision. Say when the list was cut. A manual change ends "all that match" |
+| Open | Delete the selected events → one confirmation | `POST /face/detections/bulk/v1/delete` | Admin | No paired access. Only events without a name are deleted; say how many named ones are kept. At most 200 a request, a result per event, stop on a lost reply and keep the rest selected |
+| Open | Label or ignore the selected open faces → review dialog | `POST /face/detections/bulk/v1/preview`, `POST /face/detections/bulk/v1/review` | Admin | No paired access. Show every crop and allow leaving any out. A preview, a command bound to it and a receipt per face, at most 25 a request. A new profile is created by the first label that succeeds. No reference is added |
+| Open | Undo the reviews of the selected faces → selection bar, or Undo on a result | `POST /face/detections/bulk/v1/preview`, `POST /face/detections/bulk/v1/review` with undo | Admin | No paired access. Say how many labels and ignores are taken back and skip faces without a review. Never retrain |
 
 ### `/people/unknowns` · People → Needs review · HC-16, CAM-01c, CAM-03a, CAM-03d and CAM-08d
 
@@ -357,8 +366,9 @@ gallery and is never a fallback.
 | Yes | Related appearances → select events, label or ignore and undo | `GET /companion/pairing/detections/{event}/related/v1`, `POST /companion/pairing/detections/{event}/related/v1` | Change | Check every included crop and receipt. Exclude any event. No group enrollment. Clear stale or revoked previews |
 | Yes | Preview cleanup → counts | `POST /companion/pairing/detections/cleanup/v1` | Change | Choose ignored or all unlinked events and camera scope. No phone deletion token |
 | Open | Preview a rescan, follow progress, cancel, resume or apply matches → job detail | `POST /face/admin/rescan-unknowns/preview`, `GET /face/admin/rescan-unknowns`, `GET /face/admin/jobs/{job_id}`, `POST /face/admin/jobs/{job_id}/cancel`, `POST /face/admin/jobs/{job_id}/resume`, `POST /face/admin/jobs/{job_id}/apply` | Admin | No paired access. Preview leaves reviews and references unchanged. Check totals, stale reviews and recovery by reading job status. Stop polling on exit |
+| Open | Select faces in the queue and label, ignore or delete them together → selection bar | `POST /face/detections/bulk/v1/preview`, `POST /face/detections/bulk/v1/review`, `POST /face/detections/bulk/v1/delete` | Admin | No paired access. The same checks as on Face events. Filter the loaded queue by quality, camera and days first. A refused face stays selected with its reason |
 | Open | Clear ignored → cleanup | `POST /face/detections/cleanup/v1/apply` scope rejected | Admin | Confirm scope, verify row/file totals, retain unreviewed events |
-| Open | Delete all unlinked activity → cleanup | `POST /face/detections/cleanup/v1/apply` scope all_unknowns | Admin | Include no-face and unreviewed activity in the previewed scope, require typed DELETE and abort on mismatch |
+| Open | Delete all unlinked activity → cleanup | `POST /face/detections/cleanup/v1/apply` scope all_unknowns | Admin | Include no-face and unreviewed activity in the previewed scope, confirm once with the previewed totals and abort on mismatch |
 
 ## Operations
 
@@ -431,7 +441,7 @@ These Android controls and entry paths also need regression checks.
 ## Remaining work
 
 The rows marked **Part** and **Open** form the follow-up queue. These
-groups cover all 35 rows. Each row above keeps its acceptance check.
+groups cover all 45 rows. Each row above keeps its acceptance check.
 
 | Area | Partial | Open | Next work |
 |---|---:|---:|---|
@@ -439,7 +449,7 @@ groups cover all 35 rows. Each row above keeps its acceptance check.
 | Speech and announcements | 3 | 3 | Add voice administration with consent and scoped defaults, uploads and deletion. Resolve Music Assistant targets, interruption and resume before enabling additional routes. |
 | Memory | 1 | 1 | Add separate authority for phase changes and manual consolidation. Keep the phone read and manage grants separate. |
 | Routines, excluding announcements | 5 | 0 | Complete the editor settings above, authorize binding reads and live events, and verify each additional actuator before supporting more approvals. |
-| Cameras and people | 4 | 10 | Cover the kind filter and older pages for recorded events, zone suggestions and changes, directory thumbnails, standalone creation, profile and reference photo administration, rescans and bulk cleanup. |
+| Cameras and people | 4 | 20 | Cover the kind filter and older pages for recorded events, zone suggestions and changes, directory thumbnails, standalone creation, profile and reference photo administration, rescans and bulk cleanup. The People lists' filters, selection and bulk actions (access level, photo delete, label, ignore, undo and delete of face events) need lists on the phone and paired grants: the bulk routes refuse paired phones. |
 | System | 0 | 2 | Gate provider switching on separate admin authority and explicit off-host consent. Build a bounded, authorized, redacted log stream before exposing logs. |
 
 ## Audit evidence
