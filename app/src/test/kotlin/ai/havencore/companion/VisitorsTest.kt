@@ -1125,7 +1125,7 @@ class VisitorsTest {
 }
 
 // Small synthetic doorway and visitor. No camera, gallery or external data.
-internal fun syntheticDoorway(faceOnly: Boolean = false): ByteArray {
+internal fun syntheticDoorway(faceOnly: Boolean = false, coat: String = "#E4A454"): ByteArray {
     val picture = Bitmap.createBitmap(720, 432, Bitmap.Config.ARGB_8888)
     val c = Canvas(picture)
     val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -1143,7 +1143,7 @@ internal fun syntheticDoorway(faceOnly: Boolean = false): ByteArray {
     rect(0, 295, 720, 137, "#968275")
     rect(0, 0, 60, 432, "#304453")
     rect(660, 0, 60, 432, "#304453")
-    p.color = Color.parseColor("#E4A454")
+    p.color = Color.parseColor(coat)
     c.drawRoundRect(242f, 237f, 478f, 510f, 94f, 94f, p)
     p.color = Color.parseColor("#3A4D63")
     c.drawCircle(360f, 154f, 87f, p)

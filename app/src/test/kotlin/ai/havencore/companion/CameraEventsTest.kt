@@ -15,7 +15,10 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color as AndroidColor
+import android.graphics.Paint
+import android.graphics.Path
 import android.view.WindowManager
+import androidx.compose.foundation.Canvas as Drawing
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,12 +28,15 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -45,6 +51,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.crypto.KeyGenerator
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -68,13 +75,17 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.util.ReflectionHelpers
 
 /** Hand-written events on two invented cameras. The pictures are the drawn doorway from
- * VisitorsTest, resized for the small ones, and no video is generated: the screen plays through
- * a stand-in player, and the clip reader is checked against plain numbered bytes. */
+ * VisitorsTest, resized for the small ones, and flat drawings of a yard. No video is generated:
+ * the screen plays through a stand-in player, and the clip reader is checked against plain
+ * numbered bytes. Nothing here comes from a camera. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "en-rUS-w390dp-h840dp-mdpi")
 class CameraEventsTest {
-    private class Stand(val clip: EventClip, val start: Long, play: Boolean, val failure: (EventError) -> Unit) : EventPlayer {
+    private class Stand(
+        val clip: EventClip, val start: Long, play: Boolean, val failure: (EventError) -> Unit,
+        val view: () -> ImageBitmap? = { null },
+    ) : EventPlayer {
         override var ready by mutableStateOf(true)
         override var buffering by mutableStateOf(false)
         override var playing by mutableStateOf(play)
@@ -86,7 +97,16 @@ class CameraEventsTest {
         override fun play() { playing = true }
         override fun pause() { playing = false }
         override fun seek(position: Long) { this.position = position }
-        @Composable override fun Output(zoom: EventZoom, modifier: Modifier) = Box(modifier.testTag("picture"))
+        @Composable override fun Output(zoom: EventZoom, modifier: Modifier) {
+            // Black, as a player without a picture, unless a test hands it a drawing to show.
+            val drawn = view()
+            if (drawn == null) Box(modifier.testTag("picture"))
+            else Drawing(modifier.testTag("picture")) {
+                val frame = zoom.frame()
+                drawImage(drawn, dstOffset = IntOffset(frame.left.roundToInt(), frame.top.roundToInt()),
+                    dstSize = IntSize(frame.width.roundToInt(), frame.height.roundToInt()))
+            }
+        }
         override fun close() {
             closed = true
             clip.close()
@@ -128,6 +148,8 @@ class CameraEventsTest {
     private val catVersion = "a0b1c2d3e4f50617"
     private val walkSmall get() = "/$walk/thumb.jpg?kind=subject&size=1&v=$walkVersion"
     private val catSmall = "/$cat/thumb.jpg?kind=subject&size=1&v=$catVersion"
+    /** What the stand-in player shows. Only the README's pictures set one. */
+    private var scene by mutableStateOf<ImageBitmap?>(null)
 
     private fun row(id: String, more: String) = """{"id":"$id","camera":"${id.drop(16)}",
         "started_at":"${id.substring(0, 4)}-${id.substring(4, 6)}-${id.substring(6, 8)}T${id.substring(9, 11)}:${id.substring(11, 13)}:00.250000+00:00",
@@ -206,11 +228,14 @@ class CameraEventsTest {
     }
 
     @Before fun setup() {
-        val jpeg = syntheticDoorway()
-        val face = syntheticDoorway(faceOnly = true)
+        // The verdict speaks of a blue coat.
+        val jpeg = syntheticDoorway(coat = "#4F7FB5")
+        val face = syntheticDoorway(faceOnly = true, coat = "#4F7FB5")
         // A crop around a subject is 16:9. An event without one answers with its whole view.
         val crops = mapOf("1" to sized(jpeg, 320, 180), "2" to sized(jpeg, 640, 360))
-        val views = mapOf("1" to sized(jpeg, 480, 180), "2" to sized(jpeg, 960, 360))
+        val views = mapOf("1" to drawnYard(480, 180, "cat"), "2" to drawnYard(960, 360, "cat"))
+        // The first pictures of the events from before the small ones, in the doorway's 5:3.
+        val firsts = mapOf("/$older/thumb.jpg" to drawnYard(720, 432, "car"), "/$quiet/thumb.jpg" to drawnYard(720, 432, null))
         val cert = HeldCertificate.Builder().addSubjectAlternativeName("localhost").build()
         val host = HandshakeCertificates.Builder().heldCertificate(cert).build()
         val trust = HandshakeCertificates.Builder().addTrustedCertificate(cert.certificate).build()
@@ -234,7 +259,7 @@ class CameraEventsTest {
                         val asked = server.url(path)
                         val size = asked.queryParameter("size") ?: "1"
                         val picture = when {
-                            asked.queryParameter("kind") == null -> jpeg
+                            asked.queryParameter("kind") == null -> firsts[name] ?: jpeg
                             // The server refuses anything outside its closed set before it reads a picture.
                             asked.queryParameter("kind") != "subject" || size !in crops || smallStatus == 422 ||
                                 asked.queryParameter("v")?.matches(Regex("[0-9a-f]{8,32}")) == false ->
@@ -281,7 +306,7 @@ class CameraEventsTest {
         store.save(Pairing(url, "c482f11a-605b-4e11-b5d0-06fc90728569", "Phone", "synthetic"))
         ReflectionHelpers.setField(app.container, "todayApi", TodayApi(client.build()))
         ReflectionHelpers.setField(app.container, "pairing", PairingController(store, PairingApi(client)))
-        val stand: EventPlayers = { _, clip, start, play, failure -> Stand(clip, start, play, failure).also(players::add) }
+        val stand: EventPlayers = { _, clip, start, play, failure -> Stand(clip, start, play, failure) { scene }.also(players::add) }
         ReflectionHelpers.setField(app.container, "eventPlayers", stand)
         runBlocking {
             settings.update(url, "Phone")
@@ -396,7 +421,8 @@ class CameraEventsTest {
         ui.onNodeWithText("Notable").assertIsDisplayed()
         ui.onNodeWithText("Someone walked up to the door and waited.").assertIsDisplayed()
         ui.onNodeWithText("person · vehicle · at the door · on the property").assertIsDisplayed()
-        until { slots("Event picture · person").isNotEmpty() }
+        // Both whole views below the walk are in before the list is drawn: the cat's and the car's.
+        until { slots("Event picture · person").size == 1 && slots("Event picture").size == 2 }
         render("list")
         assertEquals("?quiet=false&limit=30", paths().first())
         // The quiet event stays hidden, as on the dashboard, and the share's event asks for no picture.
@@ -1102,6 +1128,40 @@ class CameraEventsTest {
         render("tablet")
     }
 
+    /** The README's pictures, at two pixels per dp: the list, the walk paused on its walker and
+     * the walker's highlighted card. Only here the stand-in player shows a picture: a drawn 32:9
+     * view laid out to fit the invented boxes, path and zones. It is a drawing, not a recording,
+     * and says nothing about how the overlay sits on a real clip. */
+    @Test @Config(qualifiers = "en-rUS-w390dp-h840dp-xhdpi")
+    fun drawnViewForTheReadme() = open {
+        fun show(walkerLeft: Float) {
+            val jpeg = drawnPanorama(walkerLeft)
+            scene = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size).asImageBitmap()
+        }
+        fun clock(text: String) {
+            shadowOf(android.os.Looper.getMainLooper()).idleFor(300, java.util.concurrent.TimeUnit.MILLISECONDS)
+            until { ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+        }
+        await("Taylor")
+        until { slots("Event picture · person").size == 1 && slots("Event picture").size == 2 }
+        render("readme-list")
+        show(0.2f)
+        tap("Taylor")
+        awaitClip()
+        until { ui.onAllNodesWithText("Boxes").fetchSemanticsNodes().isNotEmpty() }
+        val player = players.single()
+        // Six seconds in, the walker's box lies between x 0.2 and 0.3 of the picture.
+        player.pause()
+        player.seek(6000)
+        until { inked(0.20f, 0.55f, walker) }
+        clock("0:06")
+        shown("Face picture · Taylor")
+        render("readme-event")
+        tapCard("17 s in view · in 2 joined pieces")
+        await("Highlighted in the clip")
+        render("readme-subject")
+    }
+
     @Test fun clipReaderAsksForRangesAndStopsOnRefusal() {
         val api = PairingApi(client).events(store.read()!!)
         val clip = api.clip(walk)
@@ -1184,4 +1244,102 @@ class CameraEventsTest {
         assertFalse(zoom.zoomed)
         assertEquals(0f, zoom.frame().left, 0.5f)
     }
+}
+
+/** A flat drawing in the doorway's colours. Places are shares of the picture, so one drawing
+ * serves every size. Nothing here comes from a camera. */
+private class Sketch(val width: Int, val height: Int) {
+    private val picture = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    private val canvas = Canvas(picture)
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    fun fill(color: String) = canvas.drawColor(AndroidColor.parseColor(color))
+
+    /** A closed shape through x, y pairs. */
+    fun area(color: String, vararg points: Float) {
+        paint.color = AndroidColor.parseColor(color)
+        val path = Path()
+        for (at in points.indices step 2) {
+            if (at == 0) path.moveTo(points[at] * width, points[at + 1] * height)
+            else path.lineTo(points[at] * width, points[at + 1] * height)
+        }
+        path.close()
+        canvas.drawPath(path, paint)
+    }
+
+    fun oval(color: String, left: Float, top: Float, right: Float, bottom: Float) {
+        paint.color = AndroidColor.parseColor(color)
+        canvas.drawOval(left * width, top * height, right * width, bottom * height, paint)
+    }
+
+    /** A box with corners rounded by a share of its smaller side. */
+    fun box(color: String, left: Float, top: Float, right: Float, bottom: Float, round: Float = 0f) {
+        paint.color = AndroidColor.parseColor(color)
+        val radius = minOf((right - left) * width, (bottom - top) * height) * round
+        canvas.drawRoundRect(left * width, top * height, right * width, bottom * height, radius, radius, paint)
+    }
+
+    fun jpeg(): ByteArray = ByteArrayOutputStream().also { picture.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
+}
+
+/** A yard behind a fence with a path, and a cat or a parked car in its middle, or nothing. */
+private fun drawnYard(width: Int, height: Int, subject: String?): ByteArray = Sketch(width, height).run {
+    // Sizes of the subject are shares of the height, so it keeps its shape in a wide view.
+    val unit = height.toFloat() / width
+    fill("#C9DCE4")
+    for (x in listOf(0.04f, 0.2f, 0.33f, 0.52f, 0.7f, 0.84f, 0.97f)) oval("#275451", x - 0.5f * unit, 0.06f, x + 0.5f * unit, 0.5f)
+    box("#968275", 0f, 0.3f, 1f, 0.42f)
+    box("#679985", 0f, 0.42f, 1f, 1f)
+    area("#B6A99B", 0.6f, 0.42f, 0.68f, 0.42f, 0.9f, 1f, 0.66f, 1f)
+    when (subject) {
+        "cat" -> {
+            val x = 0.44f
+            area("#3A4D63", x - 0.3f * unit, 0.74f, x - 0.42f * unit, 0.5f, x - 0.36f * unit, 0.49f, x - 0.22f * unit, 0.7f)
+            oval("#3A4D63", x - 0.3f * unit, 0.62f, x + 0.22f * unit, 0.82f)
+            box("#3A4D63", x - 0.2f * unit, 0.76f, x - 0.14f * unit, 0.92f, 0.5f)
+            box("#3A4D63", x + 0.08f * unit, 0.76f, x + 0.14f * unit, 0.92f, 0.5f)
+            oval("#3A4D63", x + 0.14f * unit, 0.5f, x + 0.34f * unit, 0.7f)
+            area("#3A4D63", x + 0.16f * unit, 0.56f, x + 0.17f * unit, 0.44f, x + 0.24f * unit, 0.52f)
+            area("#3A4D63", x + 0.25f * unit, 0.52f, x + 0.31f * unit, 0.44f, x + 0.33f * unit, 0.56f)
+        }
+        "car" -> {
+            val x = 0.4f
+            box("#304453", x - 0.42f * unit, 0.46f, x + 0.3f * unit, 0.7f, 0.3f)
+            box("#C9DCE4", x - 0.36f * unit, 0.5f, x - 0.08f * unit, 0.64f, 0.2f)
+            box("#C9DCE4", x - 0.02f * unit, 0.5f, x + 0.24f * unit, 0.64f, 0.2f)
+            box("#E4A454", x - 0.7f * unit, 0.62f, x + 0.7f * unit, 0.84f, 0.35f)
+            oval("#304453", x - 0.52f * unit, 0.74f, x - 0.28f * unit, 0.98f)
+            oval("#304453", x + 0.28f * unit, 0.74f, x + 0.52f * unit, 0.98f)
+        }
+    }
+    jpeg()
+}
+
+/** A camera's 32:9 view of a street, a lawn and a driveway, for the README's pictures of the walk.
+ * It is laid out to fit that event's invented overlay: the kerb along the line from 0.15 to 0.2,
+ * the car in its box on the driveway and the walker in a box that starts at [walkerLeft]. */
+private fun drawnPanorama(walkerLeft: Float): ByteArray = Sketch(1920, 540).run {
+    val unit = height.toFloat() / width
+    fill("#C9DCE4")
+    for (x in listOf(0.03f, 0.11f, 0.24f, 0.36f, 0.47f, 0.61f, 0.72f, 0.86f, 0.95f)) oval("#275451", x - 0.2f * unit, 0.01f, x + 0.2f * unit, 0.16f)
+    area("#968275", 0f, 0.08f, 1f, 0.1f, 1f, 0.2f, 0f, 0.15f)
+    area("#679985", 0f, 0.15f, 1f, 0.2f, 1f, 1f, 0f, 1f)
+    // The path the walker takes, the step at the door and the driveway with the parked car.
+    box("#B6A99B", 0f, 0.74f, 0.8f, 0.88f)
+    box("#968275", 0.7f, 0.68f, 0.81f, 0.94f, 0.1f)
+    area("#B6A99B", 0.83f, 0.19f, 0.9f, 0.195f, 1f, 0.6f, 1f, 1f, 0.78f, 1f)
+    for ((x, y) in listOf(0.05f to 0.44f, 0.46f to 0.36f, 0.57f to 0.52f)) oval("#275451", x - 0.14f * unit, y, x + 0.14f * unit, y + 0.2f)
+    box("#304453", 0.868f, 0.41f, 0.932f, 0.56f, 0.25f)
+    box("#C9DCE4", 0.876f, 0.435f, 0.924f, 0.52f, 0.2f)
+    box("#3A4D63", 0.853f, 0.51f, 0.947f, 0.68f, 0.25f)
+    box("#304453", 0.86f, 0.64f, 0.878f, 0.7f, 0.3f)
+    box("#304453", 0.922f, 0.64f, 0.94f, 0.7f, 0.3f)
+    oval("#E4A454", 0.862f, 0.55f, 0.876f, 0.59f)
+    oval("#E4A454", 0.924f, 0.55f, 0.938f, 0.59f)
+    val x = walkerLeft + 0.05f
+    box("#304453", x - 0.085f * unit, 0.64f, x - 0.015f * unit, 0.8f, 0.3f)
+    box("#304453", x + 0.015f * unit, 0.64f, x + 0.085f * unit, 0.8f, 0.3f)
+    box("#4F7FB5", x - 0.105f * unit, 0.43f, x + 0.105f * unit, 0.69f, 0.45f)
+    oval("#3A4D63", x - 0.06f * unit, 0.31f, x + 0.06f * unit, 0.43f)
+    jpeg()
 }
