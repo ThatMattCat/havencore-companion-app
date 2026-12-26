@@ -26,6 +26,38 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **Camera notifications on the phone, 2026-12-26 UTC.** The phone
+  side of the server's camera event notifications, on branch
+  `camera-notifications`. The server has them switched off and no phone
+  holds the permission, so every route answers 403 today and the app
+  shows that as its normal state.
+  - A `camera_hint` carries an id only. The app fetches the
+    notification over the
+    [paired routes](wire-protocol.md#paired-camera-notifications) and
+    posts one Android notification per visit, replaced and sounded once
+    more on an escalation. Registration uses the reminder endpoint and
+    its answer is the catch-up on start, foreground and a returning
+    network. Opening or swiping marks it seen, with a retry job.
+  - The bell on the Events list opens the last seven days, and
+    Settings has a [Camera notifications](phone-guide.md#camera-notifications)
+    card: the phone's switch, lock-screen content, Android's channel
+    settings and the status of the permission and of push. See the
+    [design notes](mobile-design.md#camera-notifications).
+  - Kept on the phone: ids, times, a visit hash, a level number and
+    unsent seen ids. No sentence, camera, event id or picture is
+    stored or logged.
+  - `events-list.png` and the README's list picture were drawn again
+    because the list gained the bell.
+  - The debug build and all 475 unit tests passed (440 before). An
+    earlier full run had one timeout in `SpeakerTest`, which passed
+    alone, and one `CameraEventsTest` run failed once in its stand-in
+    server's shutdown and passed when repeated. Lint reported 46
+    warnings and no errors, as before. `check-mobile-coverage.py`
+    passed with one more native row, one more dashboard-only row and
+    one more companion setting.
+  - Not installed and not run on a device. No hint, notification, sound
+    or lock screen has been seen on a phone. The tests use invented
+    notifications and a stand-in server.
 - **README and camera pictures, 2026-12-26 UTC.** The README describes
   [Camera events](../README.md#camera-events) and no longer says the
   removed screens will be rebuilt. Apart from one caption, no screen

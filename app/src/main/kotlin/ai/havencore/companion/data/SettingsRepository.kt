@@ -36,6 +36,8 @@ class SettingsRepository(context: Context) {
     private val keyDynamicColor = booleanPreferencesKey("dynamic_color")
     private val keyEventLayers = intPreferencesKey("event_overlay_layers")
     private val keyThemeMode = stringPreferencesKey("theme_mode")
+    private val keyCameraNotify = booleanPreferencesKey("camera_notify_enabled")
+    private val keyCameraNotifyLock = booleanPreferencesKey("camera_notify_lock_content")
     private val keyCompanionCameraTakePhotoEnabled =
         booleanPreferencesKey("companion_camera_take_photo_enabled")
     private val keyCompanionCameraIdentifyEnabled =
@@ -125,6 +127,21 @@ class SettingsRepository(context: Context) {
 
     suspend fun setEventLayers(bits: Int) {
         store.edit { prefs -> prefs[keyEventLayers] = bits }
+    }
+
+    /** Whether this phone posts camera notifications at all. The owner's permission on the
+     * server is separate, and off there by default. */
+    val cameraNotifyFlow: Flow<Boolean> = store.data.map { prefs -> prefs[keyCameraNotify] ?: true }
+
+    suspend fun setCameraNotify(on: Boolean) {
+        store.edit { prefs -> prefs[keyCameraNotify] = on }
+    }
+
+    /** Whether a camera notification shows its sentence and picture on a locked screen. */
+    val cameraNotifyLockFlow: Flow<Boolean> = store.data.map { prefs -> prefs[keyCameraNotifyLock] ?: false }
+
+    suspend fun setCameraNotifyLock(on: Boolean) {
+        store.edit { prefs -> prefs[keyCameraNotifyLock] = on }
     }
 
     val themeModeFlow: Flow<ThemeMode> = store.data.map { prefs ->

@@ -783,6 +783,86 @@ and end of a clip on each camera shape, again after a seek, when
 zoomed in and in full screen, and that it does not trail the picture
 while playing.
 
+### Camera notifications
+
+2026-12-26 · Built and rendered from tests with invented notifications.
+None of it has run on a phone yet: no hint has been received, no
+Android notification has been seen and no sound has been heard. The
+server has notifications switched off and no phone holds the
+permission.
+
+A bell beside **Refresh** on the Events list opens the history of what
+this phone was told about. It is an icon so that the list keeps its
+room for events. **Settings** has a **Camera notifications** card on a
+personal phone. Neither exists in wall-display mode.
+
+| History | Not allowed yet | Settings |
+|---|---|---|
+| ![The notification history: a porch visit marked Concern and New that says Now a concern (was notable), with two more events since and the earlier Notable notification beneath, then a Notable cat in the yard and a Test](mobile-design/notices-list.png) | ![The history for a phone the owner has not allowed: a lock, Not turned on for this phone, and where the owner turns it on](mobile-design/notices-denied.png) | ![The Camera notifications card: Notify on this phone on, the lock-screen switch off, Sound and importance, the owner has allowed this phone, and a warning that push is not set up](mobile-design/notices-settings.png) |
+
+- **Android notification.** One per visit. The title is the camera's
+  name and the level, "Porch · Concern". An escalation reads "Porch ·
+  Now a concern (was notable)" and replaces the visit's notification.
+  The text is the verdict sentence, then "and 2 more events since"
+  when later events joined the visit. The subject's small picture is
+  the large icon, and there is none when it cannot be fetched. The
+  time is when the event started. **Camera: concern** is a high-importance channel and
+  **Camera: notable** a default one, so Android's own settings decide
+  sound, vibration and Do Not Disturb. A dashboard test goes to the
+  notable channel as "Test · Camera notifications". There are no
+  action buttons.
+- **Lock screen.** Private by default: a locked phone shows "Camera
+  event at home" and nothing else. The card's second switch shows the
+  whole notification instead.
+- **Tap.** Opens Camera events at that event after the usual unlock. A
+  deleted event or a withdrawn camera opens the list with a warning
+  line. A test opens the history.
+- **History.** Newest first, one card per visit. The card shows the
+  level, **New** until it is seen, the camera, the home's own time,
+  what changed on an escalation, the sentence, the count of later
+  events and one line for each earlier notification of the visit. A
+  tap opens the newest event of the visit and marks the visit seen.
+  **Mark all as seen** is at the end while anything is new. Loading,
+  empty, the camera service away, an older server and a rejected
+  pairing each have a state. A banner says when this phone's switch is
+  off or Android refuses notifications, with **Allow** to ask.
+- **Not allowed yet** is the state of every phone today. It names the
+  dashboard page where the owner turns it on and offers nothing to
+  press, because the phone cannot grant itself.
+- **Settings card.** The phone's own switch, the lock-screen switch,
+  a button to Android's channel settings and two status lines: what
+  the server last said about the permission, and whether a push can
+  reach this phone. Without push it says notifications arrive only
+  when the app is opened. Turning the switch on asks for Android's
+  notification permission there, and a refusal is explained with a
+  link to the system settings.
+
+[CameraNoticeScreensTest](../app/src/test/kotlin/ai/havencore/companion/CameraNoticeScreensTest.kt)
+draws these into `app/build/reports/notices/` as `list.png`,
+`denied.png`, `settings.png`, `empty.png`, `settings-denied.png`,
+`settings-android-denied.png` and, at 320 × 680 dp dark with 130%
+text, `narrow.png`. The two cameras and the sentences are invented and
+the picture is the drawn doorway.
+[CameraNotificationsTest](../app/src/test/kotlin/ai/havencore/companion/CameraNotificationsTest.kt)
+covers what cannot be drawn: hints, pickup, every refusal, one
+notification per visit, one sound per visit and level, expiry,
+catch-up, seen marks and their retry, registration and withdrawal,
+channels, lock-screen visibility, a refused Android permission, what
+reaches the disk and a process that dies between hint and pickup.
+`CameraEventsTest` covers the tap: the event, a gone event, a
+withdrawn camera, a locked phone, a tap while the app is open, a test
+and the shared display.
+
+Check on the owner's phone once the owner has switched notifications
+on: that a hint arrives with the app closed and after a restart, how
+long it takes, the sound and vibration of each channel, that a second
+hint for the same visit does not sound again and an escalation does
+once, the picture's size in the collapsed and expanded notification,
+the lock screen in both settings, the unlock before the event opens,
+a swipe marking it seen on the dashboard, Do Not Disturb, battery
+saving and the distributor being killed, TalkBack on the history and
+the card, and the dashboard's test button.
+
 ### Removed camera screens
 
 Camera rules, camera alerts, camera setup and camera visits (CAM-08

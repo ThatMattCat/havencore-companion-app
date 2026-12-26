@@ -81,6 +81,20 @@ class SettingsViewModel(
         viewModelScope.launch { repo.setThemeMode(mode) }
     }
 
+    val cameraNotify: StateFlow<Boolean> =
+        repo.cameraNotifyFlow.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    fun setCameraNotify(on: Boolean) {
+        viewModelScope.launch { repo.setCameraNotify(on) }
+    }
+
+    val cameraNotifyLock: StateFlow<Boolean> =
+        repo.cameraNotifyLockFlow.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun setCameraNotifyLock(on: Boolean) {
+        viewModelScope.launch { repo.setCameraNotifyLock(on) }
+    }
+
     val companionCameraTakePhotoEnabled: StateFlow<Boolean> =
         repo.companionCameraTakePhotoEnabledFlow.stateIn(
             scope = viewModelScope,

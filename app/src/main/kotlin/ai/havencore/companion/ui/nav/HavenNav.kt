@@ -139,6 +139,15 @@ fun HavenNav(
         }
     }
 
+    // A tapped camera notification. Home hosts the Camera events screen, which takes the link
+    // from the container once the phone is unlocked. A shared display drops it.
+    val noticeLink by container.noticeLink.collectAsState()
+    LaunchedEffect(noticeLink, sharedDisplay) {
+        if (noticeLink == null) return@LaunchedEffect
+        if (sharedDisplay || start != "home") container.noticeLink.value = null
+        else runCatching { nav.popBackStack("home", inclusive = false) }
+    }
+
     // Kiosk / wake-word hand-off. When the foreground service launches us
     // with a capture path, navigate straight to chat — resuming the last
     // session if there is one, otherwise starting a fresh session. The
@@ -199,6 +208,7 @@ private fun HavenRoutes(
             SettingsScreen(
                 initialSetup = start == "settings" && nav.previousBackStackEntry == null,
                 pairing = if (sharedDisplay) null else container.pairing,
+                notices = if (sharedDisplay) null else container.cameraNotices,
                 vm = vm,
                 onBack = {
                     if (nav.previousBackStackEntry != null) {
@@ -224,6 +234,7 @@ private fun HavenRoutes(
                 )
                 TodayScreen(
                     vm = vm,
+                    noticeLink = container.noticeLink,
                     onHistory = { nav.navigate("history") },
                     onDraft = { reviewedDraft.value = it },
                     onNew = { voice ->

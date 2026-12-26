@@ -5,6 +5,7 @@ import ai.havencore.companion.R.string as S
 import ai.havencore.companion.pairing.EventRow
 import ai.havencore.companion.pairing.EventVerdict
 import ai.havencore.companion.ui.components.*
+import ai.havencore.companion.ui.theme.DashboardIcons
 import ai.havencore.companion.ui.theme.HavenTokens
 import ai.havencore.companion.ui.theme.HavenTokens.Spacing as Space
 import android.app.Activity
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +45,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -176,8 +179,32 @@ internal fun CameraEvents(origin: String, id: String, switch: (Destination) -> U
             }
         }
     }
+    // The notification history replaces the list while it is open. It is asked for each time.
+    var history by rememberSaveable { mutableStateOf(false) }
+    val notices = remember(origin, id) {
+        NoticeSession(scope, origin, id, app.pairing, app.settings, lock) { ids -> app.cameraNotices.seen(ids) }
+    }
+    val listed = history && visible && session.failure == null
+    DisposableEffect(notices, listed) {
+        if (listed) notices.start()
+        onDispose { notices.stop() }
+    }
+    // A tapped notification waits until the phone is unlocked and the screen is showing.
+    val link by app.noticeLink.collectAsStateWithLifecycle()
+    LaunchedEffect(link, visible) {
+        val wanted = link ?: return@LaunchedEffect
+        if (!visible) return@LaunchedEffect
+        app.noticeLink.value = null
+        // A test has no event behind it. It is in the history.
+        history = wanted.event == null
+        if (wanted.event != null) session.inspect(wanted.event, linked = true)
+    }
     if (!visible) return
     BackHandler(session.open != null) { session.dismiss() }
+    BackHandler(history && session.open == null) {
+        history = false
+        session.acknowledge()
+    }
     // Kept here so that closing an event returns to the same place in the list.
     val place = rememberLazyListState()
     Column {
@@ -189,24 +216,36 @@ internal fun CameraEvents(origin: String, id: String, switch: (Destination) -> U
                     Icons.Rounded.Lock, label(S.today_refresh))
             }
             session.open != null -> EventDetail(session)
+            history -> NoticeList(notices, session.notice, {
+                history = false
+                session.acknowledge()
+            }, session::touch) { event -> session.inspect(event, linked = true) }
             !session.loaded -> LoadingState()
-            else -> EventList(session, place)
+            else -> EventList(session, place) {
+                session.acknowledge()
+                history = true
+            }
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EventList(session: EventSession, place: LazyListState) {
+private fun EventList(session: EventSession, place: LazyListState, notifications: () -> Unit) {
     PullToRefreshBox(session.loading, { session.refresh() }, Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), place, contentPadding = PaddingValues(bottom = Space.lg),
             verticalArrangement = Arrangement.spacedBy(Space.md)) {
             item(key = "head") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SectionTitle(S.evt_heading, Modifier.weight(1f))
+                    // What this phone was told about. The list keeps its room for events.
+                    IconButton(onClick = notifications) {
+                        Icon(DashboardIcons.Bell, label(S.note_entry), Modifier.size(Space.xl))
+                    }
                     RefreshButton(session.loading) { session.refresh() }
                 }
                 Caption(label(S.evt_source))
+                session.notice?.let { Banner(BannerSeverity.Warning, label(it), Modifier.padding(vertical = Space.sm)) }
                 EventFilters(session)
             }
             if (session.rows.isEmpty() && !session.loading) item(key = "none") {

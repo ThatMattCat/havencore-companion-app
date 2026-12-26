@@ -1,6 +1,8 @@
 package ai.havencore.companion
 
 import ai.havencore.companion.data.ThemeMode
+import ai.havencore.companion.pairing.eventId
+import ai.havencore.companion.push.CameraNotifier
 import ai.havencore.companion.push.PushNotifier
 import ai.havencore.companion.ui.kiosk.KioskScreen
 import ai.havencore.companion.ui.components.PersonalAudio
@@ -37,7 +39,10 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         val app = (application as HavenCoreApp).container
-        if (!app.display.active.value) app.reminders.refresh()
+        if (!app.display.active.value) {
+            app.reminders.refresh()
+            app.cameraNotices.refresh()
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -61,6 +66,7 @@ class MainActivity : ComponentActivity() {
             consumeWakeExtras(intent)
             consumeSessionExtra(intent)
             consumeDraft(intent)
+            consumeNotice(intent)
         }
         setContent {
             val dynamicColor by app.container.settings.dynamicColorFlow
@@ -105,6 +111,20 @@ class MainActivity : ComponentActivity() {
         consumeWakeExtras(intent)
         consumeSessionExtra(intent)
         consumeDraft(intent)
+        consumeNotice(intent)
+    }
+
+    /** A tapped camera notification. It is marked seen and its event is handed to the Camera
+     * events screen, which opens it once the phone is unlocked. A test has no event. */
+    private fun consumeNotice(intent: Intent?) {
+        val id = intent?.getStringExtra(CameraNotifier.EXTRA_NOTICE) ?: return
+        val event = intent.getStringExtra(CameraNotifier.EXTRA_EVENT)
+        intent.removeExtra(CameraNotifier.EXTRA_NOTICE)
+        intent.removeExtra(CameraNotifier.EXTRA_EVENT)
+        if (kioskActive.value) return
+        val app = (application as HavenCoreApp).container
+        app.cameraNotices.seen(listOf(id))
+        app.noticeLink.value = NoticeLink(id, event?.takeIf { runCatching { eventId(it) }.isSuccess })
     }
 
     private fun consumeDraft(intent: Intent?) {

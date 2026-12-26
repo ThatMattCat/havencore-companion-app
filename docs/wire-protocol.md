@@ -346,10 +346,11 @@ The paired visit history, camera rules, camera setup and camera alert
 routes were removed from the server and this app on 2026-12-24, with the
 shadow camera service that fed them. That covers `visits/*`,
 `camera-rules*`, `camera-setup*`, `camera-alerts*` and
-`display/{assignment}/camera-alerts*` under `/api/companion/pairing`, and
-the `camera_hint` push type. The app ignores a stray `camera_hint`.
+`display/{assignment}/camera-alerts*` under `/api/companion/pairing`.
 Playback returned on 2026-12-25 as [paired camera events](#paired-camera-events).
-Rules and alerts are not rebuilt. [Household alerts](#household-alerts) and
+The `camera_hint` push type returned on 2026-12-26 with a new meaning, for
+[paired camera notifications](#paired-camera-notifications). The old
+rules and alert screens are not rebuilt. [Household alerts](#household-alerts) and
 [current snapshots](#paired-cameras-and-people) are unchanged.
 
 ## Paired camera events
@@ -448,6 +449,99 @@ has every field and status. `EventApi` is the only client.
   paired one load nothing.
 - **Not in the contract.** No writes and no live frame. The overlay
   carries no detector scores, track ids, join evidence or area ids.
+
+## Paired camera notifications
+
+A personal phone can be told when a recorded event is judged notable or
+a concern. The server decides who is told and when. It is **off by
+default on the server**, and each phone needs the owner's **Camera
+notifications** permission. Until both are on, every route below
+answers 403 `notify_access_required`, which the app shows as the normal
+state. The server side is described in the server repository's
+`docs/api-reference.md` (camera notifications).
+
+- **Routes.** All under `/api/companion/pairing`, HTTPS, the device
+  bearer, `Cache-Control: no-store`, no redirects.
+  - `POST camera-notifications` with `{"endpoint": "<url>"}` or
+    `{"endpoint": null}` registers or withdraws where hints go. It
+    answers `{"notifications": [...], "push": true|false}`: what this
+    phone has not seen and may still show, newest first. `push` is
+    false when the address is not on the server's push origin or was
+    withdrawn.
+  - `GET camera-notifications?limit=50` lists the last seven days for
+    the history. `GET camera-notifications/{id}` returns one.
+  - `POST camera-notifications/seen` with `{"ids": [...]}` is the only
+    write. Nothing else about an event can be changed from a
+    notification.
+- **Fields the app reads.** `id`, `kind` (`first`, `escalation` or
+  `test`), `visit`, `event`, `camera`, `camera_name`, `started_at`,
+  `level`, `previous_level`, `sentence`, `more`, `thumb`, `created_at`,
+  `expires_at` and `seen_at`. A row without a valid `id`, `created_at`
+  or `expires_at`, or with an unknown kind or level, is dropped and the
+  rest are used. `thumb` is used only when it is the paired
+  `camera-events/{event}/thumb.jpg?kind=subject&size=1&v=<version>`
+  address of the row's own event. Any other address is ignored, so a
+  picture never comes from another host.
+- **Hint.** `{"type":"camera_hint","id":"<uuid>"}` arrives through
+  UnifiedPush like a [reminder hint](#optional-phone-pairing). The app
+  trusts none of it: it asks `GET camera-notifications/{id}` with the
+  paired credential. A hint with another type, without a lowercase UUID
+  or for an id already handled does nothing. A 404 for the hinted id
+  runs the catch-up instead.
+- **Registration and catch-up.** The app posts its endpoint when the
+  app starts, when it comes to the foreground, when a network returns,
+  and whenever the pairing, the UnifiedPush endpoint, the alerts switch
+  or this phone's camera-notification switch changes. The endpoint is
+  the same one reminders use. It is `null` while alerts are off or
+  UnifiedPush is not set up, so the server sends no hint and the answer
+  still brings what was missed. Turning this phone's switch off, and
+  **Forget** on this phone, post `null` before anything is cleared.
+- **One notification per visit.** The Android tag is a hash of the
+  pairing id and `visit`, with one fixed id. An `escalation` replaces
+  the posted notification of its visit and alerts once more. Sound and
+  vibration happen at most once per visit and level: a later row alerts
+  only if its level is above the highest this phone already alerted for
+  on that visit. When a catch-up brings several, only the gravest and
+  then newest makes a sound. A row past `expires_at` is never posted
+  and stays in the history. `more` above zero adds "and N more events
+  since".
+- **Android.** Channel `havencore_camera_concern` (high importance) or
+  `havencore_camera_notable` (default importance, also used for tests,
+  which are titled "Test"). The title is the camera's name and the
+  level in words, the text is `sentence`, the time is `started_at`, and
+  the picture is the row's `thumb` fetched over the paired route, or
+  none. Visibility is private with the public text "Camera event at
+  home" unless the phone's lock-screen switch is on. The notification
+  is local only and is not bridged to a watch.
+- **Tap, swipe and seen.** A tap opens Camera events at `event` after
+  the usual unlock. If the event answers 403, 404 or 410 the list
+  opens with "That event is no longer available". Opening, swiping
+  away, opening its row in the history and **Mark all as seen** queue
+  the id on disk and post it to `seen`, together with the earlier ids
+  of the same visit that the notification replaced. A failed post is retried by a
+  persisted job that waits for a network, and at the next catch-up.
+- **Refusals.** 401 cancels every camera notification and clears the
+  ledger. 403 cancels every camera notification. 404, 405, 501 or an
+  HTML reply on registration means a server from before these routes.
+  After any of these, hints are ignored until the app is next opened or
+  comes to the foreground, when it asks once more. 422, 502, 503, a timeout and
+  unreadable JSON change nothing and are tried again at the next
+  catch-up. After each successful registration any posted camera
+  notification that the answer no longer lists is cancelled. That
+  covers a deleted event, a withdrawn camera and an expired row.
+- **What stays on the phone.** One file in the no-backup directory,
+  `camera-notices.v1`: the pairing id and, per notification id, its
+  created and expiry times, the visit hash, the level as a number and
+  whether it alerted, plus the ids of seen marks not yet sent. No
+  sentence, camera, event id or picture is written to disk or to the
+  log. Those live in memory and in the posted notification. The file
+  and all posted camera notifications are cleared on revocation, on
+  **Forget** and when another pairing replaces this one.
+  Wall-display mode registers nothing, posts nothing and cancels what
+  is posted.
+- **Not in the contract.** The phone cannot choose levels, cameras or
+  quiet hours, cannot snooze and cannot ask for a test. Those are on
+  the dashboard under Cameras, Settings, Notifications.
 
 ## Paired routines
 
@@ -1096,6 +1190,12 @@ app release.
 - `session_id` is opaque; the app does not validate before using it as
   a deep-link parameter (the chat screen's cold-resume path 404s
   gracefully if the session is gone).
+- Two types carry no content and never become a notification by
+  themselves. `reminder_hint` runs the paired reminder check and
+  `camera_hint` with an `id` runs the
+  [camera notification pickup](#paired-camera-notifications). A
+  `camera_hint` without a valid id, and any other type with neither a
+  title nor a body, is ignored.
 
 ### Tap-through
 

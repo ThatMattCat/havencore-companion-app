@@ -6,6 +6,7 @@ import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.unifiedpush.android.connector.FailedReason
 import org.unifiedpush.android.connector.MessagingReceiver
 import org.unifiedpush.android.connector.data.PushEndpoint
@@ -16,23 +17,32 @@ class PushReceiver : MessagingReceiver() {
     override fun onMessage(context: Context, message: PushMessage, instance: String) {
         val app = (context.applicationContext as HavenCoreApp).container
         if (app.display.active.value) return
-        val parsed = parsePushPayload(message.content).getOrElse { e ->
-            Log.w("Push:Recv", "malformed push payload: ${e.message}")
-            return
-        }
-        // Older servers may still send camera hints. They carry no content to show.
-        if (parsed.type == "camera_hint") return
-        if (parsed.type == "reminder_hint") {
-            val pending = goAsync()
-            CoroutineScope(Dispatchers.IO).launch {
-                try {
-                    app.reminders.sync()
-                } finally {
-                    pending.finish()
+        when (val route = routePush(message.content)) {
+            // Nothing of the payload is logged: a malformed one may hold anything.
+            PushRoute.Ignore -> Log.w("Push:Recv", "ignored a push that is not for this app")
+            PushRoute.Reminder -> {
+                val pending = goAsync()
+                CoroutineScope(Dispatchers.IO).launch {
+                    try {
+                        app.reminders.sync()
+                    } finally {
+                        pending.finish()
+                    }
                 }
             }
-        } else {
-            app.pushNotifier.notify(parsed)
+            is PushRoute.Camera -> {
+                val pending = goAsync()
+                val work = app.cameraNotices.onHint(route.id)
+                CoroutineScope(Dispatchers.IO).launch {
+                    try {
+                        // The broadcast may be held for about ten seconds. The fetch goes on after it.
+                        withTimeoutOrNull(9_000) { work.join() }
+                    } finally {
+                        pending.finish()
+                    }
+                }
+            }
+            is PushRoute.General -> app.pushNotifier.notify(route.payload)
         }
     }
 

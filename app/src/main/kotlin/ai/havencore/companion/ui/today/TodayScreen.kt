@@ -29,7 +29,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ai.havencore.companion.NoticeLink
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -45,6 +48,7 @@ internal fun TodayScreen(
     onResume: (String) -> Unit,
     onSettings: () -> Unit,
     conversations: @Composable (back: () -> Unit) -> Unit,
+    noticeLink: StateFlow<NoticeLink?> = MutableStateFlow(null),
 ) {
     val state by vm.dashboard.collectAsStateWithLifecycle()
     val data = state ?: return LoadingState()
@@ -57,7 +61,7 @@ internal fun TodayScreen(
     var openingChat by remember(data) { mutableStateOf(false) }
     key(data.url) {
         DashboardScreen(data, pins, { item, first -> vm.editPin(data.url, item, first) },
-            onHistory, onDraft, onResume, onSettings, conversations) { voice ->
+            onHistory, onDraft, onResume, onSettings, conversations, noticeLink) { voice ->
             if (!openingChat) scope.launch(Dispatchers.Main.immediate) {
                 openingChat = true
                 try {
@@ -82,10 +86,19 @@ private fun DashboardScreen(
     onResume: (String) -> Unit,
     onSettings: () -> Unit,
     conversations: @Composable (back: () -> Unit) -> Unit,
+    noticeLink: StateFlow<NoticeLink?>,
     onNew: (Boolean) -> Unit,
 ) {
     var tab by rememberSaveable { mutableStateOf(Destination.Home) }
     var details by rememberSaveable { mutableStateOf(listOf<Destination>()) }
+    // A tapped camera notification opens Camera events, which then opens its event.
+    val link by noticeLink.collectAsStateWithLifecycle()
+    LaunchedEffect(link) {
+        if (link != null) {
+            tab = Destination.Home
+            details = listOf(Destination.CameraEvents)
+        }
+    }
     val pages = rememberSaveableStateHolder()
     val browser = dashboardLink(data.url)
     val focus = LocalFocusManager.current

@@ -289,6 +289,8 @@ internal class PairingApi(builder: OkHttpClient.Builder = OkHttpClient.Builder()
 
     fun events(saved: Pairing) = EventApi(client, saved)
 
+    fun notices(saved: Pairing) = NoticeApi(client, saved)
+
     fun automations(saved: Pairing) = AutomationApi(client, saved)
 
     fun memory(saved: Pairing) = MemoryApi(client, saved)
