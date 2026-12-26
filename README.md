@@ -50,8 +50,6 @@ that one run or decline it.
 
 The [phone guide](docs/phone-guide.md) explains which features need
 owner permission. Available studios depend on which services you run.
-Visit history, camera rules, camera setup and camera alerts were removed
-on 2026-12-24 and will be rebuilt on the server's camera events API.
 
 | Screen | What you can do |
 | --- | --- |
@@ -61,9 +59,39 @@ on 2026-12-24 and will be rebuilt on the server's camera events API.
 | [Devices](docs/phone-guide.md#rooms-and-favorites) | Star favorite Home Assistant devices. Adjust lights and fans, toggle switches or type a room request, then check the reported state. |
 | [Routines](docs/phone-guide.md#routines) | Manage schedules, inspect past runs and create private reminders with **Done** and **Snooze**. |
 | [Memory](docs/phone-guide.md#memory) | Search episodes, trace a summary to its sources and choose which facts Selene should remember. |
-| [Cameras](docs/phone-guide.md#cameras-and-people) | Request a current snapshot from a permitted camera. |
+| [Cameras](docs/phone-guide.md#snapshots) | Request a current snapshot from a permitted camera. |
+| [Camera events](docs/phone-guide.md#recorded-events) | Browse what permitted cameras recorded, with a small picture, the verdict and who was seen. Play a clip with boxes, paths and zones drawn over it. You can only look. |
 | [People and profiles](docs/phone-guide.md#people-and-profiles) | Review faces, correct labels and add reference photos with consent. |
 | [System health](docs/phone-guide.md#system-health-tools-and-metrics) | Check services and browse tools. See model and tool timings for individual replies in **Metrics**. |
+
+### Camera events
+
+Someone walked up to the door and waited. **Camera events** lists what
+your cameras recorded, newest first. Each row has a small picture of the
+person, animal or vehicle that mattered, the verdict and its reason.
+Open an event to play the clip. A box follows each subject, a line shows
+where it has been and your zones are drawn faintly. The cards below say
+who was seen and where they went.
+
+<p align="center">
+  <a href="docs/screenshots/camera-events-list.png"><img src="docs/screenshots/camera-events-list.png" width="32%" alt="Camera events lists Taylor at the porch door marked Notable, a cat in the yard marked No concern and an event whose recording is unavailable"></a>
+  <a href="docs/screenshots/camera-events-clip.png"><img src="docs/screenshots/camera-events-clip.png" width="32%" alt="A clip paused at six seconds with a box labelled Person and Taylor, the path so far, a Yard area and a Kerb line, above chips for Boxes, Paths and Zones"></a>
+  <a href="docs/screenshots/camera-events-subject.png"><img src="docs/screenshots/camera-events-subject.png" width="32%" alt="Taylor's card, highlighted in the clip, with time in view, what Taylor did, a match score, a link to the event before and a face picture"></a>
+</p>
+
+*Drawn from the app's tests. The events are invented and the clip is a drawing, not a recording.*
+
+The owner [chooses the cameras](https://github.com/ThatMattCat/havencore/blob/main/docs/companion-pairing.md#camera-events-on-a-phone)
+for each phone under **Camera events** on the Permissions page. It is
+off until then. You can only look. Deleting, naming a face, correcting
+an event, analysing or judging it again, notes and zones stay on the
+dashboard. No notification is sent for a camera event. See
+[recorded events](docs/phone-guide.md#recorded-events) for the controls.
+
+This screen replaces the visit history. The old camera rules, camera
+setup and camera alerts were removed on 2026-12-24 and are not rebuilt.
+It has only run in the app's tests so far, not on a phone, so
+[playback of real clips is unchecked](docs/mobile-design.md#recorded-events).
 
 ### Android integrations
 
