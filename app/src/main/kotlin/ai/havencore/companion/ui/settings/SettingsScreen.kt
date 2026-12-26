@@ -4,6 +4,7 @@ import ai.havencore.companion.R
 import ai.havencore.companion.data.SettingsRepository
 import ai.havencore.companion.data.ThemeMode
 import ai.havencore.companion.pairing.PairingController
+import ai.havencore.companion.push.CameraNoticeInbox
 import ai.havencore.companion.push.PushUi
 import ai.havencore.companion.ui.components.AccentDisc
 import ai.havencore.companion.ui.components.AnimatedSwap
@@ -61,7 +62,10 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SettingsScreen(vm: SettingsViewModel, pairing: PairingController?, initialSetup: Boolean, onBack: () -> Unit) {
+internal fun SettingsScreen(
+    vm: SettingsViewModel, pairing: PairingController?, initialSetup: Boolean, onBack: () -> Unit,
+    notices: CameraNoticeInbox? = null,
+) {
     val config by vm.config.collectAsState()
     val ping by vm.ping.collectAsState()
     val isAssistantHeld by vm.isAssistantHeld.collectAsState()
@@ -164,6 +168,8 @@ internal fun SettingsScreen(vm: SettingsViewModel, pairing: PairingController?, 
                     runCatching { ctx.startActivity(OverlayPermHelper.requestIntent(ctx)) }
                 },
             )
+
+            if (pairing != null && notices != null) CameraNotificationsCard(vm, pairing, notices, pushUi)
 
             NotificationsCard(
                 state = pushUi,
@@ -402,7 +408,7 @@ private fun CompanionCameraCard(
 }
 
 @Composable
-private fun SettingSwitch(label: String, checked: Boolean, change: (Boolean) -> Unit, enabled: Boolean = true) {
+internal fun SettingSwitch(label: String, checked: Boolean, change: (Boolean) -> Unit, enabled: Boolean = true) {
     Row(Modifier.fillMaxWidth().toggleable(checked && enabled, enabled, Role.Switch, change)
         .heightIn(min = HavenTokens.Layout.TouchTarget), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.md)) {
