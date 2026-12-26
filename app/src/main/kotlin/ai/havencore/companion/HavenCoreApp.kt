@@ -16,13 +16,18 @@ import ai.havencore.companion.net.TtsApi
 import ai.havencore.companion.net.TtsStreamApi
 import ai.havencore.companion.net.VisionApi
 import ai.havencore.companion.pairing.DisplayStore
+import ai.havencore.companion.pairing.NoticeLedger
 import ai.havencore.companion.pairing.PairingController
 import ai.havencore.companion.pairing.PairingStore
 import ai.havencore.companion.pairing.ReminderInbox
+import ai.havencore.companion.push.CameraChannels
+import ai.havencore.companion.push.CameraNoticeInbox
+import ai.havencore.companion.push.CameraNotifier
 import ai.havencore.companion.push.DeviceIdProvider
 import ai.havencore.companion.push.PushChannel
 import ai.havencore.companion.push.PushManager
 import ai.havencore.companion.push.PushNotifier
+import ai.havencore.companion.push.scheduleSeen
 import ai.havencore.companion.ui.kiosk.DisplayController
 import ai.havencore.companion.ui.share.ReviewedDrafts
 import ai.havencore.companion.ui.today.EventPlayers
@@ -36,6 +41,8 @@ import android.app.Application
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -53,8 +60,20 @@ class HavenCoreApp : Application() {
         container = AppContainer(this)
         PushChannel.register(this)
         WakeWordChannel.register(this)
+        CameraChannels.register(this)
         if (container.display.active.value) getSystemService(NotificationManager::class.java).cancelAll()
         container.reminders.observe(appScope)
+        container.cameraNotices.observe(appScope)
+        // Asks again for what a hint may have missed whenever a connection comes back. The
+        // first call arrives at once, which is the catch-up at app start.
+        runCatching {
+            getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(
+                object : ConnectivityManager.NetworkCallback() {
+                    override fun onAvailable(network: Network) {
+                        if (!container.display.active.value) container.cameraNotices.refresh(network = true)
+                    }
+                })
+        }
         // Receipt IDs left by the removed camera alert inbox.
         noBackupFilesDir.resolve("camera-receipts.v1").delete()
         appScope.launch(Dispatchers.Main.immediate) {
@@ -111,4 +130,15 @@ class AppContainer(ctx: Context) {
     val pushNotifier = PushNotifier(appContext) { !display.active.value }
     val deviceIdProvider = DeviceIdProvider(settings)
     val pushManager = PushManager(appContext, settings, pushApi, deviceIdProvider)
+
+    // Camera notifications. Tests replace this with one that talks to their own server.
+    internal val cameraNotifier = CameraNotifier(appContext) { !display.active.value }
+    internal val cameraNotices = CameraNoticeInbox(pairingStore, pairing, settings, cameraNotifier,
+        NoticeLedger(appContext.noBackupFilesDir), personal = { !display.active.value },
+        later = { scheduleSeen(appContext) })
+    /** The camera notification that was tapped, until the Camera events screen has opened it. */
+    internal val noticeLink = kotlinx.coroutines.flow.MutableStateFlow<NoticeLink?>(null)
 }
+
+/** A tapped camera notification: its id and, unless it was a test, the event to open. */
+internal data class NoticeLink(val id: String, val event: String?)

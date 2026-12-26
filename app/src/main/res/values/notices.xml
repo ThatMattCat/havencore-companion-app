@@ -1,0 +1,62 @@
+<resources>
+    <string name="note_channel_concern">Camera: concern</string>
+    <string name="note_channel_concern_about">A camera event the household should look at now.</string>
+    <string name="note_channel_notable">Camera: notable</string>
+    <string name="note_channel_notable_about">A camera event worth a look, and test notifications.</string>
+    <string name="note_title">%1$s · %2$s</string>
+    <string name="note_level_concern">Concern</string>
+    <string name="note_level_notable">Notable</string>
+    <string name="note_rose_concern">Now a concern (was notable)</string>
+    <string name="note_rose">Now %1$s (was %2$s)</string>
+    <string name="note_camera">Camera</string>
+    <string name="note_no_sentence">Open the event to see what happened.</string>
+    <plurals name="note_more">
+        <item quantity="one">and %1$d more event since</item>
+        <item quantity="other">and %1$d more events since</item>
+    </plurals>
+    <string name="note_public">Camera event at home</string>
+    <string name="note_test_title">Test · Camera notifications</string>
+    <string name="note_test_body">This is a test. No camera event happened.</string>
+    <string name="note_test_public">HavenCore test notification</string>
+
+    <string name="note_entry">Camera notifications, last 7 days</string>
+    <string name="note_heading">Camera notifications</string>
+    <string name="note_source">The last 7 days. Tap one to open its event. Nothing here changes an event.</string>
+    <string name="note_back">Back to events</string>
+    <string name="note_empty">No notifications in the last 7 days</string>
+    <string name="note_empty_hint">A camera event that needs a look appears here, with or without push.</string>
+    <string name="note_denied_title">Not turned on for this phone</string>
+    <string name="note_denied">This phone has not been allowed camera notifications. The owner turns on Camera notifications for this phone on the dashboard Permissions page.</string>
+    <string name="note_unsupported">This server does not offer camera notifications to phones yet. Update HavenCore and try again.</string>
+    <string name="note_gone">That event is no longer available. It was deleted, or its camera is no longer shared with this phone.</string>
+    <string name="note_new">New</string>
+    <string name="note_seen">Seen</string>
+    <string name="note_test">Test</string>
+    <string name="note_earlier">Earlier · %1$s · %2$s</string>
+    <string name="note_picture">Notification picture</string>
+    <string name="note_open">Open the event</string>
+    <string name="note_mark_all">Mark all as seen</string>
+    <string name="note_phone_off">Camera notifications are turned off on this phone. Turn them on in Settings to be alerted.</string>
+    <string name="note_android_off">Android is not letting HavenCore post notifications, so new camera events only appear in this list.</string>
+    <string name="note_allow">Allow</string>
+
+    <string name="note_card_title">Camera notifications</string>
+    <string name="note_card_body">Be told on this phone when a camera event needs a look. The owner chooses the levels, cameras and quiet hours on the dashboard.</string>
+    <string name="note_switch">Notify on this phone</string>
+    <string name="note_lock">Show the sentence and picture on the lock screen</string>
+    <string name="note_lock_off">A locked screen shows only "Camera event at home".</string>
+    <string name="note_channels">Sound and importance</string>
+    <string name="note_channels_about">Set the sound and importance of "Camera: concern" and "Camera: notable" in Android settings.</string>
+    <string name="note_status_granted">The owner has allowed camera notifications for this phone.</string>
+    <string name="note_status_denied">Not allowed yet. The owner turns on Camera notifications for this phone on the dashboard Permissions page.</string>
+    <string name="note_status_revoked">The server rejected this pairing. Check access under Phone pairing.</string>
+    <string name="note_status_unsupported">This server does not offer camera notifications to phones yet.</string>
+    <string name="note_status_unknown">Not checked yet. The app asks the server when it opens.</string>
+    <string name="note_status_unpaired">Pair this phone first. Camera notifications use the paired connection.</string>
+    <string name="note_status_off">Off on this phone. Nothing is registered or posted.</string>
+    <string name="note_push_ready">Push is set up, so a notification arrives within moments.</string>
+    <string name="note_push_refused">The server did not accept this phone\'s push address, so camera notifications arrive only when the app is opened.</string>
+    <string name="note_push_off">Push is not set up, so camera notifications arrive only when the app is opened. Turn on Notifications below for immediate ones.</string>
+    <string name="note_permission_denied">Android is not letting HavenCore post notifications. Allow them in the system settings. Until then camera events only appear in the app under Camera events, Notifications.</string>
+    <string name="note_system_settings">Open system settings</string>
+</resources>
