@@ -381,9 +381,11 @@ with the server's shadow camera service and are not rebuilt.
 
 ### Recorded events
 
-Ask the owner to turn on **Camera events** for this phone on the
-dashboard Permissions page and to choose the cameras. It is separate
-from snapshots and from people access.
+Ask the owner to turn on [**Camera events**](https://github.com/ThatMattCat/havencore/blob/main/docs/companion-pairing.md#camera-events-on-a-phone)
+for this phone on the dashboard Permissions page and to choose the
+cameras. It is separate from snapshots and from people access. This
+screen has run in the app's tests only, not yet on a phone. The
+[open checks](mobile-design.md#recorded-events) list what is unverified.
 
 - Open **Devices → Camera events** or the **Events** tab, or search
   **More** for **Camera events**. The newest event is first. Each card
@@ -419,10 +421,11 @@ from snapshots and from people access.
   again when the storage returns.
 - If the phone cannot play a clip, watch it on the dashboard.
 
-You can only look. Deleting, naming a face, analysing again and
-answering "Was this right?" stay on the dashboard. The view closes
-when you leave the app or lock the phone, and after two minutes
-without use unless a clip is playing.
+You can only look. Deleting, naming a face, correcting an event,
+analysing or judging it again, answering "Was this right?", notes and
+zones stay on the dashboard. No notification is sent for a recorded
+event. The view closes when you leave the app or lock the phone, and
+after two minutes without use unless a clip is playing.
 
 ### People and profiles
 

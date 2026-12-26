@@ -4,10 +4,9 @@ The [current rollout](../../havencore/docs/havencore-project.md#deployment-and-h
 includes [Ask Selene conversations](kiosk-guide.md#ask-selene-in-kiosk)
 on Kiosk and the same APK on the personal phone. Manage paired devices
 and roles on the server’s Permissions page.
-The [current inventory](mobile-coverage.md) covers 20 dashboard pages.
-Of 125 phone action groups, 90 are native, 15 partial and 20 open. Eleven
-additional groups cover administration, dashboard still access, discovery, camera recipients,
-visit grouping and the dashboard calibration simulator. Dated milestone
+The [current inventory](mobile-coverage.md) covers 23 dashboard pages.
+Of 126 phone action groups, 81 are native, 15 partial and 30 open. Nine
+additional groups stay on the dashboard. Dated milestone
 counts below reflect the original audits. See [phone coverage](mobile-coverage.md),
 [room displays](kiosk-design.md) and the [device trial](kiosk-design.md#extended-device-trial)
 for remaining checks. The [original proposal](#product-direction) was
@@ -27,6 +26,30 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **README and camera pictures, 2026-12-26 UTC.** The README describes
+  [Camera events](../README.md#camera-events) and no longer says the
+  removed screens will be rebuilt. Apart from one caption, no screen
+  changed.
+  - Drawn again from tests, because the screens had changed since:
+    `events-list.png`, `events-detail.png` (it predated the overlay) and
+    `events-highlight.png`, the six `hc16-*.png` (they predated the
+    Events tab and the 2026-12-23 styling) and the three `hc38-*.png`
+    of the Kiosk editor, from `CameraTileTest` and `RoomDashboardTest`.
+    Other pictures from before that styling were left as they are.
+  - `CameraEventsTest.drawnViewForTheReadme` draws the README's three
+    pictures at two pixels per dp. Only there the stand-in player shows
+    a picture: a drawn 32:9 view laid out to fit the invented boxes,
+    path and zones. The list's pictures are now a drawing per event: the
+    doorway, a yard with a cat and a yard with a car. Nothing comes from
+    a camera.
+  - Face events still said "Review visit crops separately in Visits", a
+    screen removed on 2026-12-24. The line now points to the Events tab.
+  - The debug build and all 440 unit tests passed. Lint reported 46
+    warnings and no errors. `check-mobile-coverage.py` passed and every
+    relative link, picture path and anchor in the edited docs resolves.
+  - Not installed and not run on a device. The pictures show the layout
+    with invented data. They are not evidence of playback, decoding or
+    overlay alignment on real clips.
 - **Small pictures in the events list, 2026-12-25 UTC.** Each row of
   [recorded events](mobile-design.md#recorded-events) leads with the
   server's small 16:9 picture of the subject that mattered, from the

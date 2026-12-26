@@ -6,6 +6,9 @@
 
 For camera work, use only the owner's live cameras or recordings from them.
 Check the feature on the actual phone or tablet and report any gap.
+Pictures in the README and the design docs are drawn in tests from
+invented data, because this repository is public. They show the layout
+and are not evidence that a camera feature works.
 
 Open the project root in Android Studio with Gradle set to JDK 17,
 or set `JAVA_HOME` and `ANDROID_HOME` in a shell. Install Android SDK
@@ -36,6 +39,16 @@ use different data, dimensions and service availability from the README.
 ```bash
 ./gradlew :app:testDebugUnitTest --tests '*HomeDashboardTest' --tests '*StudioTest' \
   --tests '*DeviceGridTest' --tests '*RoomVoiceTest'
+```
+
+The README's three Camera events pictures come from one test. Copy
+`app/build/reports/events/readme-list.png`, `readme-event.png` and
+`readme-subject.png` to `docs/screenshots/camera-events-list.png`,
+`camera-events-clip.png` and `camera-events-subject.png`. The
+[design notes](mobile-design.md#recorded-events) say what is drawn.
+
+```bash
+./gradlew :app:testDebugUnitTest --tests '*CameraEventsTest.drawnViewForTheReadme'
 ```
 
 See the [design system](design-system.md) before changing the UI.
