@@ -2,8 +2,8 @@
 
 Updated 2026-12-27 after the server's older face detection history was removed, with the dashboard's
 Face events and Needs review pages and the phone's Faces and Review tabs.
-The 21 dashboard pages cover 117 action groups. The phone comparison
-covers 107 groups with 71 native, 14 partial and 22 open. There are 10 dashboard-only groups.
+The 22 dashboard pages cover 118 action groups. The phone comparison
+covers 107 groups with 71 native, 14 partial and 22 open. There are 11 dashboard-only groups.
 Count the 6 Android extras and 10 companion settings separately. Each row describes an action group, which
 can include several controls.
 
@@ -289,11 +289,13 @@ recorded event.
 | Web | Draw property lines and zones on a camera's picture on the Zones tab (areas with a kind, lines with an inside), save them and re-tag stored events. The Events tab shows the shapes over playback and where each subject went | Dashboard relay to the camera worker under `camera-events` (`cameras/<id>/zones`, `cameras/<id>/retag`, `events/<id>/retag`, `retag`) | Dashboard | Real camera data only. Shapes mark and count, they never hide video. Drawing and re-tagging are not available on phones. A phone shows the saved shapes over a clip through the row above |
 | Yes | Be told on this phone of an event judged notable or a concern: one Android notification per visit, replaced when the visit is judged more serious, tap to open the event, seen on open or swipe, and the last 7 days behind the bell on the Events tab → Cameras → Events | `POST /companion/pairing/camera-notifications`, `GET /companion/pairing/camera-notifications`, `GET /companion/pairing/camera-notifications/{id}`, `POST /companion/pairing/camera-notifications/seen` | Read + Notify. HTTPS device bearer and the owner's per-phone Camera notifications permission | Off by default on the server. The hint carries an id only and content is fetched over the paired route. Test 401, 403 `notify_access_required`, a deleted event, a withdrawn camera, a duplicate hint, an escalation, expiry, catch-up without push and the shared-display exclusion. Nothing but ids, times and a visit hash is stored. Not yet run on a phone |
 | Web | Turn camera notifications on or off, choose levels, cameras, quiet hours and limits, read the decisions, replay stored events and send a test notification → Cameras → Settings → Notifications | `GET /camera-notify`, `PUT /camera-notify/settings`, `GET /camera-notify/decisions`, `GET /camera-notify/events`, `POST /camera-notify/replay`, `POST /camera-notify/test` | Dashboard | Stays on the dashboard. The phone has only its own switch, lock-screen choice and Android channels. The per-phone permission is the row under `/permissions` |
+| Web | Review the sound test on the Audio Test tab: whether it is on and what each camera hears, a tally per sound of captures marked right, wrong and not yet, the captures with their clip and sound, scores, levels and the model's best guesses, filter by camera, sound and mark, mark right or wrong, add a note, delete one or all | Dashboard relay to the camera worker under `camera-events` (`sound`, `sound/captures`, `sound/captures/<id>`, `sound/captures/<id>/clip.mp4`, `sound/captures/<id>/thumb.jpg`, `sound/captures/<id>/mark`) | Dashboard | Real camera data only. A trial that is off unless the worker runs with `CAMERA_SOUND_TEST=1`. A capture is not an event: it has no verdict and no notification. Deletes are permanent. Not available on phones |
 | Extra | Open current camera view (implemented) | `GET /companion/pairing/cameras/{entity}/snapshot` | Read | Show receipt age and unknown capture time. Clear on pause and never substitute an event photo |
 
-The dashboard's Cameras page became four pages on 2026-12-25. The rows
-above still count their action groups once. The three headings below say
-which of those rows each new page holds.
+The dashboard's Cameras page became four pages on 2026-12-25, and a
+fifth, Audio Test, was added on 2026-12-27. The rows above still count
+their action groups once. The four headings below say which of those
+rows each new page holds.
 
 ### `/cameras/live` · dashboard only
 
@@ -315,6 +317,12 @@ recorded events" row and stay on the dashboard. Its Notifications
 section is the "Turn camera notifications on or off" row under
 `/cameras`. What a phone receives is the "Be told on this phone" row
 there.
+
+### `/cameras/audio-test` · dashboard only
+
+The review page of the camera worker's sound test, a trial: the "Review
+the sound test" row under `/cameras`. It stays on the dashboard and has
+no paired route.
 
 ### `/people` · More → People · HC-16
 
