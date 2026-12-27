@@ -47,8 +47,10 @@ proposal below.
     10 warnings and no errors. [Dashboard coverage](mobile-coverage.md)
     no longer lists the dashboard's Face events and Needs review pages,
     which the server removed in the same change.
-  - Not installed and not run on a device. The tests use invented
-    profiles and a stand-in server.
+  - The debug build of `917a358` was installed on the phone and the
+    tablet on 2026-12-26. It includes the camera work listed below. No
+    screen was checked on either. The tests use invented profiles and a
+    stand-in server.
 - **Camera notifications on the phone, 2026-12-26 UTC.** The phone
   side of the server's camera event notifications, on branch
   `camera-notifications`. The server has them switched off and no phone
