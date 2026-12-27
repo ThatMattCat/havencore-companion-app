@@ -26,6 +26,22 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **Spoken requests get their own conversation, 2026-12-27 UTC.** The
+  assistant overlay and the avatar used the text chat's session and
+  told the server never to summarise it, so a spoken greeting continued
+  a conversation 40 hours old and waited six seconds while the model
+  read it again. They now keep a session of their own
+  (`voiceSessionId`) with a five minute idle timeout. The chat screen,
+  its push-to-talk and the kiosk wake hand-off are unchanged. See
+  [voice assist](voice-assist.md) and the
+  [wire protocol](wire-protocol.md#idle_timeout-and-device_name-apply-on-first-frame-and-mid-stream).
+  - `VoiceSessionSettingsTest` covers the two stored sessions. The
+    debug build and lint passed. Of 451 unit tests two timed out, in
+    `RoomsTest` and `MediaStudioTest`, and both classes passed when run
+    again alone.
+  - The debug build was installed on the phone and the tablet on
+    2026-12-27. No spoken request was made on either afterwards, so the
+    new session and its timeout are not yet seen on a device.
 - **Face history and review removed, 2026-12-27 UTC.** The owner
   retired the server's older face detection history. The phone's
   **Faces** and **Review** tabs went with it, as did the label,

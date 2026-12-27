@@ -120,6 +120,9 @@ selected.
   grants the permission there and can retry the assist invocation.
 - The session reuses the foreground app's `MicRecorder`,
   `TtsPlayer`, OkHttp client, and settings. To avoid disrupting an
-  open foreground chat WS, it constructs its own `ChatWsSession`
-  but binds it to the same `lastSessionId`, so voice turns from any
-  entry point land in the same History row.
+  open foreground chat WS, it constructs its own `ChatWsSession`.
+  It binds to `voiceSessionId`, which the avatar shares and the text
+  chat does not, and sends `idle_timeout: 300`. Spoken requests
+  therefore have their own History row, and after five idle minutes the
+  server summarises it, so a new request does not continue an old one.
+  Push-to-talk inside the chat screen stays in the chat's conversation.

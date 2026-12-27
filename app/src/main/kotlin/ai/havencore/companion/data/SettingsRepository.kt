@@ -26,6 +26,7 @@ class SettingsRepository(context: Context) {
     private val keyBaseUrl = stringPreferencesKey("base_url")
     private val keyDeviceName = stringPreferencesKey("device_name")
     private val keyLastSessionId = stringPreferencesKey("last_session_id")
+    private val keyVoiceSessionId = stringPreferencesKey("voice_session_id")
     private val keyAutoSpeak = booleanPreferencesKey("auto_speak")
     private val keyAssistPromptSeen = booleanPreferencesKey("default_assistant_prompt_seen")
     private val keyPushEnabled = booleanPreferencesKey("push_enabled")
@@ -105,6 +106,25 @@ class SettingsRepository(context: Context) {
                 prefs.remove(keyLastSessionId)
             } else {
                 prefs[keyLastSessionId] = sid
+            }
+        }
+    }
+
+    /**
+     * The conversation used by the assistant overlay and the avatar. It is
+     * kept apart from the text chat's [lastSessionId] so a spoken request
+     * never continues a long written conversation, and so the server may
+     * summarise it after [VOICE_IDLE_TIMEOUT_SECONDS] without touching chat.
+     */
+    suspend fun voiceSessionId(): String? =
+        store.data.map { prefs -> prefs[keyVoiceSessionId]?.takeIf(String::isNotBlank) }.first()
+
+    suspend fun setVoiceSessionId(sid: String?) {
+        store.edit { prefs ->
+            if (sid.isNullOrBlank()) {
+                prefs.remove(keyVoiceSessionId)
+            } else {
+                prefs[keyVoiceSessionId] = sid
             }
         }
     }
@@ -312,6 +332,9 @@ class SettingsRepository(context: Context) {
     }
 
     companion object {
+        /** Idle seconds after which the server summarises the voice session. */
+        const val VOICE_IDLE_TIMEOUT_SECONDS = 300
+
         const val DEFAULT_SILENCE_TIMEOUT_MS = 2000L
         const val MIN_SILENCE_TIMEOUT_MS = 600L
         const val MAX_SILENCE_TIMEOUT_MS = 4000L

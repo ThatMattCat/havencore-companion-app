@@ -1,5 +1,6 @@
 package ai.havencore.companion.voice
 
+import ai.havencore.companion.data.SettingsRepository
 import ai.havencore.companion.HavenCoreApp
 import ai.havencore.companion.MainActivity
 import ai.havencore.companion.audio.MicRecorder
@@ -52,7 +53,7 @@ import kotlinx.coroutines.launch
 /**
  * Per-invocation overlay session orchestrating the full round-trip:
  * RECORD_AUDIO gate → settings → WS connect (fresh ChatWsSession sharing
- * the OkHttp client, bound to lastSessionId) → mic capture under
+ * the OkHttp client, bound to the voice session) → mic capture under
  * Phase.Listening (auto-stopped after `silenceTimeoutMs` of sub-threshold
  * amplitude once speech is detected, capped at HARD_CAP_MS, with the
  * overlay's Stop button as manual override) →
@@ -64,8 +65,9 @@ import kotlinx.coroutines.launch
  * Reuses the foreground app's [HavenCoreApp.container] (shared
  * MicRecorder, TtsPlayer, OkHttp client) but constructs its own
  * [ChatWsSession] so an active foreground chat WS is not disturbed.
- * Both sockets bind to the same lastSessionId so voice turns from any
- * entry point land in the same History row.
+ * It binds to the voice session, which the avatar shares and the text
+ * chat does not, and asks the server to summarise it after five idle
+ * minutes.
  */
 class HavenAssistSession(context: Context) : VoiceInteractionSession(context) {
 
@@ -178,9 +180,9 @@ class HavenAssistSession(context: Context) : VoiceInteractionSession(context) {
                 return@launch
             }
 
-            // 2. Read settings — baseUrl + deviceName + lastSessionId.
+            // 2. Read settings — baseUrl + deviceName + the voice session.
             cfg = app.settings.configFlow.first()
-            val sid = app.settings.lastSessionId()
+            val sid = app.settings.voiceSessionId()
             if (cfg.baseUrl.isBlank()) {
                 Log.w(TAG, "baseUrl is blank — bailing")
                 state.update {
@@ -202,7 +204,7 @@ class HavenAssistSession(context: Context) : VoiceInteractionSession(context) {
                 baseUrl = cfg.baseUrl,
                 sessionId = sid,
                 deviceName = cfg.deviceName,
-                idleTimeout = -1,
+                idleTimeout = SettingsRepository.VOICE_IDLE_TIMEOUT_SECONDS,
             )
             sessionScope.launch {
                 frames.collect { frame -> reduce(frame) }
@@ -314,9 +316,8 @@ class HavenAssistSession(context: Context) : VoiceInteractionSession(context) {
         when (frame) {
             is ParsedFrame.Known -> when (val ev = frame.event) {
                 is ChatEvent.Session -> {
-                    // Persist for cross-invocation continuity (matches
-                    // ChatViewModel's path).
-                    sessionScope.launch { app.settings.setLastSessionId(ev.session_id) }
+                    // Persist so the next spoken request continues this one.
+                    sessionScope.launch { app.settings.setVoiceSessionId(ev.session_id) }
                 }
                 is ChatEvent.ToolCall -> {
                     state.update { it.copy(toolCount = it.toolCount + 1) }

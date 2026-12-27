@@ -120,9 +120,11 @@ versions. All illustrations and DM Sans are bundled in the APK.
 Choose HavenCore under **Settings → Default assistant** or in Android’s
 **Default apps → Digital assistant**. Invoke it with the assistant
 gesture your device supports, such as holding Home or Power. The
-overlay handles one request and speaks the answer, then closes. It can
-reuse your personal chat session, including when invoked from the lock
-screen on supported devices.
+overlay handles one request and speaks the answer, then closes. Spoken
+requests share a conversation of their own, apart from your typed chat,
+and it appears as its own row in History. A request made within five
+minutes of the last one continues it. After that Selene starts from a
+short summary. This also applies from the lock screen on supported devices.
 
 Adjust the silence timeout in **Settings → Voice**. The overlay stops
 listening after silence or 15 seconds. Tap **Stop listening** to finish

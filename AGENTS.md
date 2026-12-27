@@ -177,7 +177,7 @@ app/src/main/kotlin/ai/havencore/companion/
 ├── data/
 │   ├── ServerConfig.kt
 │   ├── ThemeMode.kt             # System / Light / Dark enum (DataStore-persisted)
-│   ├── SettingsRepository.kt    # DataStore<Preferences>: baseUrl, deviceName, lastSessionId, autoSpeak, default_assistant_prompt_seen, push_*, silence_timeout_ms, dynamic_color, theme_mode, companion_camera_*_enabled, wall_display_enabled, wakeword_model_asset, wakeword_threshold_milli
+│   ├── SettingsRepository.kt    # DataStore<Preferences>: baseUrl, deviceName, lastSessionId, voiceSessionId, autoSpeak, default_assistant_prompt_seen, push_*, silence_timeout_ms, dynamic_color, theme_mode, companion_camera_*_enabled, wall_display_enabled, wakeword_model_asset, wakeword_threshold_milli
 │   └── DeviceAction.kt          # sealed DeviceAction with five variants (SetAlarm + TakePhoto / IdentifyObjectInPhoto / ReadTextFromImage / WhoIsInView sharing a CameraCapture sub-interface keyed by toolCallId) + DeviceActionResult; fromEvent maps ChatEvent.DeviceAction wire payload to typed action
 ├── device/
 │   ├── DeviceActionDispatcher.kt # dispatches both fire-and-forget intents (e.g. AlarmClock.ACTION_SET_ALARM with FLAG_ACTIVITY_NEW_TASK + EXTRA_SKIP_UI) and the camera capture+upload round-trip; checks Settings toggles before launching CaptureActivity / posting to CompanionUploadApi
@@ -338,11 +338,11 @@ settings or permission gates, and `DeviceActionCard.kt`. Check all
 three reducers, cancellation and unknown actions. Document wire
 changes in `docs/wire-protocol.md`.
 
-Each chat view model owns its socket. The assist overlay opens its own
-`ChatWsSession` so the foreground
-chat WS is not knocked off, but binds to the same `lastSessionId` so
-voice-from-assist turns land in History next to typed and voice-in-app
-turns. The authoritative source for the agent's HTTP / WS surfaces is
+Each chat view model owns its socket. The assist overlay and the avatar
+each open their own `ChatWsSession`, so the foreground chat WS is not
+knocked off. They bind to `voiceSessionId`, a conversation of their own
+with a five minute idle timeout. Typed and voice-in-app turns stay in
+`lastSessionId`, which is never summarised while idle. The authoritative source for the agent's HTTP / WS surfaces is
 `../havencore/services/agent/selene_agent/api/`.
 
 For general push the agent fans out to registered endpoints

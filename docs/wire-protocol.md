@@ -667,7 +667,14 @@ Unlike `session_id`, these two fields update the orchestrator each time
 they appear. We send them on the opening frame only. The sentinel
 `idle_timeout: -1` means "never auto-summarize while idle" — without it,
 the agent's idle sweep will summarize and reset a phone session after
-the configured window.
+the configured window. The chat screen sends `-1`, so a transcript on
+screen is never summarised under the reader. The assistant overlay and
+the avatar send `300` on a separate session id (`voiceSessionId`), so a
+spoken request starts from a recap once the last one is five minutes old.
+
+A `{"type":"session"}` frame also makes the server warm the model's cache
+with that session's history, so send it on connect, before the first
+message.
 
 ### Client → server message frame is `{"message":"..."}`
 

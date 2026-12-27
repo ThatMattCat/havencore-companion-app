@@ -1,5 +1,6 @@
 package ai.havencore.companion.voice.avatar
 
+import ai.havencore.companion.data.SettingsRepository
 import ai.havencore.companion.AppContainer
 import ai.havencore.companion.audio.TtsPlayer
 import ai.havencore.companion.data.DeviceAction
@@ -31,8 +32,8 @@ import java.io.File
  * progress via the avatar overlay rather than an Activity.
  *
  * Per-turn fresh [ChatWsSession]: avoids stealing the shared foreground
- * chat socket while still binding to the same lastSessionId, so voice
- * turns from any entry point land in the same conversation row.
+ * chat socket. It binds to the voice session, shared with the assistant
+ * overlay and separate from the text chat, with a five minute idle timeout.
  */
 class VoiceTurnRunner(
     private val container: AppContainer,
@@ -52,7 +53,7 @@ class VoiceTurnRunner(
             controller.setError("Configure server URL in HavenCore Settings.")
             return@coroutineScope
         }
-        val sid = container.settings.lastSessionId()
+        val sid = container.settings.voiceSessionId()
 
         val ws = ChatWsSession(container.http)
         val replyContent = CompletableDeferred<String?>()
@@ -63,7 +64,7 @@ class VoiceTurnRunner(
                 baseUrl = cfg.baseUrl,
                 sessionId = sid,
                 deviceName = cfg.deviceName,
-                idleTimeout = -1,
+                idleTimeout = SettingsRepository.VOICE_IDLE_TIMEOUT_SECONDS,
             )
             launch {
                 frames.collect { frame -> reduce(frame, replyContent, this@coroutineScope) }
@@ -165,7 +166,7 @@ class VoiceTurnRunner(
         when (frame) {
             is ParsedFrame.Known -> when (val ev = frame.event) {
                 is ChatEvent.Session -> {
-                    container.settings.setLastSessionId(ev.session_id)
+                    container.settings.setVoiceSessionId(ev.session_id)
                 }
                 is ChatEvent.Done -> {
                     if (!replyContent.isCompleted) replyContent.complete(ev.content)
