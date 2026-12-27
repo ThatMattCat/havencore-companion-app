@@ -61,7 +61,7 @@ owner permission. Available studios depend on which services you run.
 | [Memory](docs/phone-guide.md#memory) | Search episodes, trace a summary to its sources and choose which facts Selene should remember. |
 | [Cameras](docs/phone-guide.md#snapshots) | Request a current snapshot from a permitted camera. |
 | [Camera events](docs/phone-guide.md#recorded-events) | Browse what permitted cameras recorded, with a small picture, the verdict and who was seen. Play a clip with boxes, paths and zones drawn over it. You can only look. |
-| [People and profiles](docs/phone-guide.md#people-and-profiles) | Review faces, correct labels and add reference photos with consent. |
+| [People and profiles](docs/phone-guide.md#people-and-profiles) | Browse enrolled people and their reference photos. Check which views are missing and add a guided photo with consent. |
 | [System health](docs/phone-guide.md#system-health-tools-and-metrics) | Check services and browse tools. See model and tool timings for individual replies in **Metrics**. |
 
 ### Camera events

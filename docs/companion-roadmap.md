@@ -4,8 +4,8 @@ The [current rollout](../../havencore/docs/havencore-project.md#deployment-and-h
 includes [Ask Selene conversations](kiosk-guide.md#ask-selene-in-kiosk)
 on Kiosk and the same APK on the personal phone. Manage paired devices
 and roles on the server’s Permissions page.
-The [current inventory](mobile-coverage.md) covers 23 dashboard pages.
-Of 126 phone action groups, 81 are native, 15 partial and 30 open. Nine
+The [current inventory](mobile-coverage.md) covers 21 dashboard pages.
+Of 107 phone action groups, 71 are native, 14 partial and 22 open. Ten
 additional groups stay on the dashboard. Dated milestone
 counts below reflect the original audits. See [phone coverage](mobile-coverage.md),
 [room displays](kiosk-design.md) and the [device trial](kiosk-design.md#extended-device-trial)
@@ -26,6 +26,29 @@ The shared board is `../havencore/docs/havencore-project.md`. The
 following progress in the Android checkout supersedes the original
 proposal below.
 
+- **Face history and review removed, 2026-12-27 UTC.** The owner
+  retired the server's older face detection history. The phone's
+  **Faces** and **Review** tabs went with it, as did the label,
+  correction, undo, related appearances and cleanup sheets, the
+  suggested photos under Reference coverage and the "last seen" line on
+  a profile. **Cameras**, **Events** and **Profiles** remain, with
+  [reference coverage and guided capture](mobile-design.md#reference-coverage).
+  - The app no longer calls any `detections` route or sends the gallery
+    actions `approve` and `skip`. It reads only the gallery fields in the
+    [wire contract](wire-protocol.md#guided-enrollment) and ignores
+    `suggestions`, `can_review` and `last_seen` when a server still
+    sends them. Pins saved for the two removed pages are ignored.
+  - `events-list.png`, `notices-list.png`, `notices-denied.png`, the
+    README's list picture and `hc16-light.png`, `hc16-night.png` and
+    `hc16-people.png` were drawn again with three tabs.
+    `hc16-timeline.png` and `hc16-confirm.png` were deleted.
+  - The debug build and all 450 unit tests passed (475 before:
+    `VisitorsTest` went from 45 tests to 20). Lint, run offline, reported
+    10 warnings and no errors. [Dashboard coverage](mobile-coverage.md)
+    no longer lists the dashboard's Face events and Needs review pages,
+    which the server removed in the same change.
+  - Not installed and not run on a device. The tests use invented
+    profiles and a stand-in server.
 - **Camera notifications on the phone, 2026-12-26 UTC.** The phone
   side of the server's camera event notifications, on branch
   `camera-notifications`. The server has them switched off and no phone
@@ -698,7 +721,7 @@ proposal below.
     warnings, zero errors) and the 14 setup tests passed again.
     Reviewed Android 35 Robolectric renders at 390 dp in light mode
     and 320 dp with 150% text in dark mode. No installation or hardware checks.
-- **CAM-08d, 2026-12-22 UTC.** [Grouped review](wire-protocol.md#grouped-face-review)
+- **CAM-08d, 2026-12-22 UTC.** Grouped review (removed 2026-12-27)
   adds best crops, optional suggestions, individual exclusions, selected
   label or dismissal, undo and cleanup counts. Permanent deletion stays
   on the dashboard.
@@ -722,11 +745,11 @@ proposal below.
     Check real RGB playback, color, TalkBack, insets, touch reach and lock
     transitions on hardware. No install, live capture or notifications.
 
-- **CAM-03d, 2026-12-22 UTC.** [Review face](mobile-design.md#cameras-and-people)
+- **CAM-03d, 2026-12-22 UTC.** Review face (removed 2026-12-27)
   shows the selected crop before a label, correction, dismissal or
   separate reference addition. Activity can also undo the latest review
   after photo expiry. Only a phone with review access uses the
-  [v2 route](wire-protocol.md#versioned-detection-review). Conflicts or
+  v2 route. Conflicts or
   missing receipts require a fresh read. No legacy confirmation fallback.
   - Debug build, lint (11 warnings, zero errors) and all 375 simulated
     tests passed after an interrupted run. The 33 visitor tests include
@@ -740,7 +763,7 @@ proposal below.
     tablet. No install, live capture or notification. Hardware reach,
     TalkBack, keyboard and system insets and motion remain unverified.
 
-- **CAM-01c, 2026-12-22 UTC.** [Camera activity and Needs review](mobile-design.md#cameras-and-people)
+- **CAM-01c, 2026-12-22 UTC.** Camera activity and Needs review (removed 2026-12-27)
   show separate page counts. The [paired history](wire-protocol.md#paired-cameras-and-people)
   stays readable with older agents. Identify and Ignore require explicit
   eligibility, review access and a photo that loads. Refresh rechecks
@@ -1623,7 +1646,7 @@ dashboard actions still missing.
 | Capture and Create | Reviewed text and image shares, speech, transcription, vision and HTTPS image jobs | A shared draft stays unsent until reviewed. Tool camera uploads require a pending request. |
 | Memory | Search, sources, proposals and authorized changes | Administrative jobs stay on the dashboard. |
 | Devices and audio | Room controls, HA speakers and foreground Android receivers | Check volume, stop and routing on hardware. Music Assistant administration stays separate. |
-| Cameras and people | Authorized snapshots, detection history, unknown visitor review and read-only recorded events with playback | Kiosk sees only approved, temporary event previews. |
+| Cameras and people | Authorized snapshots, enrolled profiles with guided reference photos and read-only recorded events with playback | Kiosk sees only approved, temporary event previews. |
 | System | Health, tools, provider and metrics | Redacted logs and provider switching remain open. |
 | Kiosk | Assigned dashboard, clock, room voice, moon, alerts and owner phone management | Confirm remote edits and recovery during the mounted tablet trial. |
 

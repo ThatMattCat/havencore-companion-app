@@ -209,7 +209,7 @@ successful room check. See [recovery and device checks](kiosk-design.md#remote-m
 
 The server owner can [assign household reminders, doorbells and security alerts](https://github.com/ThatMattCat/havencore/blob/main/docs/companion-pairing.md#household-alerts-hc-24)
 to individual displays. Only use messages and camera views suitable
-for everyone in the room. Phone reminders and visitor history stay
+for everyone in the room. Phone reminders and camera history stay
 private. Alerts are silent and require HavenCore in the foreground.
 
 **The server’s `devices display` command replaces the room assignment.**

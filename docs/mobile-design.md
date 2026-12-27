@@ -584,7 +584,7 @@ motion, screen privacy and live HA behavior on hardware.
 
 ## Cameras and people
 
-HC-16 · 2026-12-20 · Pictures drawn again 2026-12-26
+HC-16 · 2026-12-20 · Pictures drawn again 2026-12-27
 
 Choose a camera by name, zone or entity. Unavailable cameras remain
 visible. Only opening an available row fetches a photo. Current stills
@@ -594,50 +594,24 @@ show time since receipt and a button to request another frame.
 |---|---|
 | ![Camera list with two available cameras and one unavailable](mobile-design/hc16-light.png) | ![Same cameras in the dark theme](mobile-design/hc16-night.png) |
 
-Open **Face events** or the **Faces** tab for history. The counts cover events
-shown and how many need review. Filters preserve camera, status and limit
-while a saved photo or linked profile is open. The directory uses initials
-so searching does not fetch every photo.
+**Profiles** lists the enrolled people. The directory uses initials so
+searching does not fetch every photo. Open a profile for its access
+level, notes and reference photos. Only an opened photo is fetched.
 
-**Needs review** requests up to 100 unresolved subjects independently of the
-filters in **Face events**. The Review tab opens that list. History retains no-face
-events and uncertain identities, including older responses without review
-flags. A photo can remain viewable after review closes.
+The phone measures the labels before laying out **Cameras**, **Events**
+and **Profiles**. They keep this order. Use Tab to move and Enter to
+open a destination. **More** also lists these destinations by name.
 
-**Face events** and **Needs review** use the existing face service.
-The phone measures the labels before
-laying out **Cameras**, **Events**, **Faces**, **Profiles** and **Review**.
-They keep this order across rows. Use Tab to move and Enter to open a
-destination. **More** also lists these destinations by name.
-
-| Current snapshot | Face events |
+| Current snapshot | Directory |
 |---|---|
-| ![Requested doorway still with receipt time and refresh](mobile-design/hc16-snapshot.png) | ![Face events with the filter row, an unmatched face that needs review and a confirmed match](mobile-design/hc16-timeline.png) |
+| ![Requested doorway still with receipt time and refresh](mobile-design/hc16-snapshot.png) | ![Profiles with each person's access level and number of reference photos](mobile-design/hc16-people.png) |
 
-CAM-03d adds **Review face** after opening an event. Check the selected
-crop, camera, time and current name. A label changes the event without
-adding a reference. A correction warns when it will retract a reference.
-Choose **Add reference photo** separately in Face events. The phone shows
-the current profile and asks again before using the face for recognition.
-Undo shows the previous action, profile and status. It can remain
-available after the photo expires.
-
-CAM-08d shows the best available crop and photo count. Open its scene
-and choose **Related appearances** to compare possible matches. Check
-each box individually. Only the first starts selected. Choose an existing
-profile or **Ignore selected**, check the selection again and confirm.
-Use **Undo selected reviews** before the preview expires. Individual
-undo remains in Face events. **Preview cleanup** shows counts for one camera
-or all cameras. There is no phone delete control. See the
-[paired contract](wire-protocol.md#grouped-face-review) and the synthetic
-renders `groups.png`, `related.png` and `cleanup.png`.
-
-The label sheet is below. The test below also draws the other sheets
-as `correct.png`, `learn.png` and `undo.png`.
-
-| Directory | Label a face |
-|---|---|
-| ![Profiles with the last sighting, or none](mobile-design/hc16-people.png) | ![Dark sheet asking to label a face as Taylor, with the crop, the selected profile and a note that no reference photo is added](mobile-design/hc16-confirm.png) |
+The **Faces** and **Review** tabs, with face history, labels,
+corrections, related appearances and the cleanup preview (CAM-01c,
+CAM-03d and CAM-08d), were removed on 2026-12-27 with the server's
+older face detection history. Their designs and review evidence remain
+in Git history before that date. Who a camera saw is on each
+[recorded event](#recorded-events).
 
 ### Recorded events
 
@@ -875,15 +849,14 @@ designs and review evidence remain in Git history before that date.
 
 CAM-09b · In **More → People and profiles**, open a profile and choose
 **Reference coverage**. The sheet lists missing views, counts and saved
-sources. A reviewer can check one suggestion at a time. **Skip suggestion**
-leaves the event and label alone. Correct a mistaken label in Face events.
+sources. Suggested photos from face history were removed on 2026-12-27.
 
 With [guided enrollment](wire-protocol.md#guided-enrollment) enabled,
 ask the person first. Choose a home camera and a missing angle. Request
 one still, check the face and confirm permission before saving the whole
 photo. Discard a poor sample. A still can be cached by Home Assistant.
 The phone never opens its own camera. The synthetic renders below also
-include `coverage.png`, `guide.png`, `capture.png`, `suggestion.png` and
+include `coverage.png`, `guide.png`, `capture.png` and
 `read-coverage.png`.
 
 ### Camera release checks
@@ -892,12 +865,12 @@ Follow the [owner approvals](../../havencore/docs/next-steps.md#owner-approved-r
 Record each installation and physical result separately.
 
 1. **Personal phone.** Check the paired HTTPS origin and exact grants.
-   Keep HA stills, Face events and Needs review separate. Lock, rotate,
+   Keep HA stills, recorded events and profiles separate. Lock, rotate,
    background and reconnect. After withdrawal, an open crop must close
    and stale links must fail. A missing route on an older server grants
    no fallback access.
 2. **Shared display.** Check its own pairing, assignment and local
-   switches. No private history, review or phone notices. Test
+   switches. No private history, profiles or phone notices. Test
    [live tiles](kiosk-design.md#live-camera-tiles) separately from
    [room alerts](kiosk-design.md#household-alerts).
    Verify muted startup, one audible view, opt-out, interruption and
@@ -916,15 +889,13 @@ Record each installation and physical result separately.
 
 [VisitorsTest](../app/src/test/kotlin/ai/havencore/companion/VisitorsTest.kt)
 draws Android 35 Robolectric activities and sheet windows into
-`app/build/reports/hc16/`. All profiles, events and JPEGs are synthetic.
-The six pictures above are `light.png`, `night.png`, `snapshot.png`,
-`timeline.png`, `people.png` and `confirm.png`.
-Reviewed More, the camera list and detail, denial, event history, filters,
-the profile gallery, identity review and ignore confirmation. Compared
-390 × 840 dp light and dark, 320 × 680 dp with 130% text, 480 × 900 dp
-dynamic color and an 800 × 1024 dp personal tablet. Replaced ambiguous
-filter labels with explicit camera and status summaries. At large text
-the tabs retain their names and omit the decorative icons. Standard sheet
+`app/build/reports/hc16/`. All profiles and JPEGs are synthetic.
+The four pictures above are `light.png`, `night.png`, `snapshot.png`
+and `people.png`, drawn again on 2026-12-27 with three tabs.
+Reviewed More, the camera list and detail, denial, the directory, the
+profile gallery, reference coverage and guided capture. Compared
+390 × 840 dp light and dark, 320 × 680 dp with 150% text, 480 × 900 dp
+dynamic color and an 800 × 1024 dp personal tablet. Standard sheet
 motion and text feedback require no looping animation.
 
 Check real system and keyboard insets, TalkBack order, one-handed reach,

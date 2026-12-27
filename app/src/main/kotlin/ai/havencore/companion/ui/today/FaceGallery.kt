@@ -39,17 +39,6 @@ private fun tag(value: String) = when (value) {
 private fun views(tags: List<String>) = tags.map { label(tag(it)) }.joinToString(", ")
 
 @Composable
-private fun Suggestion.description(): String {
-    val reason = label(when (this.reason) {
-        "weak_match" -> S.gallery_reason_weak
-        "gallery_full" -> S.gallery_reason_full
-        "review_only" -> S.gallery_reason_review
-        else -> S.gallery_reason_unverified
-    })
-    return listOf(reason, views(conditions.tags), localTime(captured_at.asInstant())).joinToString(" · ")
-}
-
-@Composable
 private fun Consent(text: String, checked: Boolean, set: (Boolean) -> Unit) {
     Row(full.toggleable(checked, role = Role.Checkbox, onValueChange = set),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
@@ -111,13 +100,6 @@ internal fun Coverage(session: VisitorSession, person: Person, gallery: FaceGall
             return
         }
     } else Caption(label(S.gallery_no_access))
-    if (gallery.can_review) {
-        SectionTitle(S.gallery_suggestions)
-        if (gallery.suggestions.isEmpty()) Caption(label(S.gallery_empty))
-        gallery.suggestions.forEach {
-            Link(it.camera, Icons.Rounded.PersonSearch, it.description()) { session.openSuggestion(it) }
-        }
-    }
     if (gallery.images.isNotEmpty()) SectionTitle(S.gallery_history)
     gallery.images.forEach { image ->
         val kind = label(if (image.automatic) S.gallery_automatic else S.gallery_approved)
@@ -135,31 +117,22 @@ internal fun Coverage(session: VisitorSession, person: Person, gallery: FaceGall
 @Composable
 internal fun Reference(session: VisitorSession, person: Person) {
     val selected = session.selected
-    val suggestion = session.suggestion
-    val crop = selected?.crop ?: session.preview?.crop
-    if (crop == null) {
-        TextButton(session::coverage, full) {
-            Text(label(if (suggestion == null) S.gallery_cancel else S.vis_cancel))
-        }
+    if (selected == null) {
+        TextButton(session::coverage, full) { Text(label(S.gallery_cancel)) }
         return
     }
-    var consent by remember(crop) { mutableStateOf(false) }
+    var consent by remember(selected) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-        Image(crop.asImageBitmap(), label(S.vis_crop), Modifier.size(HavenTokens.Hero.Disc)
+        Image(selected.crop.asImageBitmap(), label(S.vis_crop), Modifier.size(HavenTokens.Hero.Disc)
             .clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceVariant))
         Text(person.name, style = MaterialTheme.typography.titleMedium)
-        Text(selected?.sample?.camera ?: requireNotNull(suggestion).camera)
-        if (suggestion != null) Caption(suggestion.description())
-        else Caption(views(requireNotNull(selected?.preview?.conditions).tags))
+        Text(selected.sample.camera)
+        Caption(views(requireNotNull(selected.preview.conditions).tags))
     }
     Consent(label(S.gallery_consent, person.name), consent) { consent = it }
-    HavenButton({ session.decideReference(true) }, full, enabled = consent && !session.loading) {
+    HavenButton(session::saveReference, full, enabled = consent && !session.loading) {
         Text(label(S.vis_learn))
     }
-    if (suggestion != null) {
-        Caption(label(S.gallery_suggested_note))
-        HavenOutlinedButton({ session.decideReference(false) }, full) { Text(label(S.gallery_skip)) }
-    }
-    TextButton(session::coverage, full) { Text(label(if (selected != null) S.gallery_discard else S.vis_cancel)) }
+    TextButton(session::coverage, full) { Text(label(S.gallery_discard)) }
 }

@@ -17,10 +17,6 @@
     <string name="home_vision">Ask about an image or clip</string>
     <string name="home_cameras">Cameras</string>
     <string name="home_people">People and profiles</string>
-    <string name="home_detections">Face events</string>
-    <string name="home_detections_search">Camera activity, detections, events</string>
-    <string name="home_unknowns">Needs review</string>
-    <string name="home_unknowns_search">Unknown people faces</string>
     <string name="home_dashboard">Opens in browser</string>
     <string name="home_playgrounds">Playgrounds</string>
     <string name="home_share">You can also share a photo to HavenCore from your gallery. Review it before sending.</string>

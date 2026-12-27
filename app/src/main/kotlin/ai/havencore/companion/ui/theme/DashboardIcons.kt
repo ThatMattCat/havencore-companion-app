@@ -153,21 +153,6 @@ internal object DashboardIcons {
         "M5 8 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0 Z",
         "M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3",
     )
-    val ScanFace = icon("scan-face",
-        "M3 7V5a2 2 0 0 1 2-2h2",
-        "M17 3h2a2 2 0 0 1 2 2v2",
-        "M21 17v2a2 2 0 0 1-2 2h-2",
-        "M7 21H5a2 2 0 0 1-2-2v-2",
-        "M8 14s1.5 2 4 2 4-2 4-2",
-        "M9 9h.01",
-        "M15 9h.01",
-    )
-    val UserRoundSearch = icon("user-round-search",
-        "M5 8 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0 Z",
-        "M2 21a8 8 0 0 1 10.434-7.62",
-        "M15 18 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 Z",
-        "m22 22-1.9-1.9",
-    )
     val ChartNoAxesCombined = icon("chart-no-axes-combined",
         "M12 16v5",
         "M16 14v7",

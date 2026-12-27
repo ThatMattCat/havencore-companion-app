@@ -1,7 +1,8 @@
 package ai.havencore.companion.pairing
 
 import android.graphics.Bitmap
-import java.time.Instant
+import android.graphics.BitmapFactory
+import java.util.Base64
 import java.util.UUID
 import kotlinx.serialization.Serializable
 
@@ -19,34 +20,15 @@ internal class GalleryImage(
 )
 
 @Serializable
-internal class Suggestion(
-    val detection_id: String, val revision: Long, val review_state: String, val camera: String,
-    val captured_at: String, val reason: String, val conditions: FaceConditions,
-) {
-    fun detection(person: Person) = Detection(
-        uuid(detection_id), camera, captured_at, review_state, person.id, person.name,
-        outcome = "identified", revision = revision, snapshot_available = true, review_eligible = false,
-    )
-}
-
-@Serializable
 internal class FaceGallery(
     val person_id: String, val images: List<GalleryImage>, val coverage: Map<String, Int>,
-    val missing: List<String>, val can_review: Boolean, val capture_cameras: List<String>,
-    val suggestions: List<Suggestion>,
+    val missing: List<String>, val capture_cameras: List<String>,
 ) {
     fun checkFor(person: Person) {
         check(person_id == person.id && images.map { uuid(it.id) }.toSet() == person.images.map { it.id }.toSet())
         check(coverage.keys == setOf("front", "left", "right", "day", "ir", "outdoor", "hat"))
         check(coverage.values.all { it >= 0 } && missing.toSet() == coverage.filterValues { it == 0 }.keys)
-        check(can_review || suggestions.isEmpty() && capture_cameras.isEmpty())
         check(capture_cameras.all { it.matches(Regex("camera\\.[a-z0-9_]+")) })
-        check(suggestions.size <= 5 && suggestions.distinctBy { it.detection_id }.size == suggestions.size)
-        suggestions.forEach {
-            uuid(it.detection_id)
-            Instant.parse(it.captured_at)
-            check(it.revision >= 0 && it.review_state in listOf("auto", "confirmed") && it.camera.isNotBlank())
-        }
     }
 }
 
@@ -74,10 +56,12 @@ internal class SampleReply(
     }
 }
 
-@Serializable
-internal class SuggestionCommand(
-    val action: String, val detection_id: String, val expected_revision: Long? = null, val command: ReviewCommand? = null,
-)
-
-@Serializable
-internal class Skipped(val action: String, val person_id: String, val detection_id: String)
+internal fun decodeFaceCrop(encoded: String): Bitmap {
+    val bytes = Base64.getDecoder().decode(encoded.also { check(it.length <= 2_000_000) })
+    check(bytes.size >= 4 && bytes[0] == 0xff.toByte() && bytes[1] == 0xd8.toByte() &&
+        bytes[bytes.lastIndex - 1] == 0xff.toByte() && bytes.last() == 0xd9.toByte())
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    check(bounds.outMimeType == "image/jpeg" && bounds.outWidth in 1..512 && bounds.outHeight in 1..512)
+    return checkNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
+}

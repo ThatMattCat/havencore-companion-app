@@ -29,16 +29,7 @@
     <string name="gallery_discard">Discard photo</string>
     <string name="gallery_expired">This photo expired. Return to coverage to take another.</string>
     <string name="gallery_unclear">Show one clear face. No photo was saved.</string>
-    <string name="gallery_suggestions">Suggested photos</string>
-    <string name="gallery_empty">No suggestions waiting.</string>
-    <string name="gallery_skip">Skip suggestion</string>
-    <string name="gallery_skipped">Suggestion skipped. The event and its label are unchanged.</string>
-    <string name="gallery_reason_weak">Weak match</string>
-    <string name="gallery_reason_full">Gallery at automatic limit</string>
-    <string name="gallery_reason_review">Manual review requested</string>
-    <string name="gallery_reason_unverified">Match needs verification</string>
     <string name="gallery_consent">I have permission to save this full photo to recognize %1$s.</string>
-    <string name="gallery_suggested_note">Skipping keeps the original event and name.</string>
     <string name="gallery_history">Saved views</string>
     <string name="gallery_unknown">Unknown view</string>
 </resources>

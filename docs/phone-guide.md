@@ -372,6 +372,9 @@ The phone camera permission and chat camera settings are separate.
 Camera rules, camera setup and camera alerts were removed on 2026-12-24
 with the server's shadow camera service and are not rebuilt.
 [Recorded events](#recorded-events) replace the old visit history.
+The **Faces** and **Review** tabs were removed on 2026-12-27 with the
+server's older face detection history. Three tabs remain: **Cameras**,
+**Events** and **Profiles**.
 
 ### Snapshots
 
@@ -484,32 +487,20 @@ The phone stores no sentence and no picture. See
 
 ### People and profiles
 
-- Open **Face events** (the **Faces** tab) for saved face service
-  detections. Filter by camera, review status and count. Open the
-  photo or follow a match to **Profiles**. The
-  people grant includes history and photos from every household camera,
-  even those outside the current snapshot list.
-- With review permission, open **Review** for unmatched faces. Open an
-  event and tap **Review face**. Check the selected face before saving
-  a label. Leave an ambiguous face unassigned. Ignoring keeps the event
-  in Face events.
-- In **Face events**, open a named event to correct or remove a wrong name.
-  A correction can withdraw a reference and affect related matches.
-  Labels never add a reference. To use the face for future recognition,
-  review the current match and confirm **Add reference photo** separately
-  when available. **Undo last review** restores the previous label or
-  removes an added reference. It leaves created profiles in place.
-- Review related appearances together, excluding uncertain images.
-  You can preview cleanup counts on the phone. Bulk deletion and
-  rescans stay on the server dashboard.
-- Under **People and profiles → Reference coverage**, inspect missing
-  angles and suggested photos. For [guided enrollment](mobile-design.md#reference-coverage),
-  ask the person first. Choose a permitted home camera, check the still
-  and approve saving it separately.
+- Open **People and profiles** (the **Profiles** tab) for the enrolled
+  people. Find a person by name and open the profile for the access
+  level, the notes and each reference photo.
+- Under **Reference coverage**, inspect which angles and lighting the
+  saved photos cover and which are missing.
+- For [guided enrollment](mobile-design.md#reference-coverage), ask the
+  person first. Choose a permitted home camera, check the still and
+  approve saving it separately. This needs review permission, guided
+  enrollment and a snapshot grant for that camera.
 
-Leaving the app closes private media. Refresh history after an uncertain
-result before acting again. The dashboard handles camera-to-room mapping,
-profile administration and bulk maintenance. Shared displays have their
+Leaving the app closes private media. Refresh after an uncertain result
+before acting again. Who a camera saw is on each
+[recorded event](#recorded-events). The dashboard handles camera-to-room
+mapping and profile administration. Shared displays have their
 own [live views](kiosk-guide.md#live-camera-tiles).
 
 ## System health, tools and metrics

@@ -11,10 +11,10 @@ import androidx.compose.runtime.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 
-internal enum class VisitorPanel { Snapshot, Event, Profile, Gallery, Reference, Review, Choose, Confirm, Filters, Related, Cleanup }
+internal enum class VisitorPanel { Snapshot, Profile, Gallery, Reference }
 
-/** Owned by one resumed, unlocked composition. No profile, draft, photo or
- * pending review survives a pause in a ViewModel, saved state or disk cache. */
+/** Owned by one resumed, unlocked composition. No profile, photo or
+ * captured sample survives a pause in a ViewModel, saved state or disk cache. */
 internal class VisitorSession(
     val page: Destination, private val scope: CoroutineScope, private val origin: String,
     private val id: String, private val pairing: PairingController,
@@ -24,22 +24,13 @@ internal class VisitorSession(
         private set
     var people by mutableStateOf(emptyList<Person>())
         private set
-    var timeline by mutableStateOf<Timeline?>(null)
-        private set
-    private val defaults = DetectionFilters(limit = if (page == Destination.Unknowns) 100 else 50)
-    var filters by mutableStateOf(defaults)
-        private set
     var panel by mutableStateOf<VisitorPanel?>(null)
         private set
     var camera by mutableStateOf<CameraView?>(null)
         private set
-    var event by mutableStateOf<Detection?>(null)
-        private set
     var profile by mutableStateOf<Person?>(null)
         private set
     var gallery by mutableStateOf<FaceGallery?>(null)
-        private set
-    var suggestion by mutableStateOf<Suggestion?>(null)
         private set
     var selected by mutableStateOf<SelectedSample?>(null)
         private set
@@ -50,16 +41,6 @@ internal class VisitorSession(
     var frame by mutableStateOf<Bitmap?>(null)
         private set
     var fetched by mutableLongStateOf(0L)
-        private set
-    var preview by mutableStateOf<ReviewPreview?>(null)
-        private set
-    var choice by mutableStateOf<VisitorReview?>(null)
-        private set
-    var related by mutableStateOf<RelatedFaces?>(null)
-        private set
-    var cleanup by mutableStateOf<CleanupCounts?>(null)
-        private set
-    var savedBatch by mutableStateOf<RelatedFaces?>(null)
         private set
     var loading by mutableStateOf(false)
         private set
@@ -72,13 +53,6 @@ internal class VisitorSession(
     private var request: Job? = null
     private var expiry: Job? = null
     private var active = false
-    private var failedPhotos by mutableStateOf(emptySet<String>())
-    fun photoUnavailable(row: Detection) = row.snapshot_available == false || row.id in failedPhotos
-    fun needsReview(row: Detection) = row.reviewable && !photoUnavailable(row)
-    val canReview get() = timeline?.can_review == true && event?.let { row ->
-        row.review_eligible != null && (row.namedMatch || row.review_state == "rejected" ||
-            (needsReview(row) && frame != null))
-    } == true
 
     private suspend fun api(): VisitorApi = withContext(Dispatchers.IO) {
         if (settings.wallDisplayEnabledFlow.first() || httpsOrigin(settings.configFlow.first().baseUrl) != origin ||
@@ -97,10 +71,6 @@ internal class VisitorSession(
         reset()
     }
 
-    fun dismiss() {
-        if (savedBatch != null) refresh(result = S.vis_batch_saved) else close()
-    }
-
     fun close() {
         if (saving) return
         request?.cancel()
@@ -108,19 +78,11 @@ internal class VisitorSession(
         failure = null
         panel = null
         camera = null
-        event = null
         discardSample()
         gallery = null
-        suggestion = null
         profile = null
         photo = null
         frame = null
-        related = null
-        savedBatch = null
-        cleanup = null
-        preview = null
-        choice = null
-        if (page != Destination.People) people = emptyList()
     }
 
     private fun reset() {
@@ -128,9 +90,6 @@ internal class VisitorSession(
         expiry?.cancel()
         cameras = emptyList()
         people = emptyList()
-        timeline = null
-        failedPhotos = emptySet()
-        filters = defaults
         notice = null
     }
 
@@ -156,8 +115,6 @@ internal class VisitorSession(
                     write && (status == 409 || status == 410) -> S.vis_changed
                     write -> S.vis_uncertain
                     panel == VisitorPanel.Reference && status == 422 -> S.gallery_unclear
-                    panel == VisitorPanel.Reference -> S.vis_preview_failed
-                    panel == VisitorPanel.Review || panel == VisitorPanel.Related -> S.vis_preview_failed
                     status == 404 || status == 410 -> S.vis_missing
                     status == 409 -> S.vis_unavailable
                     else -> S.vis_offline
@@ -182,69 +139,15 @@ internal class VisitorSession(
         }
     }
 
-    fun refresh(query: DetectionFilters = filters, result: Int? = null) {
+    fun refresh(result: Int? = null) {
         if (!active || saving) return
         reset()
-        filters = query
         run { api ->
-            when (page) {
-                Destination.Cameras -> cameras = api.cameras()
-                Destination.People -> people = api.people()
-                else -> timeline = api.timeline(filters, page == Destination.Unknowns)
-            }
+            if (page == Destination.Cameras) cameras = api.cameras() else people = api.people()
             expire()
         }
         notice = result
     }
-
-    fun suggestions() {
-        val current = timeline ?: return
-        val row = event ?: return
-        if (!canReview || loading || row.group_revision == null || panel != VisitorPanel.Event) return
-        frame = null
-        panel = VisitorPanel.Related
-        run { api ->
-            val result = api.related(current, row)
-            if (result.items.size > 1) people = api.people()
-            related = result
-        }
-    }
-
-    fun applySelected(rows: List<FaceAppearance>, target: VisitorReview) {
-        val current = timeline ?: return
-        val group = related ?: return
-        if (loading || savedBatch != null || panel != VisitorPanel.Related) return
-        run(write = true) {
-            val result = it.applyRelated(current, group, rows, target)
-            saving = false
-            // Start the normal private-view timeout again after slow work.
-            expire()
-            savedBatch = result
-        }
-    }
-
-    fun undoSelected() {
-        val current = timeline ?: return
-        val saved = savedBatch ?: return
-        if (loading || panel != VisitorPanel.Related) return
-        run(write = true) {
-            it.applyRelated(current, saved, saved.items, VisitorReview(ReviewAction.Undo))
-            saving = false
-            refresh(result = S.vis_undone)
-        }
-    }
-
-    fun previewCleanup(camera: String?, all: Boolean) {
-        val current = timeline ?: return
-        if (loading || !current.can_review || page != Destination.Unknowns) return
-        panel = VisitorPanel.Cleanup
-        cleanup = null
-        run {
-            cleanup = it.cleanup(current, CleanupScope(if (all) "all_unknowns" else "rejected", camera))
-        }
-    }
-
-    fun filter() { panel = VisitorPanel.Filters }
 
     fun view(row: CameraView) {
         if (!row.available) return
@@ -254,24 +157,6 @@ internal class VisitorSession(
         run {
             frame = it.current(row)
             fetched = SystemClock.elapsedRealtime()
-        }
-    }
-
-    fun inspect(row: Detection) {
-        close()
-        panel = VisitorPanel.Event
-        event = row
-        if (row.snapshot_available == false) return
-        run { api ->
-            try {
-                frame = api.savedFrame(row)
-                failedPhotos -= row.id
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                failedPhotos += row.id
-                throw e
-            }
         }
     }
 
@@ -291,8 +176,6 @@ internal class VisitorSession(
         val person = profile ?: return
         if (saving) return
         discardSample()
-        suggestion = null
-        preview = null
         frame = null
         photo = null
         gallery = null
@@ -342,39 +225,17 @@ internal class VisitorSession(
         }
     }
 
-    fun openSuggestion(row: Suggestion) {
+    fun saveReference() {
         val person = profile ?: return
-        val report = gallery ?: return
-        if (loading || saving || panel != VisitorPanel.Gallery || row !in report.suggestions) return
-        suggestion = row
-        panel = VisitorPanel.Reference
-        run {
-            preview = it.suggestion(person, report, row)
-            expire()
-        }
-    }
-
-    fun decideReference(approve: Boolean) {
-        val person = profile ?: return
+        val capture = selected ?: return
         if (saving || loading || panel != VisitorPanel.Reference) return
-        val capture = selected
-        val row = suggestion
-        val face = preview
-        if (capture != null && approve) {
-            sampleExpiry?.cancel()
-            sample = null
-            selected = null
-            run(write = true) {
-                it.saveReference(person, capture)
-                saving = false
-                refresh(result = S.vis_enrolled)
-            }
-        } else if (face != null && row != null) {
-            run(write = true) {
-                it.decideSuggestion(person, row, face, approve)
-                saving = false
-                refresh(result = if (approve) S.vis_enrolled else S.gallery_skipped)
-            }
+        sampleExpiry?.cancel()
+        sample = null
+        selected = null
+        run(write = true) {
+            it.saveReference(person, capture)
+            saving = false
+            refresh(result = S.vis_enrolled)
         }
     }
 
@@ -383,55 +244,5 @@ internal class VisitorSession(
         photo = row
         frame = null
         run { frame = it.photo(person, row) }
-    }
-
-    fun reviewFace() {
-        val page = timeline ?: return
-        val row = event ?: return
-        if (!canReview || loading || saving || panel != VisitorPanel.Event) return
-        panel = VisitorPanel.Review
-        frame = null
-        run { preview = it.preview(page, row) }
-    }
-
-    fun identify() {
-        val actions = preview?.details?.actions ?: return
-        if (loading || saving || panel !in listOf(VisitorPanel.Review, VisitorPanel.Choose) ||
-            (ReviewAction.Label !in actions && ReviewAction.Correct !in actions)) return
-        panel = VisitorPanel.Choose
-        run { people = it.people() }
-    }
-
-    fun confirm(value: VisitorReview) {
-        val review = preview ?: return
-        if (loading || saving || value.action !in review.details.actions) return
-        choice = value
-        panel = VisitorPanel.Confirm
-    }
-
-    fun cancel() {
-        if (saving) return
-        choice = null
-        panel = VisitorPanel.Review
-    }
-
-    fun submit() {
-        val page = timeline ?: return
-        val row = event ?: return
-        val target = choice ?: return
-        val reviewed = preview ?: return
-        if (panel != VisitorPanel.Confirm || saving || loading) return
-        choice = null
-        run(write = true) {
-            val result = it.review(page, row, reviewed, target)
-            saving = false
-            refresh(result = when (result.action) {
-                ReviewAction.Dismiss -> if (result.removed > 0) S.vis_removed else S.vis_ignored
-                ReviewAction.AddReference -> S.vis_enrolled
-                ReviewAction.Correct -> if (result.removed > 0) S.vis_retracted else S.vis_labeled
-                ReviewAction.Label -> S.vis_labeled
-                ReviewAction.Undo -> if (result.removed > 0) S.vis_unlearned else S.vis_undone
-            })
-        }
     }
 }

@@ -212,40 +212,21 @@ there never adds a paired camera or permits a kiosk stream.
 - `camera_read` lists granted HA entities via `GET cameras`. A tap calls
   `GET cameras/{entity}/snapshot`. Show time since receipt. The source
   does not guarantee capture time. Refresh discards the old photo first.
-- `people_read` grants household-wide history. Use `GET detections` with
-  camera, state and limit. Full history includes activity without a usable
-  face. `unknowns=true&limit=100` requests open reviews with a current photo.
-  Load `GET detections/{id}/snapshot` only in detail. A 410 means the photo
-  is unavailable. `GET people` returns photo counts and the last named
-  sighting, including confirmations. `GET people/{id}` adds notes and photo
-  metadata. Fetch a reference via `GET people/{id}/images/{image_id}`.
-- CAM-01b adds `outcome` (`identified`, `unknown`, `no_face`, `uncertain`),
-  `quality_reason`, `snapshot_available` and `review_eligible` to each event.
-  The outcome describes capture. Use the current person and review state
-  for later confirmations. A missing label alone cannot establish a new
-  visitor. CAM-01c keeps older responses readable in Face events. The legacy
-  zero-quality, null-confidence signature with no person can indicate
-  no usable face. Missing eligibility never enables Identify or Ignore.
-- Needs review counts only open (`auto` or `pending`), unlinked `unknown`
-  events with both `review_eligible` and `snapshot_available` true. Face events
-  counts this subset within its filtered page. Skip explicitly unavailable
-  images. A failed photo load removes the event from the local review count
-  until retry or refresh. A queue action also requires a decoded
-  subject crop from the versioned preview.
-- `people_review` enables the page's `can_review` flag. CAM-03d uses
-  [versioned review](#versioned-detection-review) for changes. The previous
-  `POST detections/{id}/review` route accepts reject or confirm. Legacy
-  confirm may train immediately and remains available for older clients.
-- CAM-03a rescan controls stay on the trusted dashboard. A rescan can
-  confirm an open event while the phone is displaying it. Refresh after
-  a 409. Neither people grant authorizes a maintenance job.
+- `people_read` lists the enrolled people. `GET people` returns each
+  `id`, `name`, `access_level`, `image_count` and `created_at`.
+  `GET people/{id}` adds `notes` and `images` (`id`, `is_primary`,
+  `source`, `created_at` and optional `quality_score`). Fetch a
+  reference via `GET people/{id}/images/{image_id}`. The app ignores any
+  other field, including the former `last_seen`.
+- `people_review` is needed only for a [guided photo](#guided-enrollment).
+  Profile administration stays on the trusted dashboard.
 
 `VisitorSession` belongs to one resumed screen. Check the keyguard,
 active pairing, wall setting and origin before requests. Request
 `FLAG_SECURE`, cancel reads and clear the session on pause, and close the
 view two minutes after a list loads. Decode JPEGs up to 8 MiB in memory,
 sampling large frames down to a 2048-pixel long edge. No file export,
-persistent cache, saved identity selection or automatic review retry.
+persistent cache or automatic retry of a write.
 
 ### Guided enrollment
 
@@ -253,20 +234,19 @@ CAM-09b uses `GET` and `POST people/{id}/gallery/v1` under
 `/api/companion/pairing` on a personal phone. See the [server contract](../../havencore/docs/api-reference.md#guided-enrollment).
 Pairing and identity scopes stay unchanged.
 
-- People read returns `person_id`, `images`, source counts in `cameras`,
-  `coverage`, `missing`, `can_review`, `suggestions` and `capture_cameras`.
+- People read returns `person_id`, `images`, `coverage`, `missing` and
+  `capture_cameras`. Each image has `id`, `source`, `is_primary`,
+  `automatic`, `available`, `camera` and `conditions` (`angle`,
+  `lighting`, `outdoor` and `hat`, each present and possibly null).
   Match the open profile and reference IDs. The seven coverage keys are
-  `front`, `left`, `right`, `day`, `ir`, `outdoor` and `hat`. Missing
-  photos and suggestions do not count.
-- Review unlocks suggestions. Use the selected detection ID for a
-  [fresh v2 preview](#versioned-detection-review). Match the person,
-  name, revision and review state. Require a decoded crop and
-  `add_reference`. POST `action: skip` with `detection_id` and
-  `expected_revision` to drop only the suggestion. With consent, POST
-  `action: approve` with `detection_id` and a nested v2 `command` to
-  add that one face. Check the full v2 receipt including a new reference ID.
-- Guided capture also requires `people_enroll` and the chosen HA snapshot
-  grant. Only these exact camera entities appear in `capture_cameras`.
+  `front`, `left`, `right`, `day`, `ir`, `outdoor` and `hat`, and
+  `missing` names exactly the keys counted zero. Missing photos do not
+  count. Unknown fields are
+  ignored, so a reply may still carry `can_review`, `cameras` or
+  `suggestions`. The app reads none of them.
+- Guided capture requires `people_review`, `people_enroll` and the
+  chosen HA snapshot grant. Only these exact camera entities appear in
+  `capture_cameras`. An empty list hides the capture controls.
   With permission, POST `action: capture` with a fresh `sample_id` UUID,
   `camera` and boolean `hat`. Check the echoed `action`, `person_id`,
   sample and camera. Decode `crop_jpeg` up to 512 px. Display the source,
@@ -278,67 +258,6 @@ Pairing and identity scopes stay unchanged.
   Expiry, backgrounding or dismissal clears local state. The service
   expires pending samples even when discard cannot reach it. Refresh
   after a conflict or uncertain write. No automatic retries.
-
-### Grouped face review
-
-CAM-08d uses the [face service contract](../../havencore/docs/services/face-recognition/README.md#grouped-reviews)
-through `/api/companion/pairing` on personal phones. Keep the same
-foreground, lock, origin, no-store and grant checks as single reviews.
-
-- `GET detections?limit=100&unknowns=true&grouped=true` requires
-  `people_read`. The timeline includes `cameras`, `can_review` and
-  one open event per subject. Each adds `group_revision`, `revision`,
-  `appearances` and optional `thumb_jpeg` (base64, maximum 128 pixels
-  per side). Limit JSON to 8 MiB. Omit filters in grouped mode.
-- Only with `people_review`, `GET detections/{id}/related/v1?group_revision=…`
-  returns `token` and one to eight `items` with ID, camera, timestamp,
-  state, revision, evidence ID and crop. Verify the first against the
-  open event and check every crop. Retain in memory for this view only.
-  Tokens expire after two minutes and are bound to the phone and event.
-- `POST detections/{id}/related/v1` takes `{token, items:[{id, command}]}`
-  with one [v2 command](#versioned-detection-review) per included event.
-  Use a distinct request UUID per event. Apply one existing label or
-  dismiss, then check the ordered receipt array. Undo with the same
-  token, each receipt revision and request ID as `undo_request_id`.
-  No new profiles, training or automatic retries. After a conflict
-  or lost reply check Face events. Individual undo remains available there.
-- `POST detections/cleanup/v1` also requires `people_review`. Send
-  `scope` of `rejected` or `all_unknowns` and optional `camera`.
-  Verify scope and camera and show `events`, `ignored`, `no_face` and
-  `snapshots` totals. Only dashboard administration can delete.
-
-### Versioned detection review
-
-The phone follows the [server contract](../../havencore/docs/services/face-recognition/README.md#versioned-detection-review).
-Both requests require the
-existing `people_review` grant and the paired HTTPS client. Never send
-credentials to the dashboard or fall back from a label to legacy confirm.
-
-- `GET detections/{id}/review/v2` returns `id`, `revision`, `review_state`,
-  `person_id`, `person_name`, `embedding_contributed`, allowed `actions`,
-  `crop_jpeg` (base64, up to 512 pixels per side), opaque `evidence_id`
-  and optional `undo`. Display the decoded crop before acting. An undo-only
-  response can have null evidence and crop.
-- `POST detections/{id}/review/v2` takes a new UUID `request_id`, integer
-  `expected_revision` and one `action`. Send the preview's `evidence_id` for
-  `label`, `correct`, `dismiss` or `add_reference`. Label and correct take
-  exactly one existing `person_id` or new `name`. Dismiss takes neither.
-  Only add_reference trains and requires the current `person_id`.
-  For `undo` send `undo_request_id` from `undo.request_id` instead of the
-  evidence or target. Preview `undo.action`, previous `review_state`,
-  `person_id` and `person_name` before confirmation. Undo never retrains.
-- Check `id`, `request_id`, `action`, next `revision`, `review_state`,
-  `person_id`, `person_name`, `embedding_contributed`, `reference_id`,
-  `removed` (withdrawn reference count) and `undo_request_id`. Refresh on
-  409, 410 and uncertain results. Only the identical request from the
-  same phone can recover a current receipt. Never automatically resubmit.
-  Clear private state on grant loss, exit or interruption.
-
-The current app sends a one-shot POST on confirmation. An uncertain or
-stale result clears the form and requires a list refresh. The app keeps
-no request for replay. Reopen a named event in Face events to correct it or
-add a reference. Ignored events can check for undo. Read-only phones
-cannot request the crop. A missing v2 route leaves history readable.
 
 ## Removed camera features
 
@@ -352,6 +271,15 @@ The `camera_hint` push type returned on 2026-12-26 with a new meaning, for
 [paired camera notifications](#paired-camera-notifications). The old
 rules and alert screens are not rebuilt. [Household alerts](#household-alerts) and
 [current snapshots](#paired-cameras-and-people) are unchanged.
+
+The face detection history and its review were removed from this app on
+2026-12-27, with the server's older detection pipeline. The app no
+longer calls `detections`, `detections/{id}/snapshot`,
+`detections/{id}/review/v2`, `detections/{id}/related/v1` or
+`detections/cleanup/v1`, and never sends the gallery actions `approve`
+or `skip`. Who a camera saw is on each [recorded event](#paired-camera-events).
+Profiles, reference photos and [guided enrollment](#guided-enrollment)
+remain.
 
 ## Paired camera events
 

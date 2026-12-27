@@ -1,9 +1,6 @@
 package ai.havencore.companion
 
 import ai.havencore.companion.net.TodayApi
-import ai.havencore.companion.ui.today.cameraTimestamp
-import java.time.Instant
-import java.time.format.FormatStyle
 import ai.havencore.companion.pairing.*
 import android.view.WindowManager
 import android.app.KeyguardManager
@@ -49,7 +46,6 @@ class VisitorsTest {
     private val url get() = server.url("/").toString().trimEnd('/')
     private val id = "c482f11a-605b-4e11-b5d0-06fc90728569"
     private val other = "ca48ea19-4835-4488-874d-b8de45d5ee86"
-    private val event = "6ba9a08c-e754-4468-aa8e-0ec9fa67af18"
     private val image = "9f7ae057-c82b-4186-9b8c-28ddcc944c34"
     private val root = "/api/companion/pairing"
     private val cameras = "$root/cameras"
@@ -57,35 +53,18 @@ class VisitorsTest {
     private val people = "$root/people"
     private val added = "bf9ff982-c330-49d3-9797-2706547ce5c2"
     private val gallery = "$people/$id/gallery/v1"
-    private val events = "$root/detections"
-    private val snapshot = "$events/$event/snapshot"
-    private val related = "$events/$event/related/v1"
-    private val cleanup = "$events/cleanup/v1"
-    private val review = "$events/$event/review/v2"
-    private val knownReview = "$events/$other/review/v2"
-    private val evidence = "ab".repeat(32)
+    private val proof = "ab".repeat(32)
     private lateinit var crop: String
-    @Volatile private var contributed = false
-    @Volatile private var undoOnly = false
     @Volatile private var loseReply = false
-    @Volatile private var badCrop = false
-    @Volatile private var stalePreview = false
     private val requests = ConcurrentLinkedQueue<RecordedRequest>()
     private val privateRequests get() = requests.filter { req ->
-        listOf(cameras, events, people).any { req.path!!.startsWith(it) }
+        listOf(cameras, people).any { req.path!!.startsWith(it) }
     }
     private val writes get() = privateRequests.filter { it.method == "POST" }
     private val gate = CountDownLatch(1)
     private val now = "2026-12-20T15:20:00Z"
     private val person = """{"id":"$id","name":"Taylor","access_level":"resident","image_count":1,
-        "last_seen":"$now","created_at":"$now"}"""
-    private val unknown = """{"id":"$event","camera":"camera.entry","review_state":"auto","captured_at":"$now",
-        "quality_score":0.84,"age":30,"outcome":"unknown","quality_reason":"passed_quality_floor",
-        "snapshot_available":true,"review_eligible":true}"""
-    @Volatile private var history: List<String>? = null
-    private val legacyKnown = """{"id":"$other","camera":"camera.hall","review_state":"confirmed","captured_at":"$now",
-        "person_id":"$id","person_name":"Taylor","confidence":0.94}"""
-    private val known = legacyKnown.dropLast(1) + ""","outcome":"unknown","review_eligible":false,"snapshot_available":true}"""
+        "created_at":"$now"}"""
     private val profile = person.dropLast(1) + ""","notes":"Synthetic profile","images":[{"id":"$image",
         "is_primary":true,"source":"upload","quality_score":0.96,"created_at":"$now"}]}"""
     private val entry = "Front entry"
@@ -94,43 +73,16 @@ class VisitorsTest {
         "zone":"Back garden","available":true},{"entity":"camera.garage","name":"Garage","available":false}]}"""
     @Volatile private var status = 0
     @Volatile private var imageStatus = 0
-    @Volatile private var outcome = 0
     @Volatile private var wrongId = false
-    @Volatile private var unexpectedReference = false
     @Volatile private var readOnly = false
-    @Volatile private var reviewed = false
+    @Volatile private var olderServer = false
     @Volatile private var holdImage = false
-    @Volatile private var holdReview = false
     @Volatile private var corrupt = false
 
     private fun RecordedRequest.json() = Json.parseToJsonElement(body.clone().readUtf8()).jsonObject
     private fun response(request: RecordedRequest): String {
         val path = request.path!!
         return when {
-            path == cleanup -> {
-                val body = request.json()
-                """{"scope":${body["scope"]},"camera":${body["camera"]},"events":2,"ignored":2,"snapshots":1,"no_face":0}"""
-            }
-            path == "$related?group_revision=$evidence" -> {
-                val items = listOf(event,other,image).map {
-                    """{"id":"$it","camera":"camera.entry","captured_at":"$now","revision":7,
-                        "review_state":"auto","evidence_id":"$evidence","crop_jpeg":"$crop"}"""
-                }
-                """{"token":"$id","items":[${items.joinToString()}]}"""
-            }
-            path == related -> {
-                val items = request.json().getValue("items").jsonArray
-                items.joinToString(prefix = "[", postfix = "]") {
-                    val command = it.jsonObject.getValue("command").jsonObject
-                    val undo = command.getValue("action").jsonPrimitive.content == "undo"
-                    """{"id":${it.jsonObject["id"]},"revision":${if (undo) 9 else 8},"action":${command["action"]},
-                        "review_state":"${if (undo) "auto" else "confirmed"}","request_id":${command["request_id"]},
-                        "person_id":${if (undo) JsonNull else JsonPrimitive(id)},
-                        "person_name":${if (undo) JsonNull else JsonPrimitive("Taylor")},
-                        "embedding_contributed":false,"removed":0,"reference_id":null,
-                        "undo_request_id":${command["undo_request_id"]}}"""
-                }
-            }
             path == cameras -> cameraPage
             path == people -> """{"people":[$person,{"id":"$other","name":"River","access_level":"guest",
                 "image_count":0,"created_at":"$now"}]}"""
@@ -138,20 +90,21 @@ class VisitorsTest {
             path == "$people/$other" -> """{"id":"$other","name":"River","access_level":"guest",
                 "image_count":0,"created_at":"$now"}"""
             path == gallery && request.method == "GET" -> {
-                val suggestion = """{"detection_id":"$other","revision":7,"camera":"camera.hall",
+                // A server that still has the detection pipeline also sends these fields.
+                val older = if (olderServer) ""","can_review":true,"cameras":{"camera.hall":1},
+                    "suggestions":[{"detection_id":"$other","revision":7,"camera":"camera.hall",
                     "review_state":"confirmed","captured_at":"$now","reason":"weak_match",
-                    "conditions":{"angle":"left","lighting":"ir","outdoor":false,"hat":null}}"""
-                """{"person_id":"$id","can_review":${!readOnly},"capture_cameras":${if (readOnly) "[]" else """["camera.entry"]"""},
+                    "conditions":{"angle":"left","lighting":"ir","outdoor":false,"hat":null}}]""" else ""
+                """{"person_id":"$id","capture_cameras":${if (readOnly) "[]" else """["camera.entry"]"""},
                     "images":[{"id":"$image","source":"upload","automatic":false,"is_primary":true,"available":true,
                     "camera":null,"conditions":{"angle":"front","lighting":"day","outdoor":null,"hat":false}}],
                     "coverage":{"front":1,"day":1,"left":0,"right":0,"ir":0,"outdoor":0,"hat":0},
-                    "missing":["left","right","ir","outdoor","hat"],"suggestions":[${if (readOnly) "" else suggestion}]}"""
+                    "missing":["left","right","ir","outdoor","hat"]$older}"""
             }
-            path == gallery && request.json()["action"] != JsonPrimitive("approve") -> {
+            path == gallery -> {
                 val body = request.json()
                 val fields = when (body.getValue("action").jsonPrimitive.content) {
-                    "skip" -> return """{"action":"skip","person_id":"$id","detection_id":"$other"}"""
-                    "capture" -> ""","proof":"$evidence","crop_jpeg":"$crop","ttl_seconds":60,
+                    "capture" -> ""","proof":"$proof","crop_jpeg":"$crop","ttl_seconds":60,
                         "conditions":{"angle":"left","lighting":"day","outdoor":true,"hat":${body["hat"]}}"""
                     "save_reference" -> ""","reference_id":"${if (wrongId) image else added}""""
                     "discard" -> ""
@@ -159,49 +112,6 @@ class VisitorsTest {
                 }
                 """{"action":${body["action"]},"person_id":"$id","camera":${body["camera"]},
                     "sample_id":${body["sample_id"]}$fields}"""
-            }
-            path == review || path == knownReview || path == gallery -> {
-                val named = path == knownReview || path == gallery
-                val row = if (named) other else event
-                val current = if (named) """"person_id":"$id","person_name":"Taylor","review_state":"confirmed""""
-                    else """"person_id":null,"person_name":null,"review_state":"auto""""
-                val actions = when {
-                    undoOnly -> """"undo""""
-                    contributed -> """"correct","dismiss""""
-                    named -> """"correct","dismiss","add_reference""""
-                    else -> """"label","dismiss""""
-                }
-                val imageFields = if (undoOnly) """"crop_jpeg":null,"evidence_id":null"""
-                    else """"crop_jpeg":"${if (badCrop) "/9j/2Q==" else crop}","evidence_id":"$evidence""""
-                val undo = if (undoOnly)
-                    """{"request_id":"$image","action":"dismiss","person_id":"$id","person_name":"Taylor","review_state":"auto"}"""
-                    else "null"
-                if (request.method == "GET") {
-                    val fields = if (undoOnly) current.replace("auto", "rejected") else current
-                    return """{"id":"${if (stalePreview) id else row}","revision":7,$fields,
-                        "embedding_contributed":$contributed,"actions":[$actions],$imageFields,"undo":$undo}"""
-                }
-                reviewed = true
-                val body = if (path == gallery) request.json().getValue("command").jsonObject else request.json()
-                val action = body.getValue("action").jsonPrimitive.content
-                val target = when (action) {
-                    "dismiss" -> """"person_id":null,"person_name":null,"review_state":"rejected""""
-                    "correct" -> """"person_id":"$other","person_name":"River","review_state":"confirmed""""
-                    "add_reference" -> current
-                    "undo" -> """"person_id":"$id","person_name":"Taylor","review_state":"auto""""
-                    else -> """"person_id":"${if (wrongId) other else id}","person_name":${body["name"] ?: JsonPrimitive("Taylor")},"review_state":"confirmed""""
-                }
-                val reference = action == "add_reference" || unexpectedReference
-                """{"id":"$row","request_id":${body["request_id"]},"action":"$action","revision":8,
-                    "embedding_contributed":$reference,"reference_id":${if (reference) JsonPrimitive(if (path == gallery) added else image) else JsonNull},
-                    "removed":${if (contributed) 1 else 0},"undo_request_id":${body["undo_request_id"]},$target}"""
-            }
-            path.startsWith("$events?") -> {
-                val rows = history ?: listOfNotNull(
-                    unknown.takeUnless { reviewed || "state=" in path && "state=auto" !in path },
-                    known.takeUnless { "unknowns=true" in path || "state=" in path && "state=confirmed" !in path },
-                )
-                """{"events":[${rows.joinToString()}],"can_review":${!readOnly},"cameras":["camera.entry","camera.hall"]}"""
             }
             else -> error("Unexpected request")
         }
@@ -220,14 +130,13 @@ class VisitorsTest {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 requests.add(request)
                 val path = request.path!!
-                if (listOf(cameras, people, events).none { path.startsWith(it) }) return MockResponse().setResponseCode(404)
+                if (listOf(cameras, people).none { path.startsWith(it) }) return MockResponse().setResponseCode(404)
                 if (request.getHeader("Authorization") != "Bearer synthetic") return MockResponse().setResponseCode(401)
                 val photo = path.endsWith("/snapshot") || "/images/" in path
-                if (photo && holdImage || path == review && holdReview) gate.await(15, TimeUnit.SECONDS)
+                if (photo && holdImage) gate.await(15, TimeUnit.SECONDS)
                 val failure = when {
                     status != 0 -> status
                     photo -> imageStatus
-                    path == review || path == knownReview || path == related -> outcome
                     else -> 0
                 }
                 if (failure != 0) return MockResponse().setResponseCode(failure).setBody("private error")
@@ -257,10 +166,11 @@ class VisitorsTest {
         gate.countDown()
         server.shutdown()
         assertTrue(requests.none {
-            it.path == "/leak" || it.path!!.startsWith("/api/face") || it.path!!.startsWith("/api/cameras")
+            it.path == "/leak" || it.path!!.startsWith("/api/face") || it.path!!.startsWith("/api/cameras") ||
+                it.path!!.startsWith("$root/detections")
         })
         assertTrue(requests.none { !it.path!!.startsWith("$root/") && it.getHeader("Authorization") != null })
-        assertTrue(writes.all { it.path!!.endsWith("/review/v2") || it.path == related || it.path == cleanup || it.path == gallery })
+        assertTrue(writes.all { it.path == gallery })
         assertTrue(privateRequests.all { it.getHeader("Cache-Control") == "no-store" })
     }
 
@@ -308,233 +218,6 @@ class VisitorsTest {
             scenario.block()
         }
     }
-    private fun preview() {
-        await("Review face")
-        tap("Review face")
-        ui.waitUntil(8000) {
-            shadowOf(android.os.Looper.getMainLooper()).idle()
-            Snapshot.sendApplyNotifications()
-            ui.onAllNodesWithContentDescription(app.getString(R.string.vis_crop)).fetchSemanticsNodes().isNotEmpty()
-        }
-        ui.onNodeWithContentDescription("Saved detection photo").assertDoesNotExist()
-    }
-
-    private fun identify() {
-        await("Unmatched face")
-        tap("Unmatched face")
-        preview()
-        await("Identify person")
-        tap("Identify person")
-        await("New profile")
-        tap("Taylor")
-        await("Save label")
-    }
-
-    private fun activity(index: Int, fields: String, state: String = "auto") =
-        """{"id":"00000000-0000-0000-0000-${index.toString().padStart(12, '0')}","camera":"camera.entry",
-            "captured_at":"$now","review_state":"$state",$fields}"""
-
-    private fun noActions() {
-        ui.onNodeWithText("Identify person").assertDoesNotExist()
-        ui.onNodeWithText("Ignore event").assertDoesNotExist()
-        assertTrue(writes.isEmpty())
-    }
-
-    private fun grouped(block: ActivityScenario<MainActivity>.() -> Unit) {
-        val raw = syntheticDoorway(faceOnly = true)
-        val thumb = Bitmap.createScaledBitmap(BitmapFactory.decodeByteArray(raw,0,raw.size), 96,96,true)
-        val encoded = ByteArrayOutputStream().also { thumb.compress(Bitmap.CompressFormat.JPEG,90,it) }
-        val jpeg = java.util.Base64.getEncoder().encodeToString(encoded.toByteArray())
-        history = listOf(unknown.dropLast(1) + ""","revision":7,"appearances":3,"group_revision":"$evidence","thumb_jpeg":"$jpeg"}""")
-        open("Needs review") {
-            await("Photos available · 3")
-            ui.onNodeWithContentDescription("Best face crop").assertExists()
-            render("groups")
-            tap("Unmatched face")
-            await("Related appearances")
-            assertTrue(privateRequests.none { it.path!!.startsWith(related) })
-            tap("Related appearances")
-            await("Selected · 1 / Excluded · 2")
-            block()
-        }
-    }
-
-    @Test fun optInRelatedExclusionsAndUndo() = grouped {
-        ui.onAllNodes(isToggleable())[1].performClick()
-        await("Selected · 2 / Excluded · 1")
-        sheet("related", "Related appearances")
-        ui.onNodeWithText("Taylor").performScrollTo().assertIsDisplayed().performClick()
-        await("Confirm changes")
-        assertTrue(writes.isEmpty())
-        tap("Confirm changes")
-        await("Undo selected reviews")
-        val selected = writes.single().json().getValue("items").jsonArray
-        assertEquals(listOf(event,other), selected.map { it.jsonObject.getValue("id").jsonPrimitive.content })
-        tap("Undo selected reviews")
-        await(app.getString(R.string.vis_undone))
-        val undo = writes.last().json().getValue("items").jsonArray
-        assertEquals(2, writes.size)
-        assertEquals(selected.map { it.jsonObject["command"]!!.jsonObject["request_id"] },
-            undo.map { it.jsonObject["command"]!!.jsonObject["undo_request_id"] })
-    }
-
-    @Test fun staleRelatedClearsAllCropsAndDoesNotRetry() = grouped {
-        tap("Ignore selected")
-        await("Confirm changes")
-        outcome = 409
-        tap("Confirm changes")
-        await(app.getString(R.string.vis_changed))
-        ui.onAllNodesWithContentDescription(app.getString(R.string.vis_crop)).assertCountEquals(0)
-        ui.onNodeWithContentDescription("Best face crop").assertDoesNotExist()
-        assertEquals(1,writes.size)
-    }
-
-    @Test fun relatedRevocationOnResume() = grouped {
-        moveToState(Lifecycle.State.CREATED)
-        status = 403
-        moveToState(Lifecycle.State.RESUMED)
-        await(app.getString(R.string.vis_people_denied))
-        ui.onAllNodesWithContentDescription(app.getString(R.string.vis_crop)).assertCountEquals(0)
-        assertTrue(writes.isEmpty())
-    }
-
-    @Test fun scopedCleanupHasNoApply() = open("Needs review") {
-        await("Preview cleanup")
-        tap("Preview cleanup")
-        await("Ignored only")
-        tap("camera.entry")
-        await("Events · 2\nIgnored · 2\nWithout a face · 0\nSnapshot paths · 1")
-        tap("All unlinked activity")
-        await("Events · 2\nIgnored · 2\nWithout a face · 0\nSnapshot paths · 1")
-        sheet("cleanup", "Preview cleanup")
-        assertEquals(3,writes.size)
-        assertTrue(writes.all { it.path == cleanup })
-        assertEquals("all_unknowns",writes.last().json()["scope"]!!.jsonPrimitive.content)
-        assertEquals("camera.entry",writes.last().json()["camera"]!!.jsonPrimitive.content)
-    }
-
-    @Test @Config(qualifiers = "en-rUS-w320dp-h680dp-night-mdpi", fontScale = 1.5f)
-    fun narrowReviewKeyboardCancel() = reviewKeyboardCancel("narrow")
-
-    @Test @Config(qualifiers = "en-rUS-w800dp-h1024dp-mdpi")
-    fun wideReviewKeyboardCancel() = reviewKeyboardCancel("wide")
-
-    @OptIn(ExperimentalTestApi::class)
-    private fun reviewKeyboardCancel(size: String) = open("Face events") {
-        await("Recent face events")
-        ui.onNodeWithText("Faces").assertIsSelected()
-        ui.onNodeWithText("Review").focusVisibleControl()
-        ui.onNodeWithText("Review").performKeyInput { pressKey(Key.Enter) }
-        await("Unmatched faces")
-        await("Unmatched face")
-        ui.onNodeWithText("Review").assertIsSelected()
-        val time = cameraTimestamp(Instant.parse(now), FormatStyle.SHORT)
-        ui.onNodeWithText(time, substring = true, useUnmergedTree = true).assertReadable(time.substringAfterLast(", "))
-        render("$size-inbox")
-        identify()
-        ui.onNodeWithContentDescription(app.getString(R.string.vis_crop)).performScrollTo().assertIsDisplayed()
-        ui.onNodeWithText("Save label").cameraFocus()
-        ui.onNodeWithText("Save label", useUnmergedTree = true).assertReadable("Save label")
-        ui.onNodeWithText("Selected profile", substring = true, useUnmergedTree = true).assertReadable("Taylor")
-        sheet("$size-crop", "Save label")
-        ui.onNodeWithText("Cancel").cameraEnter()
-        await("Identify person")
-        assertTrue(writes.isEmpty())
-    }
-
-    @Test fun mixedHistoryAndReview() {
-        history = listOf(
-            activity(1, """"outcome":"no_face","quality_reason":"not_detected","review_eligible":false,"snapshot_available":true"""),
-            unknown,
-            known,
-            activity(2, """"outcome":"no_face","quality_reason":"below_quality_floor","snapshot_available":false,"review_eligible":false"""),
-            activity(3, """"outcome":"identified","snapshot_available":false,"review_eligible":false"""),
-            activity(4, """"outcome":"uncertain","snapshot_available":true,"review_eligible":false"""),
-            activity(5, """"outcome":"unknown","snapshot_available":true,"review_eligible":false"""),
-            activity(6, """"outcome":"unknown","snapshot_available":false,"review_eligible":true"""),
-            activity(7, """"outcome":"unknown","snapshot_available":true,"review_eligible":true""", "rejected"),
-        )
-        open("Face events") {
-            await("Events shown · 9 | Needs review · 1")
-            ui.onNodeWithText(app.getString(R.string.vis_source)).assertExists()
-            render("mixed")
-            await("Taylor")
-            tap("Face quality too low")
-            await("Photo unavailable")
-            sheet("unavailable", "Photo unavailable")
-            assertTrue(privateRequests.none { it.path!!.endsWith("/snapshot") })
-            noActions()
-            icon("Close")
-            tap("No face detected")
-            photo()
-            noActions()
-            icon("Close")
-            tap("Review")
-            await("Faces shown · 1")
-            ui.onAllNodesWithText("Unmatched face").assertCountEquals(1)
-            ui.onNodeWithText("Taylor").assertDoesNotExist()
-            assertTrue(privateRequests.any { it.path == "$events?limit=100&unknowns=true&grouped=true" })
-            tap("Unmatched face")
-            preview()
-            await("Identify person")
-            assertEquals(review, privateRequests.last().path)
-        }
-    }
-
-    @Test fun olderServerKeepsActivityWithoutAssumingReviewRights() {
-        history = listOf(
-            activity(1, """"quality_score":0,"confidence":null"""),
-            activity(2, """"quality_score":0.8,"confidence":null"""),
-            legacyKnown,
-        )
-        open("Face events") {
-            await("Events shown · 3 | Needs review · 0")
-            await("No usable face")
-            await("Taylor")
-            tap("Uncertain identity")
-            photo()
-            noActions()
-            icon("Close")
-            tap("Review")
-            await("Faces shown · 0")
-            await(app.getString(R.string.vis_legacy))
-            ui.onNodeWithText("Unmatched face").assertDoesNotExist()
-        }
-    }
-
-    @Test @Config(qualifiers = "en-rUS-w480dp-h900dp-mdpi")
-    fun explicitIneligibilityStillAllowsInspection() {
-        runBlocking { settings.setDynamicColor(true) }
-        history = listOf(activity(1, """"outcome":"unknown","snapshot_available":true,"review_eligible":false"""))
-        open("Face events") {
-            await("Events shown · 1 | Needs review · 0")
-            render("ineligible")
-            tap("Unmatched face")
-            photo()
-            noActions()
-            sheet("inspected", "Activity only")
-        }
-    }
-
-    @Test fun failedPhotoBlocksBothActionsAndUpdatesCount() {
-        imageStatus = 410
-        open("Needs review") {
-            await("Faces shown · 1")
-            tap("Unmatched face")
-            await("Photo unavailable")
-            noActions()
-            icon("Close")
-            await("Faces shown · 0")
-            await(app.getString(R.string.vis_retry_photos))
-            imageStatus = 0
-            icon("Refresh")
-            await("Faces shown · 1")
-            tap("Unmatched face")
-            preview()
-            await("Ignore event")
-            assertTrue(writes.isEmpty())
-        }
-    }
 
     @Test fun onDemandCurrentFrameAndNoFallback() = open("Cameras") {
         await(entry)
@@ -552,217 +235,59 @@ class VisitorsTest {
         await(app.getString(R.string.vis_offline))
         ui.onNodeWithContentDescription("Camera snapshot").assertDoesNotExist()
         assertEquals(2, privateRequests.count { it.path == current })
-        assertTrue(privateRequests.none { it.path!!.startsWith(events) })
+        assertTrue(privateRequests.none { it.path!!.startsWith(people) })
         icon("Close")
         icon("Back")
         await("Find a destination")
         onActivity { assertEquals(0, it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) }
     }
 
-    @Test @Config(qualifiers = "+night")
-    fun unknownReviewRequiresExplicitConfirmation() = open("Needs review") {
-        await("Unmatched face")
-        render("dark")
-        identify()
-        sheet("confirm", "Save label")
-        tap("Cancel")
-        assertTrue(writes.isEmpty())
-        await("Identify person")
-        sheet("event", "Identify person")
-        tap("Identify person")
-        await("Taylor")
-        tap("Taylor")
-        holdReview = true
-        tap("Save label")
-        await(app.getString(R.string.vis_saving))
-        gate.countDown()
-        await(app.getString(R.string.vis_labeled))
-        await("No faces to review")
-        val body = writes.single().json()
-        assertEquals("label", body["action"]!!.jsonPrimitive.content)
-        assertEquals(7, body["expected_revision"]!!.jsonPrimitive.int)
-        assertEquals(evidence, body["evidence_id"]!!.jsonPrimitive.content)
-        java.util.UUID.fromString(body.getValue("request_id").jsonPrimitive.content)
-        assertNull(body["undo_request_id"])
-        assertEquals(id, body["person_id"]!!.jsonPrimitive.content)
-        assertNull(body["name"])
-    }
-
-    @Test fun wrongMatchRetractsReferenceWithoutLearning() {
-        contributed = true
-        open("Face events") {
-            await("Taylor")
-            tap("Taylor")
-            preview()
-            await("Correct name")
-            ui.onNodeWithText("Add reference photo").assertDoesNotExist()
-            tap("Correct name")
-            await("River")
-            tap("River")
-            await("Label as River?")
-            sheet("correct", "Label as River?")
-            assertTrue(writes.isEmpty())
-            tap("Save label")
-            await(app.getString(R.string.vis_retracted))
-            assertEquals(knownReview, writes.single().path)
-            val body = writes.single().json()
-            assertEquals("correct", body.getValue("action").jsonPrimitive.content)
-            assertEquals(other, body.getValue("person_id").jsonPrimitive.content)
-            assertEquals(evidence, body.getValue("evidence_id").jsonPrimitive.content)
+    @Test fun onlyCamerasEventsAndProfilesAreOffered() {
+        // Pins saved by a version that still had the face history and review pages.
+        runBlocking { settings.editHomePins(url) { listOf("Detections", "Unknowns", "People") } }
+        open("People and profiles") {
+            await("Find a person")
+            for (tab in listOf("Cameras", "Events", "Profiles")) ui.onNode(hasText(tab) and isSelectable()).assertExists()
+            for (tab in listOf("Faces", "Review")) ui.onNode(hasText(tab) and isSelectable()).assertDoesNotExist()
+            icon("Back")
+            for (gone in listOf("Face events", "Needs review")) {
+                ui.onNode(hasSetTextAction()).performTextReplacement(gone)
+                await("No matches")
+            }
+            ui.onNode((hasText("Home") or hasContentDescription("Home")) and isSelectable()).performClick()
+            await("Pinned")
+            ui.onNodeWithContentDescription("Unpin People and profiles from Home").assertExists()
+            ui.onAllNodes(hasContentDescription("Unpin", substring = true)).assertCountEquals(1)
         }
     }
 
-    @Test @Config(qualifiers = "en-rUS-w480dp-h900dp-mdpi")
-    fun learningIsSeparateAndUsesTheCurrentProfile() {
-        runBlocking { settings.setDynamicColor(true) }
-        open("Face events") {
-            await("Taylor")
-            tap("Taylor")
-            preview()
-            await("Add reference photo")
-            sheet("options", "Add reference photo")
-            tap("Add reference photo")
-            await("Add a reference for Taylor?")
-            assertTrue(writes.isEmpty())
-            sheet("learn", "Add a reference for Taylor?")
-            tap("Add reference photo")
-            await(app.getString(R.string.vis_enrolled))
-            val body = writes.single().json()
-            assertEquals("add_reference", body.getValue("action").jsonPrimitive.content)
-            assertEquals(id, body.getValue("person_id").jsonPrimitive.content)
-            assertNull(body["name"])
+    @Test @Config(qualifiers = "en-rUS-w320dp-h680dp-night-mdpi", fontScale = 1.5f)
+    fun narrowTabsAndCaptureByKeyboard() = tabsAndCaptureByKeyboard("narrow")
+
+    @Test @Config(qualifiers = "en-rUS-w800dp-h1024dp-mdpi")
+    fun wideTabsAndCaptureByKeyboard() = tabsAndCaptureByKeyboard("wide")
+
+    @OptIn(ExperimentalTestApi::class)
+    private fun tabsAndCaptureByKeyboard(size: String) = open("Cameras") {
+        await(entry)
+        ui.onNodeWithText("Profiles").focusVisibleControl()
+        ui.onNodeWithText("Profiles").performKeyInput { pressKey(Key.Enter) }
+        await("Known people")
+        ui.onNodeWithText("Profiles").assertIsSelected()
+        ui.onNodeWithText("Taylor", useUnmergedTree = true).assertReadable("Taylor")
+        render("$size-people")
+        openCoverage()
+        for (step in listOf("Guide a new photo", "Capture one photo")) {
+            ui.onNodeWithText(step).performScrollTo().assertIsDisplayed().performClick()
         }
-    }
-
-    @Test @Config(qualifiers = "en-rUS-w800dp-h1080dp-night-mdpi")
-    fun undoIgnoredMatchWithoutPhoto() {
-        undoOnly = true
-        history = listOf(unknown.replace("auto", "rejected").replace("true", "false"))
-        open("Face events") {
-            await("Unmatched face")
-            tap("Unmatched face")
-            await("Check for undo")
-            tap("Check for undo")
-            await("Undo last review")
-            noActions()
-            tap("Undo last review")
-            await("Confirm undo")
-            ui.onNodeWithText("Restore Taylor", substring = true).assertExists()
-            sheet("undo", "Confirm undo")
-            tap("Confirm undo")
-            await(app.getString(R.string.vis_undone))
-            val body = writes.single().json()
-            assertEquals("undo", body.getValue("action").jsonPrimitive.content)
-            assertEquals(image, body.getValue("undo_request_id").jsonPrimitive.content)
-            assertNull(body["person_id"])
-            assertNull(body["evidence_id"])
-        }
-    }
-
-    @Test fun invalidPreviewsNeverEnableLegacyConfirmation() = open("Needs review") {
-        for (case in listOf("old", "stale", "broken")) {
-            outcome = if (case == "old") 404 else 0
-            stalePreview = case == "stale"
-            badCrop = case == "broken"
-            await("Unmatched face")
-            tap("Unmatched face")
-            await("Review face")
-            tap("Review face")
-            await(app.getString(R.string.vis_preview_failed))
-            noActions()
-            tap("Retry")
-        }
-    }
-
-    @Test fun reviewGrantLostOnSubmitClearsCrop() = open("Needs review") {
-        identify()
-        outcome = 403
-        tap("Save label")
-        await(app.getString(R.string.vis_people_denied))
-        ui.onNodeWithContentDescription(app.getString(R.string.vis_crop)).assertDoesNotExist()
-        assertEquals(1, writes.size)
-    }
-
-    @Test fun lostReplyAfterCommitRefreshesWithoutPostingAgain() = open("Needs review") {
-        identify()
-        loseReply = true
-        tap("Save label")
-        await(app.getString(R.string.vis_uncertain))
-        tap("Refresh")
-        await("No faces to review")
-        assertEquals(1, writes.size)
-    }
-
-    @Test fun unexpectedLearningIsNotAValidLabelReceipt() = open("Needs review") {
-        identify()
-        unexpectedReference = true
-        tap("Save label")
-        await(app.getString(R.string.vis_uncertain))
-        ui.onNodeWithText(app.getString(R.string.vis_enrolled)).assertDoesNotExist()
-        assertEquals(1, writes.size)
-    }
-
-    @Test @Config(qualifiers = "en-rUS-w320dp-h680dp-mdpi", fontScale = 1.3f)
-    fun longNewNameKeepsPreviewAndCancelReachable() = open("Needs review") {
-        await("Unmatched face")
-        tap("Unmatched face")
-        preview()
-        tap("Identify person")
-        await("New profile")
-        tap("New profile")
-        val name = "Morgan " + "Longname".repeat(5)
-        ui.onNode(hasSetTextAction()).performTextReplacement(name)
-        tap("Review identity")
-        await("Create a profile for $name?")
+        await(consent)
         ui.onNodeWithContentDescription(app.getString(R.string.vis_crop)).performScrollTo().assertIsDisplayed()
-        sheet("long-name", "Save label")
-        ui.onNodeWithText("Cancel").performScrollTo().assertIsDisplayed().performClick()
-        await("Identify person")
-        assertTrue(writes.isEmpty())
-    }
-
-    @Test fun newIdentitySendsOnlyName() = open("Needs review") {
-        await("Unmatched face")
-        tap("Unmatched face")
-        preview()
-        await("Identify person")
-        tap("Identify person")
-        await("New profile")
-        tap("New profile")
-        ui.onNode(hasSetTextAction()).performTextReplacement("  ")
-        ui.onNodeWithText("Review identity").assertIsNotEnabled()
-        ui.onNode(hasSetTextAction()).performTextReplacement("taylor")
-        await(app.getString(R.string.vis_same_name))
-        ui.onNodeWithText("Review identity").assertIsNotEnabled()
-        ui.onNode(hasSetTextAction()).performTextReplacement("  Morgan  ")
-        tap("Review identity")
-        await("Create a profile for Morgan?")
-        assertTrue(writes.isEmpty())
-        tap("Save label")
-        await(app.getString(R.string.vis_labeled))
-        val body = writes.single().json()
-        assertNull(body["person_id"])
-        assertEquals("Morgan", body["name"]!!.jsonPrimitive.content)
-    }
-
-    @Test fun noReplayAfterUncertainResult() = open("Needs review") {
-        identify()
-        outcome = 503
-        tap("Save label")
-        await(app.getString(R.string.vis_uncertain))
-        tap("Refresh")
-        await("Unmatched face")
-        assertEquals(1, writes.size)
-    }
-
-
-    @Test fun mismatchedReceiptIsNotSuccess() = open("Needs review") {
-        identify()
-        wrongId = true
-        tap("Save label")
-        await(app.getString(R.string.vis_uncertain))
-        ui.onNodeWithText(app.getString(R.string.vis_labeled)).assertDoesNotExist()
-        assertEquals(1, writes.size)
+        ui.onNodeWithText(consent, useUnmergedTree = true).performScrollTo().assertReadable("Taylor")
+        sheet("$size-capture", consent)
+        ui.onNodeWithText("Discard photo").cameraEnter()
+        await("Saved views")
+        ui.waitUntil(5000) { writes.size == 2 }
+        assertEquals(listOf("capture", "discard"), actions())
     }
 
     private fun openCoverage() {
@@ -806,35 +331,11 @@ class VisitorsTest {
         tap("Add reference photo")
         await(app.getString(R.string.vis_enrolled))
         assertEquals(listOf("capture", "discard", "capture", "save_reference"), actions())
-        assertEquals(evidence, writes.last().json().getValue("proof").jsonPrimitive.content)
+        assertEquals(proof, writes.last().json().getValue("proof").jsonPrimitive.content)
         assertNotEquals(writes.first().json()["sample_id"], writes.last().json()["sample_id"])
     }
 
-    @Test @Config(qualifiers = "en-rUS-w320dp-h680dp-night-mdpi", fontScale = 1.3f)
-    fun guidedSuggestionRequiresConsentAndVerifiedReceipt() = open("People and profiles") {
-        openCoverage()
-        ui.onNodeWithText("camera.hall").performScrollTo().performClick()
-        await(consent)
-        ui.onNodeWithText("Add reference photo").assertIsNotEnabled()
-        sheet("suggestion", consent)
-        assertTrue(writes.isEmpty())
-        tap(consent)
-        ui.onNodeWithText("Add reference photo").performScrollTo().assertIsDisplayed().performClick()
-        await(app.getString(R.string.vis_enrolled))
-        assertEquals(listOf("approve"), actions())
-        val command = writes.single().json().getValue("command").jsonObject
-        assertEquals(JsonPrimitive("add_reference"), command["action"])
-        assertEquals(JsonPrimitive(id), command["person_id"])
-        assertEquals(JsonPrimitive(evidence), command["evidence_id"])
-    }
-
-    @Test fun guidedSkipKeepsLabelAndBackgroundDropsCapture() = open("People and profiles") {
-        openCoverage()
-        tap("camera.hall")
-        await(consent)
-        tap("Skip suggestion")
-        await(app.getString(R.string.gallery_skipped))
-        assertEquals(listOf("skip"), actions())
+    @Test fun backgroundDropsCapture() = open("People and profiles") {
         openCoverage()
         tap("Guide a new photo")
         tap("Capture one photo")
@@ -844,7 +345,7 @@ class VisitorsTest {
         moveToState(Lifecycle.State.RESUMED)
         await("Find a person")
         ui.onNodeWithText(consent).assertDoesNotExist()
-        assertTrue(actions().none { it == "save_reference" || it == "approve" })
+        assertTrue(actions().none { it == "save_reference" })
     }
 
     @Test @Config(qualifiers = "en-rUS-w768dp-h1024dp-mdpi")
@@ -855,8 +356,19 @@ class VisitorsTest {
             openCoverage()
             sheet("read-coverage", "Saved views")
             ui.onNodeWithText("Guide a new photo").assertDoesNotExist()
-            ui.onNodeWithText("Suggested photos").assertDoesNotExist()
+            await(app.getString(R.string.gallery_no_access))
             assertTrue(writes.isEmpty())
+        }
+    }
+
+    @Test fun olderServerGalleryFieldsAreIgnored() {
+        olderServer = true
+        open("People and profiles") {
+            openCoverage()
+            await("Missing views · Left, Right, Infrared, Outdoors, Hat")
+            ui.onNodeWithText("Guide a new photo").assertExists()
+            ui.onNodeWithText("camera.hall").assertDoesNotExist()
+            assertTrue(privateRequests.any { it.path == gallery } && writes.isEmpty())
         }
     }
 
@@ -872,13 +384,7 @@ class VisitorsTest {
         assertEquals(listOf("capture", "save_reference"), actions())
     }
 
-    @Test fun guidedStaleSuggestionAndLostSaveDoNotRetry() = open("People and profiles") {
-        openCoverage()
-        stalePreview = true
-        tap("camera.hall")
-        await(app.getString(R.string.vis_preview_failed))
-        assertTrue(writes.isEmpty())
-        icon("Close")
+    @Test fun guidedLostSaveDoesNotRetry() = open("People and profiles") {
         openCoverage()
         tap("Guide a new photo")
         tap("Capture one photo")
@@ -890,83 +396,21 @@ class VisitorsTest {
         assertEquals(listOf("capture", "save_reference"), actions())
     }
 
-    @Test fun filterAndOpenLinkedProfile() = open("Face events") {
-        await("Filter events")
-        await("All cameras · Any status · Up to 50")
-        render("timeline")
-        tap("Filter events")
-        tap("camera.hall")
-        tap("Confirmed")
-        tap("20")
-        tap("Apply filters")
-        await("camera.hall · Confirmed · Up to 20")
-        assertTrue(privateRequests.any { it.path == "$events?camera=camera.hall&state=confirmed&limit=20" })
-        tap("Taylor")
-        await("Confirmed")
+    @Test fun profilesAndReferencePhotos() = open("People and profiles") {
+        await("Find a person")
+        assertEquals(listOf(people), privateRequests.map { it.path })
+        render("people")
+        onActivity { assertTrue(it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0) }
         tap("Taylor")
         await("Synthetic profile")
         photo()
+        ui.onNodeWithContentDescription("Reference photo").assertExists()
         sheet("profile", "Synthetic profile")
         icon("Close")
-        await("camera.hall · Confirmed · Up to 20")
-        tap("Profiles")
-        await("Find a person")
-        render("people")
-        onActivity { assertTrue(it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0) }
         tap("River")
-        await("No named sightings")
+        await("Reference photos · 0")
         ui.onNodeWithContentDescription("Reference photo").assertDoesNotExist()
-    }
-
-    @Test fun filterAllStatesAndLimits() = open("Face events") {
-        await("Filter events")
-        for ((choice, wire, limit) in listOf(
-            Triple("Automatic", "auto", 100), Triple("Ignored", "rejected", 200),
-            Triple("Pending", "pending", 50), Triple("Confirmed", "confirmed", 20),
-        )) {
-            tap("Filter events")
-            tap(choice)
-            tap(limit.toString())
-            tap("Apply filters")
-            await("All cameras · $choice · Up to $limit")
-            assertEquals("$events?state=$wire&limit=$limit", privateRequests.last().path)
-            if (wire in listOf("rejected", "pending")) await("No activity in this view")
-        }
-    }
-
-    @Test fun separateSnapshotsNeverReuseTheLastFrame() = open("Face events") {
-        await("Unmatched face")
-        repeat(3) {
-            imageStatus = 0
-            tap("Unmatched face")
-            preview()
-            await("Identify person")
-            icon("Close")
-            imageStatus = 410
-            tap("Taylor")
-            await(app.getString(R.string.vis_missing))
-            ui.onNodeWithContentDescription("Saved detection photo").assertDoesNotExist()
-            icon("Close")
-        }
-        assertEquals(3, privateRequests.count { it.path == snapshot })
-        assertEquals(3, privateRequests.count { it.path == "$events/$other/snapshot" })
-    }
-
-    @Test fun readOnlyAndMissingPhoto() {
-        readOnly = true
-        imageStatus = 410
-        open("Needs review") {
-            await("View only")
-            tap("Unmatched face")
-            await(app.getString(R.string.vis_missing))
-            ui.onNodeWithText("Identify person").assertDoesNotExist()
-            ui.onNodeWithText("Ignore event").assertDoesNotExist()
-            imageStatus = 0
-            tap("Retry")
-            photo()
-            ui.onNodeWithText("Identify person").assertDoesNotExist()
-            assertTrue(writes.isEmpty())
-        }
+        assertEquals(1, privateRequests.count { "/images/" in it.path!! })
     }
 
     @Test fun deniesAndRecoversWithoutCachedPhoto() = open("Cameras") {
@@ -987,15 +431,17 @@ class VisitorsTest {
         photo()
     }
 
-    @Test fun backgroundClearsReviewBeforeRecheckingAccess() = open("Needs review") {
-        identify()
+    @Test fun backgroundClearsProfileBeforeRecheckingAccess() = open("People and profiles") {
+        await("Taylor")
+        tap("Taylor")
+        await("Synthetic profile")
+        photo()
         moveToState(Lifecycle.State.CREATED)
         status = 403
         moveToState(Lifecycle.State.RESUMED)
         await(app.getString(R.string.vis_people_denied))
-        ui.onNodeWithText("Save label").assertDoesNotExist()
-        ui.onNodeWithContentDescription(app.getString(R.string.vis_crop)).assertDoesNotExist()
-        ui.onNodeWithContentDescription("Saved detection photo").assertDoesNotExist()
+        ui.onNodeWithText("Synthetic profile").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Reference photo").assertDoesNotExist()
         assertTrue(writes.isEmpty())
     }
 
@@ -1025,33 +471,13 @@ class VisitorsTest {
     }
 
     @Test @Config(qualifiers = "+night")
-    fun cameraNightAndStaleReview() = open("Cameras") {
+    fun cameraNightAndProfilesTab() = open("Cameras") {
         await(entry)
         render("night")
-        tap("Review")
-        identify()
-        outcome = 409
-        tap("Save label")
-        await(app.getString(R.string.vis_changed))
-        assertEquals(1, writes.size)
-        ui.onNodeWithText("Save label").assertDoesNotExist()
-    }
-
-    @Test fun rotationDuringReviewNeverRestoresWrite() = open("Needs review") {
-        identify()
-        holdReview = true
-        tap("Save label")
-        await(app.getString(R.string.vis_saving))
-        // Let the pairing check return to Main before waiting for the held POST.
-        ui.waitUntil(5000) {
-            shadowOf(android.os.Looper.getMainLooper()).idle()
-            writes.size == 1
-        }
-        recreate()
-        gate.countDown()
-        await("Unmatched faces")
-        ui.onNodeWithText("Save label").assertDoesNotExist()
-        assertEquals(1, writes.size)
+        tap("Profiles")
+        await("Find a person")
+        render("dark")
+        assertEquals(listOf(cameras, people), privateRequests.map { it.path })
     }
 
     @Test fun pairedWallNeverLoadsImagesOrHistory() {
@@ -1063,11 +489,11 @@ class VisitorsTest {
         }
     }
 
-    @Test fun lockedPhoneCannotLoadHistory() {
+    @Test fun lockedPhoneCannotLoadProfiles() {
         val lock = shadowOf(app.getSystemService(KeyguardManager::class.java))
         lock.setIsDeviceLocked(true)
         try {
-            open("Face events") {
+            open("People and profiles") {
                 ui.waitForIdle()
                 assertTrue(privateRequests.isEmpty())
             }
@@ -1084,22 +510,6 @@ class VisitorsTest {
         }
     }
 
-    @Test @Config(qualifiers = "en-rUS-w320dp-h680dp-night-mdpi", fontScale = 1.3f)
-    fun largeTextIgnoreWithReview() = open("Needs review") {
-        await("Unmatched face")
-        render("narrow")
-        tap("Unmatched face")
-        preview()
-        await("Ignore event")
-        ui.onNodeWithText("Ignore event").performScrollTo().assertIsDisplayed()
-        tap("Ignore event")
-        await("Ignore this event?")
-        sheet("ignore", "Ignore this event?")
-        tap("Ignore event")
-        await(app.getString(R.string.vis_ignored))
-        assertEquals("dismiss", writes.single().json().getValue("action").jsonPrimitive.content)
-    }
-
     @Test @Config(qualifiers = "en-rUS-w480dp-h900dp-mdpi")
     fun dynamicRefreshAndRotate() {
         runBlocking { settings.setDynamicColor(true) }
@@ -1113,14 +523,6 @@ class VisitorsTest {
             ui.onNodeWithContentDescription("Camera snapshot").assertDoesNotExist()
             assertEquals(1, privateRequests.count { it.path == current })
         }
-    }
-
-    @Test @Config(qualifiers = "en-rUS-w800dp-h1024dp-mdpi")
-    fun personalTabletFilters() = open("Face events") {
-        await("Filter events")
-        render("tablet")
-        tap("Filter events")
-        sheet("filters", "Apply filters")
     }
 }
 
